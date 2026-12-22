@@ -1,0 +1,1583 @@
+{
+  "run_id": "test_20261222T074346Z",
+  "created_at": "2026-12-22T07:43:46+00:00",
+  "split": "test",
+  "git_sha": "db9f720",
+  "dataset": {
+    "version": "v0.1",
+    "sha256": "59bf704df8556b7e025e4e9df1f48f82d7e26b3be1ff3a395566de06deb5561e",
+    "counts": {
+      "total": 38,
+      "answerable": 34,
+      "unanswerable": 4,
+      "dev": 22,
+      "test": 16
+    }
+  },
+  "config": {
+    "store_backend": "sqlite",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "retrieval": {
+      "dense_top_k": 20,
+      "bm25_top_k": 20,
+      "rrf_k": 60,
+      "rerank_top_n": 10,
+      "context_top_k": 5,
+      "max_chunks_per_doc": 3,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "rerank_model": "Xenova/ms-marco-MiniLM-L-6-v2"
+    },
+    "chunk_params": {
+      "target_tokens": 400,
+      "overlap": 0.15,
+      "min_tokens": 50,
+      "max_tokens": 800,
+      "chunker_version": 1
+    },
+    "index": {
+      "documents": 55,
+      "chunks": 662,
+      "meta": {
+        "set_id": "fastapi-docs-en",
+        "chunk_params": {
+          "target_tokens": 400,
+          "overlap": 0.15,
+          "min_tokens": 50,
+          "max_tokens": 800,
+          "chunker_version": 1
+        },
+        "embedding_model": "BAAI/bge-small-en-v1.5",
+        "embedding_dim": 384,
+        "store_backend": "sqlite",
+        "index_version": 1
+      }
+    }
+  },
+  "modes": {
+    "dense": {
+      "summary": {
+        "mode": "dense",
+        "n_questions": 16,
+        "n_scored": 14,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@5": 0.9643,
+        "ndcg@5": 0.9061,
+        "latency_p50_ms": 18.1,
+        "latency_p95_ms": 23.6,
+        "degraded_runs": 0,
+        "failures": 0,
+        "recall@5_ci95": [
+          1.0,
+          1.0
+        ],
+        "mrr@5_ci95": [
+          0.8929,
+          1.0
+        ],
+        "ndcg@5_ci95": [
+          0.8263,
+          0.9765
+        ]
+      },
+      "per_question": [
+        {
+          "id": "q101",
+          "question": "How do I upload a file from an HTML form using UploadFile?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/request-files.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/request-files.md",
+            "fastapi-docs-en/advanced/custom-response.md",
+            "fastapi-docs-en/tutorial/static-files.md",
+            "fastapi-docs-en/advanced/stream-data.md",
+            "fastapi-docs-en/advanced/templates.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.441,
+            "dense": 4.138,
+            "select": 0.012,
+            "total": 23.591
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q102",
+          "question": "How do I render HTML pages with Jinja2 templates?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/templates.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/tutorial/first-steps.md",
+            "fastapi-docs-en/tutorial/metadata.md",
+            "fastapi-docs-en/advanced/custom-response.md",
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/project-generation.md",
+            "fastapi-docs-en/index.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.39,
+            "dense": 0.64,
+            "select": 0.009,
+            "total": 18.038
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q103",
+          "question": "How can I add OpenTelemetry tracing to my application?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/opentelemetry.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/opentelemetry.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/tutorial/background-tasks.md",
+            "fastapi-docs-en/tutorial/first-steps.md",
+            "fastapi-docs-en/tutorial/testing.md",
+            "fastapi-docs-en/advanced/lifespan.md",
+            "fastapi-docs-en/tutorial/security/first-steps.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.108,
+            "dense": 0.59,
+            "select": 0.006,
+            "total": 17.705
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q104",
+          "question": "How do I reject requests whose body is too large?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/request-body-limits.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/request-body-limits.md",
+            "fastapi-docs-en/tutorial/handling-errors.md",
+            "fastapi-docs-en/how-to/custom-request-and-route.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/tutorial/query-params-str-validations.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 16.467,
+            "dense": 0.597,
+            "select": 0.006,
+            "total": 17.07
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q105",
+          "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/behind-a-proxy.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/behind-a-proxy.md",
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/tutorial/security/first-steps.md",
+            "fastapi-docs-en/how-to/conditional-openapi.md",
+            "fastapi-docs-en/tutorial/metadata.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 21.248,
+            "dense": 0.555,
+            "select": 0.006,
+            "total": 21.809
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q106",
+          "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md",
+            "fastapi-docs-en/advanced/settings.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/python-types.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 21.404,
+            "dense": 0.559,
+            "select": 0.006,
+            "total": 21.969
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q107",
+          "question": "Can I add a GraphQL endpoint using Strawberry?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/how-to/graphql.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/graphql.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/tutorial/sql-databases.md",
+            "fastapi-docs-en/tutorial/query-params-str-validations.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.03,
+            "dense": 0.569,
+            "select": 0.005,
+            "total": 17.604
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q108",
+          "question": "How do I measure how long each request takes using middleware?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/middleware.md",
+            "fastapi-docs-en/advanced/middleware.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/middleware.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/advanced/opentelemetry.md",
+            "fastapi-docs-en/advanced/lifespan.md",
+            "fastapi-docs-en/advanced/middleware.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.509,
+            "dense": 0.584,
+            "select": 0.006,
+            "total": 18.099
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.8503449055347546
+        },
+        {
+          "id": "q109",
+          "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/deployment/concepts.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/async.md"
+          ],
+          "first_relevant_rank": 2,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 18.99,
+            "dense": 0.637,
+            "select": 0.007,
+            "total": 19.635
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 0.5,
+          "ndcg@5": 0.6309297535714575
+        },
+        {
+          "id": "q110",
+          "question": "How do I implement server-sent events for a streaming endpoint?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/server-sent-events.md",
+            "fastapi-docs-en/advanced/stream-data.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/server-sent-events.md",
+            "fastapi-docs-en/advanced/custom-response.md",
+            "fastapi-docs-en/advanced/stream-data.md",
+            "fastapi-docs-en/tutorial/cors.md",
+            "fastapi-docs-en/tutorial/first-steps.md",
+            "fastapi-docs-en/advanced/opentelemetry.md",
+            "fastapi-docs-en/tutorial/background-tasks.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.367,
+            "dense": 0.679,
+            "select": 0.006,
+            "total": 18.052
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.9197207891481876
+        },
+        {
+          "id": "q111",
+          "question": "How do I declare nested request body models containing lists of submodels?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/body-nested-models.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/body-nested-models.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/advanced/dataclasses.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.153,
+            "dense": 0.618,
+            "select": 0.005,
+            "total": 19.776
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q112",
+          "question": "How do I declare a path parameter and give it a type?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/path-params.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/tutorial/path-operation-configuration.md",
+            "fastapi-docs-en/tutorial/query-params.md",
+            "fastapi-docs-en/tutorial/body-nested-models.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.691,
+            "dense": 0.581,
+            "select": 0.008,
+            "total": 18.281
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q113",
+          "question": "What does an Optional type annotation mean for a query parameter?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/python-types.md",
+            "fastapi-docs-en/tutorial/query-params.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/query-params.md",
+            "fastapi-docs-en/tutorial/query-params-str-validations.md",
+            "fastapi-docs-en/tutorial/body.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.209,
+            "dense": 0.591,
+            "select": 0.008,
+            "total": 17.807
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.6131471927654584
+        },
+        {
+          "id": "q114",
+          "question": "What are the main features of this framework compared with Flask?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/alternatives.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/tutorial/bigger-applications.md",
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/project-generation.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.42,
+            "dense": 0.595,
+            "select": 0.005,
+            "total": 18.02
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.6713860725233041
+        },
+        {
+          "id": "q203",
+          "question": "How do I configure Redis rate limiting for login attempts?",
+          "category": "unanswerable",
+          "split": "test",
+          "scoreable": false,
+          "gold_doc_ids": [],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/settings.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/how-to/conditional-openapi.md",
+            "fastapi-docs-en/advanced/behind-a-proxy.md",
+            "fastapi-docs-en/advanced/request-body-limits.md",
+            "fastapi-docs-en/tutorial/cors.md",
+            "fastapi-docs-en/advanced/middleware.md"
+          ],
+          "first_relevant_rank": null,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 18.892,
+            "dense": 0.669,
+            "select": 0.007,
+            "total": 19.567
+          }
+        },
+        {
+          "id": "q204",
+          "question": "How do I set up horizontal pod autoscaling on Kubernetes?",
+          "category": "unanswerable",
+          "split": "test",
+          "scoreable": false,
+          "gold_doc_ids": [],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/tutorial/bigger-applications.md",
+            "fastapi-docs-en/advanced/sub-applications.md",
+            "fastapi-docs-en/advanced/settings.md"
+          ],
+          "first_relevant_rank": null,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 18.7,
+            "dense": 0.659,
+            "select": 0.008,
+            "total": 19.366
+          }
+        }
+      ]
+    },
+    "hybrid": {
+      "summary": {
+        "mode": "hybrid",
+        "n_questions": 16,
+        "n_scored": 14,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@5": 0.8929,
+        "ndcg@5": 0.8736,
+        "latency_p50_ms": 21.4,
+        "latency_p95_ms": 54.4,
+        "degraded_runs": 0,
+        "failures": 0,
+        "recall@5_ci95": [
+          1.0,
+          1.0
+        ],
+        "mrr@5_ci95": [
+          0.7857,
+          1.0
+        ],
+        "ndcg@5_ci95": [
+          0.7631,
+          0.9701
+        ]
+      },
+      "per_question": [
+        {
+          "id": "q101",
+          "question": "How do I upload a file from an HTML form using UploadFile?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/request-files.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/request-files.md",
+            "fastapi-docs-en/advanced/request-body-limits.md",
+            "fastapi-docs-en/advanced/custom-response.md",
+            "fastapi-docs-en/deployment/docker.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.464,
+            "dense": 0.622,
+            "bm25": 34.118,
+            "fusion": 0.2,
+            "select": 0.006,
+            "total": 54.409
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q102",
+          "question": "How do I render HTML pages with Jinja2 templates?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/templates.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/advanced/custom-response.md",
+            "fastapi-docs-en/tutorial/first-steps.md",
+            "fastapi-docs-en/tutorial/metadata.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/tutorial/path-params.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.999,
+            "dense": 0.647,
+            "bm25": 2.16,
+            "fusion": 0.186,
+            "select": 0.005,
+            "total": 20.998
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q103",
+          "question": "How can I add OpenTelemetry tracing to my application?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/opentelemetry.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/opentelemetry.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/advanced/middleware.md",
+            "fastapi-docs-en/tutorial/security/oauth2-jwt.md",
+            "fastapi-docs-en/tutorial/testing.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.587,
+            "dense": 0.656,
+            "bm25": 2.219,
+            "fusion": 0.18,
+            "select": 0.006,
+            "total": 20.647
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q104",
+          "question": "How do I reject requests whose body is too large?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/request-body-limits.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/request-body-limits.md",
+            "fastapi-docs-en/how-to/custom-request-and-route.md",
+            "fastapi-docs-en/tutorial/testing.md",
+            "fastapi-docs-en/async.md",
+            "fastapi-docs-en/tutorial/handling-errors.md",
+            "fastapi-docs-en/advanced/dataclasses.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 16.646,
+            "dense": 0.563,
+            "bm25": 2.282,
+            "fusion": 0.199,
+            "select": 0.005,
+            "total": 19.694
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q105",
+          "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/behind-a-proxy.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/behind-a-proxy.md",
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/tutorial/security/first-steps.md",
+            "fastapi-docs-en/project-generation.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/advanced/sub-applications.md",
+            "fastapi-docs-en/tutorial/middleware.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 21.519,
+            "dense": 0.609,
+            "bm25": 3.513,
+            "fusion": 0.171,
+            "select": 0.006,
+            "total": 25.818
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q106",
+          "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md",
+            "fastapi-docs-en/advanced/settings.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/advanced/dataclasses.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 22.251,
+            "dense": 0.615,
+            "bm25": 2.527,
+            "fusion": 0.163,
+            "select": 0.006,
+            "total": 25.561
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q107",
+          "question": "Can I add a GraphQL endpoint using Strawberry?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/how-to/graphql.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/graphql.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/tutorial/first-steps.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/tutorial/query-params-str-validations.md",
+            "fastapi-docs-en/deployment/docker.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 16.838,
+            "dense": 0.599,
+            "bm25": 1.922,
+            "fusion": 0.196,
+            "select": 0.005,
+            "total": 19.559
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q108",
+          "question": "How do I measure how long each request takes using middleware?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/middleware.md",
+            "fastapi-docs-en/advanced/middleware.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/middleware.md",
+            "fastapi-docs-en/advanced/middleware.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/advanced/opentelemetry.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.839,
+            "dense": 0.664,
+            "bm25": 2.511,
+            "fusion": 0.205,
+            "select": 0.005,
+            "total": 21.225
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q109",
+          "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/deployment/concepts.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/async.md"
+          ],
+          "first_relevant_rank": 2,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.052,
+            "dense": 0.622,
+            "bm25": 3.013,
+            "fusion": 0.173,
+            "select": 0.005,
+            "total": 22.865
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 0.5,
+          "ndcg@5": 0.6309297535714575
+        },
+        {
+          "id": "q110",
+          "question": "How do I implement server-sent events for a streaming endpoint?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/server-sent-events.md",
+            "fastapi-docs-en/advanced/stream-data.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/server-sent-events.md",
+            "fastapi-docs-en/advanced/opentelemetry.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/advanced/stream-data.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/async.md",
+            "fastapi-docs-en/advanced/custom-response.md",
+            "fastapi-docs-en/tutorial/security/oauth2-jwt.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.904,
+            "dense": 0.694,
+            "bm25": 2.483,
+            "fusion": 0.201,
+            "select": 0.006,
+            "total": 21.288
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.8772153153380493
+        },
+        {
+          "id": "q111",
+          "question": "How do I declare nested request body models containing lists of submodels?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/body-nested-models.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/body-nested-models.md",
+            "fastapi-docs-en/advanced/dataclasses.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/how-to/custom-request-and-route.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 20.02,
+            "dense": 0.547,
+            "bm25": 3.07,
+            "fusion": 0.273,
+            "select": 0.009,
+            "total": 23.918
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q112",
+          "question": "How do I declare a path parameter and give it a type?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/path-params.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/tutorial/dependencies/index.md",
+            "fastapi-docs-en/tutorial/response-model.md",
+            "fastapi-docs-en/tutorial/background-tasks.md",
+            "fastapi-docs-en/advanced/response-headers.md"
+          ],
+          "first_relevant_rank": 2,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.699,
+            "dense": 0.578,
+            "bm25": 2.607,
+            "fusion": 0.201,
+            "select": 0.005,
+            "total": 21.091
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 0.5,
+          "ndcg@5": 0.6309297535714575
+        },
+        {
+          "id": "q113",
+          "question": "What does an Optional type annotation mean for a query parameter?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/python-types.md",
+            "fastapi-docs-en/tutorial/query-params.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/query-params-str-validations.md",
+            "fastapi-docs-en/tutorial/query-params.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/tutorial/dependencies/index.md",
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/tutorial/response-model.md"
+          ],
+          "first_relevant_rank": 2,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 18.236,
+            "dense": 0.847,
+            "bm25": 3.697,
+            "fusion": 0.293,
+            "select": 0.009,
+            "total": 23.082
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 0.5,
+          "ndcg@5": 0.38685280723454163
+        },
+        {
+          "id": "q114",
+          "question": "What are the main features of this framework compared with Flask?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/alternatives.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/tutorial/bigger-applications.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/tutorial/dependencies/index.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.882,
+            "dense": 0.656,
+            "bm25": 2.619,
+            "fusion": 0.224,
+            "select": 0.005,
+            "total": 21.386
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.7039180890341347
+        },
+        {
+          "id": "q203",
+          "question": "How do I configure Redis rate limiting for login attempts?",
+          "category": "unanswerable",
+          "split": "test",
+          "scoreable": false,
+          "gold_doc_ids": [],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/testing.md",
+            "fastapi-docs-en/advanced/settings.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/tutorial/metadata.md",
+            "fastapi-docs-en/how-to/conditional-openapi.md",
+            "fastapi-docs-en/tutorial/security/index.md",
+            "fastapi-docs-en/advanced/behind-a-proxy.md",
+            "fastapi-docs-en/advanced/request-body-limits.md"
+          ],
+          "first_relevant_rank": null,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.495,
+            "dense": 0.674,
+            "bm25": 2.194,
+            "fusion": 0.218,
+            "select": 0.004,
+            "total": 22.586
+          }
+        },
+        {
+          "id": "q204",
+          "question": "How do I set up horizontal pod autoscaling on Kubernetes?",
+          "category": "unanswerable",
+          "split": "test",
+          "scoreable": false,
+          "gold_doc_ids": [],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/tutorial/security/index.md",
+            "fastapi-docs-en/advanced/dataclasses.md",
+            "fastapi-docs-en/project-generation.md",
+            "fastapi-docs-en/tutorial/bigger-applications.md"
+          ],
+          "first_relevant_rank": null,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.087,
+            "dense": 0.595,
+            "bm25": 2.202,
+            "fusion": 0.195,
+            "select": 0.006,
+            "total": 22.085
+          }
+        }
+      ]
+    },
+    "hybrid_rerank": {
+      "summary": {
+        "mode": "hybrid_rerank",
+        "n_questions": 16,
+        "n_scored": 14,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@5": 0.9107,
+        "ndcg@5": 0.8743,
+        "latency_p50_ms": 491.0,
+        "latency_p95_ms": 697.4,
+        "degraded_runs": 0,
+        "failures": 0,
+        "recall@5_ci95": [
+          1.0,
+          1.0
+        ],
+        "mrr@5_ci95": [
+          0.7857,
+          1.0
+        ],
+        "ndcg@5_ci95": [
+          0.7651,
+          0.9724
+        ]
+      },
+      "per_question": [
+        {
+          "id": "q101",
+          "question": "How do I upload a file from an HTML form using UploadFile?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/request-files.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/request-files.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.639,
+            "dense": 0.599,
+            "bm25": 2.625,
+            "fusion": 0.172,
+            "rerank": 674.322,
+            "select": 0.007,
+            "total": 697.364
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q102",
+          "question": "How do I render HTML pages with Jinja2 templates?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/templates.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/advanced/custom-response.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 20.631,
+            "dense": 0.781,
+            "bm25": 2.295,
+            "fusion": 0.235,
+            "rerank": 449.807,
+            "select": 0.007,
+            "total": 473.756
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q103",
+          "question": "How can I add OpenTelemetry tracing to my application?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/opentelemetry.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/opentelemetry.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.901,
+            "dense": 0.63,
+            "bm25": 2.287,
+            "fusion": 0.226,
+            "rerank": 407.736,
+            "select": 0.007,
+            "total": 428.787
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q104",
+          "question": "How do I reject requests whose body is too large?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/request-body-limits.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/request-body-limits.md",
+            "fastapi-docs-en/how-to/custom-request-and-route.md",
+            "fastapi-docs-en/tutorial/handling-errors.md",
+            "fastapi-docs-en/tutorial/testing.md",
+            "fastapi-docs-en/async.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.249,
+            "dense": 0.638,
+            "bm25": 2.357,
+            "fusion": 0.211,
+            "rerank": 487.31,
+            "select": 0.009,
+            "total": 507.775
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q105",
+          "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/advanced/behind-a-proxy.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/advanced/behind-a-proxy.md",
+            "fastapi-docs-en/advanced/templates.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 21.865,
+            "dense": 0.617,
+            "bm25": 3.548,
+            "fusion": 0.208,
+            "rerank": 586.137,
+            "select": 0.006,
+            "total": 612.38
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q106",
+          "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md",
+            "fastapi-docs-en/advanced/settings.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 23.098,
+            "dense": 0.623,
+            "bm25": 2.866,
+            "fusion": 0.336,
+            "rerank": 458.807,
+            "select": 0.007,
+            "total": 485.737
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q107",
+          "question": "Can I add a GraphQL endpoint using Strawberry?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/how-to/graphql.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/graphql.md",
+            "fastapi-docs-en/tutorial/first-steps.md",
+            "fastapi-docs-en/index.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.279,
+            "dense": 0.664,
+            "bm25": 2.02,
+            "fusion": 0.277,
+            "rerank": 506.745,
+            "select": 0.007,
+            "total": 526.992
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q108",
+          "question": "How do I measure how long each request takes using middleware?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/middleware.md",
+            "fastapi-docs-en/advanced/middleware.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/middleware.md",
+            "fastapi-docs-en/advanced/middleware.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/deployment/docker.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 18.992,
+            "dense": 0.654,
+            "bm25": 2.585,
+            "fusion": 0.221,
+            "rerank": 427.64,
+            "select": 0.007,
+            "total": 450.099
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q109",
+          "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/deployment/concepts.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/deployment/concepts.md"
+          ],
+          "first_relevant_rank": 2,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 20.209,
+            "dense": 0.673,
+            "bm25": 3.279,
+            "fusion": 0.173,
+            "rerank": 485.545,
+            "select": 0.007,
+            "total": 509.885
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 0.5,
+          "ndcg@5": 0.6309297535714575
+        },
+        {
+          "id": "q110",
+          "question": "How do I implement server-sent events for a streaming endpoint?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/server-sent-events.md",
+            "fastapi-docs-en/advanced/stream-data.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/server-sent-events.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.996,
+            "dense": 0.665,
+            "bm25": 2.707,
+            "fusion": 0.201,
+            "rerank": 372.219,
+            "select": 0.007,
+            "total": 393.795
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.6131471927654584
+        },
+        {
+          "id": "q111",
+          "question": "How do I declare nested request body models containing lists of submodels?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/body-nested-models.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/body-nested-models.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.418,
+            "dense": 0.645,
+            "bm25": 2.676,
+            "fusion": 0.173,
+            "rerank": 202.283,
+            "select": 0.006,
+            "total": 225.201
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q112",
+          "question": "How do I declare a path parameter and give it a type?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/tutorial/path-params.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/tutorial/body.md",
+            "fastapi-docs-en/tutorial/response-model.md",
+            "fastapi-docs-en/tutorial/background-tasks.md",
+            "fastapi-docs-en/tutorial/dependencies/index.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.759,
+            "dense": 0.624,
+            "bm25": 2.743,
+            "fusion": 0.235,
+            "rerank": 528.041,
+            "select": 0.006,
+            "total": 549.409
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 1.0
+        },
+        {
+          "id": "q113",
+          "question": "What does an Optional type annotation mean for a query parameter?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/python-types.md",
+            "fastapi-docs-en/tutorial/query-params.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/query-params.md",
+            "fastapi-docs-en/tutorial/query-params-str-validations.md",
+            "fastapi-docs-en/tutorial/body.md"
+          ],
+          "first_relevant_rank": 1,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.439,
+            "dense": 0.641,
+            "bm25": 2.588,
+            "fusion": 0.215,
+            "rerank": 470.116,
+            "select": 0.007,
+            "total": 491.004
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 1.0,
+          "ndcg@5": 0.6131471927654584
+        },
+        {
+          "id": "q114",
+          "question": "What are the main features of this framework compared with Flask?",
+          "category": "answerable_single_doc",
+          "split": "test",
+          "scoreable": true,
+          "gold_doc_ids": [
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/index.md",
+            "fastapi-docs-en/alternatives.md"
+          ],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/tutorial/bigger-applications.md",
+            "fastapi-docs-en/advanced/templates.md",
+            "fastapi-docs-en/tutorial/path-params.md",
+            "fastapi-docs-en/features.md",
+            "fastapi-docs-en/index.md"
+          ],
+          "first_relevant_rank": 4,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 17.725,
+            "dense": 0.6,
+            "bm25": 2.738,
+            "fusion": 0.195,
+            "rerank": 474.202,
+            "select": 0.006,
+            "total": 495.465
+          },
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr@5": 0.25,
+          "ndcg@5": 0.38364913903790027
+        },
+        {
+          "id": "q203",
+          "question": "How do I configure Redis rate limiting for login attempts?",
+          "category": "unanswerable",
+          "split": "test",
+          "scoreable": false,
+          "gold_doc_ids": [],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/how-to/conditional-openapi.md",
+            "fastapi-docs-en/advanced/request-body-limits.md",
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/advanced/behind-a-proxy.md",
+            "fastapi-docs-en/tutorial/metadata.md",
+            "fastapi-docs-en/tutorial/testing.md",
+            "fastapi-docs-en/tutorial/security/index.md",
+            "fastapi-docs-en/deployment/concepts.md",
+            "fastapi-docs-en/advanced/settings.md"
+          ],
+          "first_relevant_rank": null,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.289,
+            "dense": 0.618,
+            "bm25": 2.33,
+            "fusion": 0.224,
+            "rerank": 477.377,
+            "select": 0.007,
+            "total": 499.845
+          }
+        },
+        {
+          "id": "q204",
+          "question": "How do I set up horizontal pod autoscaling on Kubernetes?",
+          "category": "unanswerable",
+          "split": "test",
+          "scoreable": false,
+          "gold_doc_ids": [],
+          "ranked_doc_ids": [
+            "fastapi-docs-en/deployment/docker.md",
+            "fastapi-docs-en/deployment/concepts.md"
+          ],
+          "first_relevant_rank": null,
+          "degraded": false,
+          "timings_ms": {
+            "embed": 19.139,
+            "dense": 0.638,
+            "bm25": 2.213,
+            "fusion": 0.224,
+            "rerank": 456.425,
+            "select": 0.006,
+            "total": 478.644
+          }
+        }
+      ]
+    }
+  }
+}
