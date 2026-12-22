@@ -77,10 +77,17 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     llm_temperature: float = 0.0
     llm_max_output_tokens: int = 350
+    # Retry budget for provider overload. 503 "high demand" spikes outlive a 1 s retry.
+    llm_max_attempts: int = 4
+    llm_backoff_base_s: float = 1.0
+    llm_backoff_max_s: float = 20.0
     openai_api_key: str = ""
     # Any OpenAI-compatible endpoint: OpenAI itself, Azure, Gemini's compat layer,
     # vLLM or LiteLLM. Measured numbers are only comparable per (base_url, model).
     openai_base_url: str = "https://api.openai.com/v1"
+    # Empty = judge with the generator model. Set it to a *different* model to
+    # remove the self-preference bias the report warns about.
+    judge_model: str = ""
     prompt_version: str = "answer_v1"
     retrieval_mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid"  # measured best
     # Abstention thresholds. Calibrated on the dev split by eval/gate.py and

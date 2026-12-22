@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from eval.dataset import load_dataset
+from eval.judge import JUDGE_PROMPT_VERSION
 from eval.metrics import mean, percentile
 
 REPORTS = Path("eval/reports")
@@ -114,7 +115,9 @@ def run_streaming(
     }
 
 
-def run_split(split: str, dataset_name: str, top_k: int) -> dict[str, object]:
+def run_split(
+    split: str, dataset_name: str, top_k: int, *, judge: bool = False
+) -> dict[str, object]:
     from app.config import get_settings
     from app.core.gate import GroundingGate
     from app.embed.base import get_embedder
@@ -145,6 +148,20 @@ def run_split(split: str, dataset_name: str, top_k: int) -> dict[str, object]:
     service = ChatService(settings, store, retriever, llm, gate)
     dataset = load_dataset(dataset_name)
 
+    judge_client = None
+    if judge:
+        from eval.judge import JudgeError, get_judge
+
+        if llm.name == "mock":
+            raise SystemExit(
+                "refusing to judge the mock generator: its answers are extracted from the "
+                "cited chunks, so faithfulness is 1.0 by construction. Set LLM_PROVIDER=openai."
+            )
+        try:
+            judge_client = get_judge(settings)
+        except JudgeError as exc:
+            raise SystemExit(str(exc)) from exc
+
     rows: list[dict[str, object]] = []
     for question in dataset.split(split):
         response = service.handle(f"eval-{question.id}", None, question.question)
@@ -167,8 +184,29 @@ def run_split(split: str, dataset_name: str, top_k: int) -> dict[str, object]:
                 "citation_recall": response.postcheck.get("citation_recall"),
                 "latency_total_ms": response.latency_ms.get("total"),
                 "answer_chars": len(response.answer),
+                "judge_faithfulness": None,
+                "judge_n_claims": 0,
+                "judge_error": None,
             }
         )
+        if judge_client is not None and not response.abstained and response.citations:
+            verdict = judge_client.judge(
+                question.question,
+                response.answer,
+                [
+                    {
+                        "n": c.n,
+                        "title": c.title,
+                        "section_path": c.section_path,
+                        "quote": c.quote,
+                    }
+                    for c in response.citations
+                ],
+            )
+            rows[-1]["judge_faithfulness"] = verdict.faithfulness
+            rows[-1]["judge_n_claims"] = verdict.n_claims
+            rows[-1]["judge_error"] = verdict.error
+            rows[-1]["judge_claims"] = verdict.claims[:8]
         print(
             f"[chat-eval] {question.id} abstained={rows[-1]['abstained']} "
             f"reason={rows[-1]['reason']} cits={rows[-1]['n_citations']} "
@@ -260,15 +298,68 @@ def run_split(split: str, dataset_name: str, top_k: int) -> dict[str, object]:
             "p95": round(percentile(latencies, 95), 1),
             "max": round(max(latencies), 1) if latencies else None,
         },
+        "judge": _summarise_judge(rows, judge_client) if judge_client is not None else None,
         "reason_counts": _count_reasons(rows),
-        "caveats": [
-            f"generator is `{llm.name}` ({llm.model}): extractive, so claim-level "
-            "faithfulness is 1.0 by construction - these are harness numbers, not model numbers",
+        "caveats": (
+            [
+                f"generator is `{llm.name}` ({llm.model}): extractive, so claim-level "
+                "faithfulness is 1.0 by construction - these are harness numbers, not model numbers"
+            ]
+            if llm.name == "mock"
+            else [
+                f"generator is `{llm.name}` ({llm.model}) via {settings.openai_base_url}",
+                (
+                    "faithfulness is judged by an LLM, not by a human: it measures whether each "
+                    "claim is supported by the chunk it cites, and says nothing about whether the "
+                    "answer is the best possible answer"
+                ),
+                (
+                    "judge and generator are the same model in this run, which is a known "
+                    "self-preference bias - treat faithfulness as an upper bound until a second "
+                    "model or a human spot-check disagrees"
+                ),
+            ]
+        )
+        + [
             "citation_precision counts citations pointing at gold documents; a correct "
             "answer cited from a non-gold-but-relevant page is scored 0",
             "gate thresholds were fitted on the dev split; the test split is held out",
         ],
         "rows": rows,
+    }
+
+
+def _summarise_judge(rows: list[dict[str, object]], client: object) -> dict[str, object]:
+    """Aggregate judge verdicts, keeping failures visible instead of averaging them away."""
+    judged = [r for r in rows if r.get("judge_n_claims")]
+    errors = [r for r in rows if r.get("judge_error")]
+    scores = [
+        float(r["judge_faithfulness"]) for r in judged if r.get("judge_faithfulness") is not None
+    ]
+    claims = [int(r["judge_n_claims"]) for r in judged]  # type: ignore[arg-type]
+    unsupported = [
+        claim
+        for row in judged
+        for claim in (row.get("judge_claims") or [])  # type: ignore[union-attr]
+        if not claim.get("supported")
+    ]
+    return {
+        "judge_model": getattr(client, "model", None),
+        "judge_prompt_version": JUDGE_PROMPT_VERSION,
+        "n_judged": len(judged),
+        "n_errors": len(errors),
+        "error_rate": round(len(errors) / max(1, len(judged) + len(errors)), 4),
+        "faithfulness_mean": round(mean(scores), 4) if scores else None,
+        "faithfulness_p50": round(percentile(scores, 50), 4) if scores else None,
+        "faithfulness_min": round(min(scores), 4) if scores else None,
+        "answers_fully_faithful": round(
+            sum(1 for score in scores if score == 1.0) / max(1, len(scores)), 4
+        )
+        if scores
+        else None,
+        "mean_claims_per_answer": round(mean([float(c) for c in claims]), 2) if claims else None,
+        "total_unsupported_claims": len(unsupported),
+        "unsupported_examples": [c.get("claim") for c in unsupported[:5]],
     }
 
 
@@ -343,9 +434,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--stream", action="store_true", help="also measure first-token latency on the SSE path"
     )
+    parser.add_argument(
+        "--judge",
+        action="store_true",
+        help="score claim-level faithfulness with an LLM judge (needs a real provider)",
+    )
     args = parser.parse_args(argv)
 
-    payload = run_split(args.split, args.dataset, args.top_k)
+    payload = run_split(args.split, args.dataset, args.top_k, judge=args.judge)
     if args.stream:
         payload["streaming"] = run_streaming(args.split, args.dataset, args.top_k)
     REPORTS.mkdir(parents=True, exist_ok=True)

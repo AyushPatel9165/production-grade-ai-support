@@ -8,6 +8,7 @@ service can degrade explicitly (PRD §10.1) instead of returning a fake answer.
 from __future__ import annotations
 
 import json
+import random
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -36,6 +37,9 @@ class OpenAILLM:
         api_key: str,
         model: str = "gpt-4o-mini",
         timeout_s: int = 20,
+        max_attempts: int = 3,
+        backoff_base_s: float = 0.5,
+        backoff_max_s: float = 8.0,
         temperature: float = 0.0,
         max_output_tokens: int = 350,
         base_url: str = "https://api.openai.com/v1",
@@ -45,6 +49,9 @@ class OpenAILLM:
         self.api_key = api_key
         self.model = model
         self.timeout_s = timeout_s
+        self.max_attempts = max(1, max_attempts)
+        self.backoff_base_s = backoff_base_s
+        self.backoff_max_s = backoff_max_s
         self.temperature = temperature
         self.max_output_tokens = max_output_tokens
         self.base_url = base_url
@@ -97,8 +104,24 @@ class OpenAILLM:
             payload["tools"] = request.tools
             payload["tool_choice"] = "auto"
 
+        body = self._post_with_retries(payload)
+        return self._result_from_body(body, (time.perf_counter() - started) * 1000)
+
+    def _post_with_retries(self, payload: dict[str, object]) -> dict[str, Any]:
+        """One completion, retried only where retrying helps.
+
+        Written after a real incident: an evaluation run lost 33 of 56 questions to
+        `UPSTREAM_FAILURE` because the provider answered `503 high demand` and the old
+        loop retried three times inside 1.4 s. Overload is not fixed in a second, so:
+
+        * 429 / 5xx / transport errors are retried with jittered exponential backoff,
+          wide enough to ride out a demand spike (`LLM_BACKOFF_*`);
+        * `Retry-After` is obeyed when the provider sends it - guessing is worse;
+        * other 4xx are *not* retried. A 400 means the request is wrong; three attempts
+          at the same wrong request only waste the caller's latency budget.
+        """
         last_error: Exception | None = None
-        for attempt in range(3):
+        for attempt in range(self.max_attempts):
             try:
                 response = httpx.post(
                     f"{self.base_url}/chat/completions",
@@ -106,18 +129,28 @@ class OpenAILLM:
                     json=payload,
                     timeout=self.timeout_s,
                 )
-                if response.status_code >= 500 or response.status_code == 429:
-                    raise LLMUnavailable(f"provider returned {response.status_code}")
-                response.raise_for_status()
-                body = response.json()
-                break
-            except Exception as exc:
+            except httpx.TransportError as exc:  # timeouts, resets, DNS
                 last_error = exc
-                time.sleep(min(2**attempt * 0.2, 1.0))
-        else:
-            raise LLMUnavailable(str(last_error))
-
-        return self._result_from_body(body, (time.perf_counter() - started) * 1000)
+            else:
+                if response.status_code == 200:
+                    return response.json()
+                if response.status_code != 429 and response.status_code < 500:
+                    # Not retryable: the payload or the credential is wrong.
+                    raise LLMUnavailable(
+                        f"provider returned {response.status_code}: {response.text[:300]}"
+                    )
+                last_error = LLMUnavailable(
+                    f"provider returned {response.status_code}: {response.text[:120]}"
+                )
+                retry_after = _retry_after_seconds(response.headers.get("retry-after"))
+                if retry_after is not None:
+                    time.sleep(min(retry_after, self.backoff_max_s))
+                    continue
+            if attempt < self.max_attempts - 1:
+                delay = min(self.backoff_base_s * (2**attempt), self.backoff_max_s)
+                jitter = delay * (0.5 + random.random())  # noqa: S311 - jitter, not crypto
+                time.sleep(jitter)
+        raise LLMUnavailable(str(last_error))
 
     def _result_from_body(self, body: dict[str, Any], latency_ms: float) -> LLMResult:
         """Parse one chat-completion response. Pure, so it is testable without a network."""
@@ -199,3 +232,13 @@ class OpenAILLM:
             raise
         except Exception as exc:  # network, timeout, malformed stream
             raise LLMUnavailable(f"openai stream failed: {exc}") from exc
+
+
+def _retry_after_seconds(value: str | None) -> float | None:
+    """`Retry-After` is either seconds or an HTTP date; only the first form is honoured."""
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value.strip()))
+    except ValueError:
+        return None

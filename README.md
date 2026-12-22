@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 3.3 — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 180 tests ship with it. No metric is published here without a committed artifact behind it.
+**Status:** Phase 3.3 — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 200 tests ship with it. No metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -103,10 +103,16 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | Answers with ≥ 1 gold citation (test) | — | 0.913 |
 | End-to-end p95 incl. gate + post-check (test) | — | **543 ms** (mock generator) |
 | Streaming TTFT p95 (test) | — | 624 ms |
-| Faithfulness with a real model | not yet measured | not yet measured |
-| Cost per query | $0 (local embeddings) | $0 (mock) |
+| **Faithfulness, real model (dev / test)** | — | **0.875 / 0.989** (`gemini-3.1-flash-lite`, LLM judge) |
+| Answers fully faithful (dev / test) | — | 0.778 / 0.923 |
+| False answers on unanswerable, real model (dev / test) | — | **0 / 0** |
+| Cited gold doc on held-out, real model | — | **1.000** |
+| End-to-end p50 / p95, real model (test) | — | 441 / 3475 ms (free tier) |
+| Cost per query | $0 (local embeddings) | local $0; hosted **unpriced** (`cost_priced: false`) |
 
-With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md). The generator was `mock` (extractive), so claim-level faithfulness is 1.0 *by construction* and is **not** claimed as a model result.
+With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md).
+
+The faithfulness row is the one that used to say `not yet measured`. It is measured now: a hosted generator (`gemini-3.1-flash-lite`) answers, and an LLM judge splits each answer into atomic claims and checks every claim against the chunk it cites — **0.875 on dev, 0.989 on held out**, with the judge error rate recorded (0/31) and three flagged claims audited by hand (all three were *judge* mistakes, so the number is a lower bound). What changed when the generator became real: the answered rate dropped from 0.689/0.590 to **0.400/0.333** and *the entire drop was the post-check retracting ungrounded answers* (`UNSUPPORTED_CLAIMS` 13 dev / 10 test). The mock never produced an ungrounded sentence, so that failure mode was invisible before. Full breakdown and the four bugs this run caught: [docs/EVALUATION.md §10](docs/EVALUATION.md).
 
 **Cross-encoder reranking was measured and is disabled by default**: on 110 questions it costs recall on the test split (0.974 vs 1.000) and 15–20 points of MRR, for **26× the latency**. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#3-results). It is still used where it earns its keep: as the *relevance scorer* inside the grounding gate.
 
@@ -220,7 +226,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **180 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **200 tests**; ruff + ruff format + mypy + CI
 
 **Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
 
@@ -245,7 +251,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
-tests/          180 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          200 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration
@@ -285,7 +291,7 @@ Written down as they are found, not after the fact (PRD §26, §28).
 - The gate is conservative: on held-out data it escalates **41%** of answerable questions. Zero wrong answers is the right failure mode for support, but the deflection loss is real — a better relevance signal is the next experiment (EVALUATION W7–W9), not a lower threshold.
 - Reranking is implemented but unproven: on the current dev/test splits it does not beat plain hybrid, and it is 20× slower than the entire retrieval step.
 - Ticket tools are mocks against a local table — no real helpdesk integration (PRD §3.3).
-- Faithfulness with a hosted model is **not** measured yet: the committed chat numbers come from the extractive `mock` provider, which makes claim-level faithfulness true by construction. They validate the pipeline, not a model.
+- Faithfulness **is** measured with a hosted model (§10 of the evaluation doc), but judge and generator are the same model: a second judge model would remove that self-preference bias, and this key's free tier 429s every `*-pro` model. Answer *correctness* against a reference answer is still unmeasured - the dataset carries gold documents, not gold answers.
 - Confirmation tokens, rate limits and sessions are **in-process**: correct for one instance, and the first thing to move to Redis before running more than one replica.
 - Streaming has no tool calls by design (a tool call only exists when the stream ends), so ticket requests are routed deterministically in that mode — same behaviour for every provider, but a hosted model cannot choose a tool mid-stream.
 - SSE is a single-process endpoint: no resume, no backpressure handling beyond uvicorn's, and no fan-out to multiple replicas.

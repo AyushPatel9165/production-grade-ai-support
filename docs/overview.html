@@ -311,6 +311,44 @@
   </section>
 
   <section>
+    <h2>2b — same pipeline, real model, judged answers</h2>
+    <p class="lede">The table above uses <code>mock-extractive-v1</code>. This one uses a hosted
+    generator over an OpenAI-compatible endpoint, and an LLM judge that splits every answer
+    into atomic claims and checks each claim against the chunk it cites.</p>
+    <table>
+      <thead><tr><th><code>gemini-3.1-flash-lite</code> + <code>judge_faithfulness_v1</code></th><th>dev (n=56)</th><th>test (n=54, held out)</th></tr></thead>
+      <tbody>
+        <tr><td>answered rate on answerable</td><td class="num">0.400</td><td class="num">0.333</td></tr>
+        <tr><td>abstain rate on unanswerable</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
+        <tr><td>false answers / false abstentions</td><td class="num">0 / 27</td><td class="num">0 / 26</td></tr>
+        <tr><td><b>faithfulness (claim-level)</b></td><td class="num best">0.875</td><td class="num best">0.989</td></tr>
+        <tr><td>answers fully faithful</td><td class="num">0.778</td><td class="num">0.923</td></tr>
+        <tr><td>claims judged per answer</td><td class="num">4.33</td><td class="num">5.85</td></tr>
+        <tr><td>judge errors</td><td class="num">0 / 18</td><td class="num">0 / 13</td></tr>
+        <tr><td>citation precision</td><td class="num">0.741</td><td class="num">0.846</td></tr>
+        <tr><td>answers containing a gold citation</td><td class="num">0.889</td><td class="num best">1.000</td></tr>
+        <tr><td>latency p50 / p95</td><td class="num">1025 / 6230 ms</td><td class="num">441 / 3475 ms</td></tr>
+      </tbody>
+    </table>
+    <div class="grid3" style="margin-top:18px">
+      <div class="card"><h4>The drop is the safety net</h4>
+        <p>Coverage fell from 0.689/0.590 to 0.400/0.333 — and the whole drop is the
+        post-check retracting ungrounded answers (<code>UNSUPPORTED_CLAIMS</code> 13 dev /
+        10 test). A real generator can write a fluent sentence the context does not support;
+        the extractive one could not.</p><span class="ref">eval/reports/chat_*_20261222T12*.json</span></div>
+      <div class="card"><h4>Audited by hand</h4>
+        <p>Three flagged claims were opened against the corpus: <b>all three were judge
+        mistakes</b> (it loses track of numbered sources), not hallucinations. The score is a
+        lower bound, and the bias runs the safe way.</p><span class="ref">docs/EVALUATION.md §10</span></div>
+      <div class="card"><h4>What this run caught</h4>
+        <p>System-only requests (Gemini 400), unpriced models reporting cost 0.0, a 1.4 s
+        retry budget that lost 33 of 56 questions to a <code>503</code> spike, and a
+        developer <code>.env</code> that could flip feature flags under the test suite.</p>
+        <span class="ref">tests/test_llm_adapters.py</span></div>
+    </div>
+  </section>
+
+  <section>
     <h2>3 — end-to-end chat behaviour</h2>
     <table>
       <thead><tr><th>Chat eval · hybrid + gate</th><th>dev (n=56)</th><th>test (n=54)</th></tr></thead>
@@ -332,10 +370,11 @@
         <p>Multi-doc questions cite 2–3 chunks; only one is gold. Precision is computed per
         citation, so a correct answer that cites supporting context is scored down. Reported as
         measured — not redefined.</p><span class="ref">eval/metrics.py</span></div>
-      <div class="card"><h4>Why this is not a model result</h4>
-        <p>Generator is <code>mock-extractive-v1</code>: answers are extracted from cited
-        chunks, so faithfulness is 1.0 <i>by construction</i>. A hosted-model number needs
-        <code>OPENAI_API_KEY</code> and an LLM judge.</p><span class="ref">eval/chat_eval.py:266</span></div>
+      <div class="card"><h4>Why there are two sets of numbers</h4>
+        <p>§3 above is the <i>harness</i>: generator <code>mock-extractive-v1</code> copies
+        sentences out of the cited chunks, so faithfulness is 1.0 by construction. §2b is a
+        hosted model, judged claim by claim — the only version of the number that means
+        anything about a model.</p><span class="ref">eval/chat_eval.py</span></div>
       <div class="card"><h4>Latency budget left</h4>
         <p>p95 509 ms is retrieval + gate + a mock generator. Targets are p95 ≤ 10 s e2e and
         TTFT p95 ≤ 4 s — 7.7× and 6.4× of headroom for a real model call.</p>
@@ -475,7 +514,7 @@
             <tr><td>false answers</td><td class="num">0</td><td><span class="tag ok">0 / 0</span></td></tr>
             <tr><td>citation precision</td><td class="num">≥ 0.90</td><td><span class="tag bad">0.68</span></td></tr>
             <tr><td>TTFT p95</td><td class="num">≤ 4 s</td><td><span class="tag ok">0.54 s</span></td></tr>
-            <tr><td>faithfulness (LLM judge)</td><td class="num">≥ 0.90</td><td><span class="tag warn">unmeasured</span></td></tr>
+            <tr><td>faithfulness (LLM judge)</td><td class="num">≥ 0.90</td><td><span class="tag ok">0.989</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -488,14 +527,16 @@
       <div class="card"><h4>Shipped <span class="tag ok">phase 1–3.3</span></h4>
         <p>Ingestion + dedupe · hybrid retrieval + measured reranker · abstention gate ·
         citations + post-check · SSE streaming · 3 tools with confirmations · auth, scopes,
-        rate limits · Docker image + compose stack · CI (lint, format, mypy, 142 tests,
+        rate limits · Docker image + compose stack · CI (lint, format, mypy, 200 tests,
         pip-audit, gitleaks).</p></div>
       <div class="card"><h4>Deliberately not built</h4>
         <p>Kubernetes manifests, TLS termination, Alembic migrations, blue/green. One compose
         file is the honest scope; a Helm chart nobody runs would be decoration.</p></div>
       <div class="card"><h4>Open, and named</h4>
-        <p>LLM-judge faithfulness and correctness (<code>OPENAI_API_KEY</code>), tool-call
-        accuracy against a hosted model, hosted cost per query, multi-turn quality, a UI.</p></div>
+        <p>Answer correctness against a reference answer, a <i>second</i> judge model
+        (generator and judge are the same model, so the score carries self-preference bias),
+        tool-call accuracy against a hosted model, hosted cost per query (the run is
+        unpriced, not free), multi-turn quality.</p></div>
     </div>
     <div class="note" style="margin-top:18px"><b>Reading this page against the code:</b>
       <code>docs/EVALUATION.md</code> is the long form (method, caveats, what each number is

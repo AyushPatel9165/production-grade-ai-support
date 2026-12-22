@@ -92,3 +92,79 @@ def test_priced_model_reports_cost() -> None:
 def test_mock_reports_itself_as_priced() -> None:
     """The mock is free by construction, and says so honestly."""
     assert MockLLM().name == "mock"
+
+
+# --- retry policy (found by a real 503 storm during evaluation) -----------------
+import app.llm.openai_client as adapter  # noqa: E402
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+
+
+class _Response:
+    def __init__(self, status: int, body: dict[str, object] | None = None, headers=None) -> None:
+        self.status_code = status
+        self._body = body or {"choices": [{"message": {"content": "ok"}}], "usage": {}}
+        self.headers = headers or {}
+        self.text = f"status {status}"
+
+    def json(self) -> dict[str, object]:
+        return self._body
+
+
+def _scripted(monkeypatch: pytest.MonkeyPatch, responses: list[object]) -> list[float]:
+    """Replace httpx.post with a script and record every sleep the adapter asks for."""
+    sleeps: list[float] = []
+    calls = {"n": 0}
+
+    def fake_post(*args: object, **kwargs: object) -> object:
+        item = responses[min(calls["n"], len(responses) - 1)]
+        calls["n"] += 1
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    monkeypatch.setattr(adapter.httpx, "post", fake_post)
+    monkeypatch.setattr(adapter.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(adapter.random, "random", lambda: 0.5)
+    return sleeps
+
+
+def _payload() -> dict[str, object]:
+    return {"model": "m", "messages": []}
+
+
+def test_overload_is_retried_not_surfaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 503 spike must not become an abstention - it must become a slower answer."""
+    sleeps = _scripted(monkeypatch, [_Response(503), _Response(503), _Response(200)])
+    llm = _llm()
+    body = llm._post_with_retries(_payload())
+    assert body["choices"]
+    assert len(sleeps) == 2
+    assert sleeps[0] < sleeps[1], "backoff must grow"
+
+
+def test_retry_after_header_wins_over_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps = _scripted(monkeypatch, [_Response(429, headers={"retry-after": "7"}), _Response(200)])
+    _llm()._post_with_retries(_payload())
+    assert sleeps == [7.0]
+
+
+def test_bad_request_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 400 is a bug in the request; retrying it three times only hides the message."""
+    sleeps = _scripted(monkeypatch, [_Response(400)])
+    with pytest.raises(adapter.LLMUnavailable) as excinfo:
+        _llm()._post_with_retries(_payload())
+    assert sleeps == []
+    assert "400" in str(excinfo.value)
+
+
+def test_transport_errors_are_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps = _scripted(monkeypatch, [httpx.ConnectTimeout("timed out"), _Response(200)])
+    assert _llm()._post_with_retries(_payload())["choices"]
+    assert len(sleeps) == 1
+
+
+def test_retries_are_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    _scripted(monkeypatch, [_Response(503)])
+    with pytest.raises(adapter.LLMUnavailable):
+        _llm()._post_with_retries(_payload())

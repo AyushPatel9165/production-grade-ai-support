@@ -202,13 +202,103 @@ The chat eval and the gate calibration now agree exactly on dev (0.689 answer ra
 
 **Deflection vs safety is the open trade-off.** With the conservative gate the copilot escalates ~41% of answerable questions on held-out data. That is a product decision, not a bug: the alternative configurations in §8 answer more and get some of them wrong (1–2 false answers), which is the failure this project exists to avoid. Closing the gap needs a better relevance signal, not a lower threshold — see W7–W9.
 
-## 10. Not measured yet
+## 10. Real model + LLM judge - faithfulness (measured, 2026-12-22)
+
+Section 9 measures the *harness*: the generator was `mock`, which copies sentences out of
+the retrieved chunks, so "is every claim supported by its citation" is true by
+construction. This section replaces that with a real generator and a real judge.
+
+**Setup.** Generator `gemini-3.1-flash-lite` over Gemini's OpenAI-compatible endpoint
+(`OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`), prompt
+`answer_v1`, retrieval `hybrid` + gate as in §8, post-check unchanged. Judge
+`judge_faithfulness_v1` splits each answer into atomic claims and marks each claim
+supported/unsupported against the chunk it cites; every verdict is stored per row.
+
+```bash
+# requires OPENAI_API_KEY (or any OpenAI-compatible key) in .env
+LLM_PROVIDER=openai LLM_MODEL=gemini-3.1-flash-lite make eval-chat-judge SPLIT=dev
+```
+
+Artifacts: [`chat_dev_20261222T1234.md`](../eval/reports/chat_dev_20261222T1234.md),
+[`chat_test_20261222T1236.md`](../eval/reports/chat_test_20261222T1236.md) (JSON alongside).
+
+| Metric | Dev (n=56) | Test (n=54, held out) |
+|---|---:|---:|
+| Answered rate on answerable | 0.400 | 0.333 |
+| Abstain rate on unanswerable | **1.000** | **1.000** |
+| False answers (confident + wrong) | **0** | **0** |
+| False abstentions | 27 | 26 |
+| **Faithfulness (LLM judge, claim-level)** | **0.875** | **0.989** |
+| Answers fully faithful | 0.778 | 0.923 |
+| Claims judged per answer (mean) | 4.33 | 5.85 |
+| Unsupported claims flagged (total) | 8 | 1 |
+| Judge errors | 0 / 18 | 0 / 13 |
+| Citation precision (on gold docs) | 0.741 | 0.846 |
+| Answers with >= 1 gold citation | 0.889 | **1.000** |
+| Citation recall | 0.856 | 0.915 |
+| Post-check pass rate | 1.000 | 1.000 |
+| End-to-end latency p50 / p95 | 1025 / 6230 ms | 441 / 3475 ms |
+
+Abstention reasons, dev: `LOW_SCORE 21, UNSUPPORTED_CLAIMS 13, LOW_MARGIN 4`;
+test: `LOW_SCORE 29, UNSUPPORTED_CLAIMS 10, LOW_MARGIN 2`.
+
+### What changed when the generator became real
+
+1. **Coverage fell, safety did not.** Dev answered rate drops 0.689 → 0.400 and test
+   0.590 → 0.333, and *the entire drop is the post-check*: 13 dev and 10 test answers
+   were generated and then retracted as `UNSUPPORTED_CLAIMS`. The mock never produced an
+   ungrounded sentence, so this failure mode was invisible in §9. False answers on
+   unanswerable questions stayed at **zero** on both splits.
+2. **Faithfulness is high but not free.** 22% of dev answers (4 of 18) contain at least
+   one unsupported claim; the worst answer scores 0.25. On held-out data 12 of 13 answers
+   are fully grounded. The product claim is therefore *"when it answers, it cites, and the
+   post-check removes the rest"* - not *"every sentence is guaranteed"*.
+3. **Citation quality improved** (dev precision 0.677 → 0.741, held-out gold-cited
+   0.913 → 1.000): a real model leans on the numbered context instead of quoting it.
+4. **Latency is now provider latency.** p50 0.44-1.0 s, p95 3.5-6.2 s on a free tier. One
+   dev question hit the 90 s client timeout (retried, then abstained) and is visible as
+   `max 91.9 s` - reported rather than trimmed, because a tail that long is a product fact.
+
+### Judge spot-check (why 0.875 / 0.989 are lower bounds)
+
+The judge is an LLM, so it was audited by hand. Every claim it flagged was opened against
+the corpus: **3 of 3 spot-checked flags were judge false positives**, not hallucinations.
+
+| Flagged claim | Judge's reason | Corpus check | Verdict |
+|---|---|---|---|
+| "Files are sent as \"form data\"" | "Sources 1 and 2 are missing" | verbatim in `tutorial/request-files.md:15` | judge wrong |
+| "To run your application behind a proxy that strips a path prefix, you should use `--root-path`" | "Sources 2 and 3 are missing" | `advanced/behind-a-proxy.md:166` shows exactly this command | judge wrong |
+| "The `root_path` is an ASGI specification mechanism..." | "Sources 2 and 3 are missing" | `advanced/behind-a-proxy.md:104` says exactly this | judge wrong |
+
+The dominant judge failure is **citation-number attribution**, not leniency: it loses track
+of which numbered source is which. That deflates the score instead of inflating it, which
+is the safe direction, but it also means the true faithfulness is slightly higher than
+reported. A second, independent judge model would settle it - this API key's free tier
+returns `429` for every `*-pro` model, so that run is still open (§11).
+
+### Bugs this measurement caught (all fixed in `6ca401c`/`2cc4d1f`)
+
+| # | Bug | Why the mock could never show it |
+|---|---|---|
+| 1 | Adapter sent a **system-only** request. Gemini's compat layer answers `400 contents is not specified`; OpenAI accepts it. | `mock` never issues an HTTP request at all. |
+| 2 | Unpriced models silently reported **cost 0.0** - a fabricated number, not a cheap one. | `mock` is priced at zero by definition. |
+| 3 | Retry policy gave up after **3 attempts inside 1.4 s**; a real `503 high demand` spike cost 33 of 56 dev questions (`UPSTREAM_FAILURE`). | No provider, no failures. |
+| 4 | A developer's `.env` could flip feature flags under the test suite - creating one from `.env.example` (which still said `FEATURE_STREAMING=false`) turned the SSE test from 200 into 404. | The suite only ever ran without a `.env`. |
+
+Retry now obeys `Retry-After`, backs off exponentially with jitter (`LLM_MAX_ATTEMPTS`,
+`LLM_BACKOFF_BASE_S`, `LLM_BACKOFF_MAX_S`), retries transport errors and 429/5xx, and never
+retries a 400. Answered rate on dev went **0.267 → 0.400** with no change to the model or
+the prompt - the harness was the bottleneck, not the model.
+
+## 11. Not measured yet
 
 | Item | Why it is still open |
 |---|---|
-| Faithfulness / answer correctness with a real model | needs `LLM_PROVIDER=openai|ollama` + LLM-judge calibration; only the harness is measured today |
+| ~~Faithfulness / answer correctness with a real model~~ | **measured in §10**: 0.875 dev / 0.989 held out, with a 3-claim hand audit |
 | Tool-call accuracy (right tool, right arguments) | the tool path is covered by tests (allowlist, confirmation, idempotency, cross-tenant refusal) but not by a scored dataset |
-| TTFT with a hosted model | the pipeline's own TTFT is measured (324–624 ms); the model's first-token time is not, because no hosted run exists yet |
+| TTFT with a hosted model | fake stream now measures pipeline TTFT; the hosted run in §10 measures total latency, but SSE + hosted model together is still unmeasured |
 | Gate quality on paraphrase/multi-doc questions | measured and found wanting: 41% of answerable held-out questions escalate. Needs a better relevance signal (W7–W9), not a lower threshold |
-| Cost per query with a hosted model | price table exists in the adapter; no hosted run yet |
+| Cost per query with a hosted model | the §10 run is *unpriced* (`cost_priced: false`) - Gemini has no entry in the price table, so no cost is claimed |
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |
+| Answer correctness vs a reference answer | the dataset has gold *documents*, not gold *answers*; faithfulness is measured, correctness against a human-written answer is not |
+| Second judge model (self-preference bias) | judge and generator are the same model in §10; the free tier refuses every `*-pro` model with 429 |

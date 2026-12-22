@@ -99,6 +99,9 @@ def get_llm(provider: str, settings: object):
             timeout_s=int(settings.llm_timeout_s),  # type: ignore[attr-defined]
             temperature=float(settings.llm_temperature),  # type: ignore[attr-defined]
             max_output_tokens=int(settings.llm_max_output_tokens),  # type: ignore[attr-defined]
+            max_attempts=int(settings.llm_max_attempts),  # type: ignore[attr-defined]
+            backoff_base_s=float(settings.llm_backoff_base_s),  # type: ignore[attr-defined]
+            backoff_max_s=float(settings.llm_backoff_max_s),  # type: ignore[attr-defined]
             base_url=str(settings.openai_base_url),  # type: ignore[attr-defined]
         )
     if provider == "ollama":

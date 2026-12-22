@@ -2,7 +2,7 @@
 PY ?= python3
 PIP ?= $(PY) -m pip
 
-.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-chat check clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
+.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-chat eval-chat-judge eval-chat-judge-test check clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
@@ -60,6 +60,12 @@ eval-gate:  ## calibrate the grounding gate on dev, then verify on the held-out 
 eval-chat:  ## chat-level eval (citations, abstention, latency) on dev + test
 	$(PY) -m eval.chat_eval --split dev
 	$(PY) -m eval.chat_eval --split test
+
+eval-chat-judge:  ## same, with a real model and an LLM judge (needs OPENAI_API_KEY)
+	$(PY) -m eval.chat_eval --split dev --judge
+
+eval-chat-judge-test:  ## held-out verification of the judged run - run once, look once
+	$(PY) -m eval.chat_eval --split test --judge
 
 docker-build:  ## build the production image
 	docker build -t pgais:local .
