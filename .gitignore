@@ -17,3 +17,10 @@ data/index/
 *.db-wal
 *.db-shm
 eval/reports/ingest_report.json
+
+# --- python caches (belt and braces) ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
