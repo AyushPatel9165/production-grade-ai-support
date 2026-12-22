@@ -11,6 +11,12 @@
 name: production-grade-ai-support
 
 x-app-env: &app-env
+  # Fail fast and loudly at `docker compose up` if the key is missing. Without this the
+  # container builds, starts, and dies inside the app's startup validator with a traceback in
+  # a log file nobody is watching - which is exactly the failure a clean-machine run is
+  # supposed to catch. Generate the hash with `make keys KEY=<random>`.
+  AUTH_API_KEYS: ${AUTH_API_KEYS:?AUTH_API_KEYS is required - run make keys KEY=... and put it in .env}
+  CANARY_TOKEN: ${CANARY_TOKEN:-}
   STORE_BACKEND: postgres
   DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/support
   REDIS_URL: redis://redis:6379/0

@@ -102,11 +102,14 @@ audit and the PRD disagree - an unmaintained coverage table is worse than none.
 | **P0 done** | **120 / 121** |
 | **P1 done** | **34 / 34** |
 
-Weighted completion is **98.8%**. Exactly one P0 remains, and it is not a coding gap: `AC-16`
-(`docker compose up` on a clean machine in under ten minutes) needs a Docker daemon and a
-`workflow`-scoped token to run as a CI job, neither of which exists in the environment this
-repo was built in. It is marked **BLOCKED**, not done, and `make docker-smoke` is the command
-that closes it. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
+Weighted completion is **98.8%**. Exactly one P0 was open at the time of writing: `AC-16`
+(`docker compose up` on a clean machine in under ten minutes). It is now a CI job
+(`compose-smoke` in `.github/workflows/ci.yml`) that fetches the corpus, runs the documented
+`make docker-up`, waits for `/readyz` to report `ready`, sends one authenticated chat, and
+fails the build above 600 s - so "under ten minutes" is measured on every push rather than
+asserted here. Writing that job immediately found a real bug: the compose file never passed
+`AUTH_API_KEYS` into the containers, so a prod-shaped `docker compose up` build a container
+that died in the auth validator. Fixed, with `tests/test_compose_config.py` guarding it. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
 measured gain, and the ablation below is what a gain would have to beat.
 
 Two numbers from the last pass are worth stating here because they change how the others

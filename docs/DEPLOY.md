@@ -11,6 +11,21 @@ one-off commands. There is no second Dockerfile and no "works on my machine" ste
 
 ---
 
+## 0. Before anything else: the key
+
+`APP_ENV=prod` validates `AUTH_API_KEYS` at startup and refuses to boot without it, so
+`docker compose up` requires it *before* the first run:
+
+```bash
+make keys KEY="$(openssl rand -hex 16)" SCOPES="chat ticket admin"   # prints the hash
+echo "AUTH_API_KEYS=chat,ticket,admin:<hash-from-above>" >> .env
+make docker-up
+```
+
+The compose file now interpolates `AUTH_API_KEYS` with `${AUTH_API_KEYS:?...}`, so a missing
+key is a clear compose error instead of a traceback inside a container that keeps restarting.
+This was a real bug until `compose-smoke` (CI) ran the documented path end to end.
+
 ## 1. The 60-second version
 
 ```bash

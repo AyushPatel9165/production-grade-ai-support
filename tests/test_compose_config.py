@@ -1,0 +1,57 @@
+"""The compose file must be able to boot on a clean machine (AC-16, in the part CI can check).
+
+`docker compose up` on a fresh clone used to build an image that could not start: the app
+validates `AUTH_API_KEYS` at startup when `APP_ENV=prod`, and the compose file never passed it
+into the container. That is a crash loop behind a green `docker build`, and no unit test could
+see it because every test constructs the app directly.
+
+So the config is checked as data here, and the real boot is checked by the `compose-smoke` CI
+job. Both are needed: this one runs on every pull request, that one needs a Docker daemon.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+COMPOSE = Path("docker-compose.yml")
+
+
+def _compose() -> dict:
+    return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+
+
+def test_app_env_passes_the_api_key_into_containers() -> None:
+    env = _compose()["x-app-env"]
+    assert "AUTH_API_KEYS" in env, "containers would start with no key and die in prod mode"
+    # required, not optional: compose must refuse to start rather than boot a broken app
+    assert ":?" in env["AUTH_API_KEYS"]
+
+
+def test_every_service_that_starts_the_app_gets_the_key() -> None:
+    compose = _compose()
+    for name in ("app", "ingest"):
+        env = compose["services"][name].get("environment", {})
+        merged = {**compose["x-app-env"], **env}
+        assert "AUTH_API_KEYS" in merged, f"service {name} does not receive AUTH_API_KEYS"
+
+
+def test_prod_without_a_key_refuses_to_start() -> None:
+    """The validator the container used to hit, tested where it can be seen."""
+    from app.api.security import Authenticator
+
+    with pytest.raises(ValueError, match="AUTH_API_KEYS"):
+        Authenticator("", "prod")
+
+
+def test_compose_documents_the_documented_smoke_path() -> None:
+    """AC-16 is about documented steps: the compose file and Makefile must agree on them."""
+    makefile = Path("Makefile").read_text(encoding="utf-8")
+    assert "docker-up:" in makefile
+    assert re.search(r"docker compose --profile init up -d --build", makefile)
+    assert re.search(r"docker compose up -d app", makefile)
+    env_example = Path(".env.example").read_text(encoding="utf-8")
+    assert "AUTH_API_KEYS=" in env_example

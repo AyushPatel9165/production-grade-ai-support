@@ -47,3 +47,131 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    name: image build + boot + UI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Built lean (WITH_EXTRAS=0) so CI never downloads embedding models for this check; the
+    # smoke boot uses the hash embedder and a sqlite store. What it proves is that the
+    # Dockerfile, the entrypoint, the startup validators and the packaged UI agree - exactly
+    # what a runtime-only bug breaks.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (lean)
+        run: docker build --build-arg WITH_EXTRAS=0 -t pgais:ci .
+
+      - name: Image runs as non-root
+        run: |
+          uid=$(docker run --rm --entrypoint id pgais:ci -u)
+          test "$uid" = "10001" || { echo "unexpected uid: $uid"; exit 1; }
+
+      - name: Boot the API and exercise API + UI
+        run: |
+          set -euo pipefail
+          docker run -d --name dp -p 8000:8000 \
+            -e APP_ENV=prod \
+            -e AUTH_API_KEYS="chat:$(printf %s ci-secret | sha256sum | cut -d' ' -f1)" \
+            -e STORE_BACKEND=sqlite \
+            -e EMBEDDING_BACKEND=hash \
+            -e LLM_PROVIDER=mock \
+            pgais:ci
+          for i in $(seq 1 30); do
+            if curl -fsS localhost:8000/healthz >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS localhost:8000/healthz | tee /tmp/health.json; echo
+          # The UI ships as package data: a 404 here means the wheel lost static/.
+          curl -fsS localhost:8000/ | grep -q "Production-Grade AI Support" \
+            || { echo "home page not served"; exit 1; }
+          for path in /chat /explorer /dashboard /assets/base.css /assets/app.js; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8000$path)
+            test "$code" = "200" || { echo "$path -> $code"; exit 1; }
+          done
+          # Fail closed: no key means 401, not an open endpoint.
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H 'content-type: application/json' -d '{"message":"hi"}' localhost:8000/v1/chat)
+          test "$code" = "401" || { echo "expected 401 without an API key, got $code"; exit 1; }
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs dp || true
+
+  compose-smoke:
+    name: compose up on a clean machine in <= 10 min (AC-16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The acceptance criterion is a *clean machine* run: clone, follow the documented steps,
+    # reach a working chat. Nothing here is special-cased for CI - it is `make fetch`,
+    # `make docker-up` and one authenticated request. The whole thing is timed and the job
+    # fails above 600 s, so "under ten minutes" is a number in the build rather than a claim
+    # in a README.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install fetch dependencies
+        run: python -m pip install --upgrade pip pyyaml
+
+      - name: Fetch the corpus (documented step 1)
+        run: python scripts/fetch/fastapi_docs.py --manifest data/corpus.yaml --out data/raw
+
+      - name: Write .env and start the stack (documented step 2)
+        run: |
+          set -euo pipefail
+          KEY_HASH=$(printf %s ci-secret | sha256sum | cut -d' ' -f1)
+          # written line by line: a heredoc inside a YAML block scalar keeps the shell
+          # indentation, and a .env with leading spaces is a parser-dependent trap
+          : > .env
+          echo "POSTGRES_PASSWORD=postgres" >> .env
+          echo "AUTH_API_KEYS=chat,ticket,admin:${KEY_HASH}" >> .env
+          echo "LLM_PROVIDER=mock" >> .env
+          echo "APP_ENV=prod" >> .env
+          echo "EMBEDDING_BACKEND=fastembed" >> .env
+          echo "PORT=8000" >> .env
+          echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+          make docker-up
+
+      - name: Wait for a working chat and time it
+        run: |
+          set -euo pipefail
+          ready=0
+          for i in $(seq 1 90); do
+            if curl -fsS localhost:8000/readyz 2>/dev/null | grep -q '"status":"ready"'; then
+              ready=1; break
+            fi
+            sleep 5
+          done
+          if [ "$ready" != "1" ]; then
+            echo "::error::/readyz never reported ready"
+            docker compose logs --no-color | tail -120
+            exit 1
+          fi
+          body=$(curl -fsS localhost:8000/v1/chat \
+            -H 'content-type: application/json' -H 'x-api-key: ci-secret' \
+            -d '{"message":"How do I add CORS middleware to my app?"}')
+          echo "$body" | head -c 2000; echo
+          echo "$body" | python -c 'import json,sys; d=json.load(sys.stdin); assert d["answer"], "empty answer"; assert d["citations"], "no citations"; print("answered with", len(d["citations"]), "citation(s)")'
+          END=$(date +%s)
+          ELAPSED=$(( END - T0 ))
+          echo "compose up -> working chat in ${ELAPSED}s" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ELAPSED" -gt 600 ]; then
+            echo "::error::AC-16 budget exceeded: ${ELAPSED}s > 600s"
+            exit 1
+          fi
+
+      - name: Stack logs on failure
+        if: failure()
+        run: |
+          docker compose ps || true
+          docker compose logs --no-color | tail -200 || true
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v || true
