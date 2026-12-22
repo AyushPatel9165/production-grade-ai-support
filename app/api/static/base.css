@@ -334,3 +334,7 @@ pre.code .key{color:#7cc7f2}
   .side{border-right:0;border-bottom:1px solid var(--line)}
   .thread{height:auto;max-height:none}
 }
+
+/* CHAT-05: feedback sits under the telemetry strip, small enough to ignore. */
+.feedback-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.feedback-row .small{opacity:.6}

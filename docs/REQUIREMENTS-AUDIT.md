@@ -13,14 +13,14 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 136 |
+| DONE | 137 |
 | PARTIAL | 18 |
-| MISSING | 4 |
+| MISSING | 3 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **90.6%** |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **91.2%** |
 | P0 done | 113 / 121 |
-| P1 done | 22 / 34 |
+| P1 done | 23 / 34 |
 
 ## Open P0 items
 
@@ -111,7 +111,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | CHAT-02 | P0 | Maintain conversation state for the active session. | **DONE** | `session store, 10-turn cap` | - |
 | CHAT-03 | P0 | Display citations in a user-friendly format. | **DONE** | `citation chips` | - |
 | CHAT-04 | P0 | Clearly display errors and fallback behavior. | **DONE** | `error/retry states` | - |
-| CHAT-05 | P1 | Allow users to submit feedback on answers. | **MISSING** | `-` | no feedback endpoint or UI |
+| CHAT-05 | P1 | Allow users to submit feedback on answers. | **DONE** | `POST /v1/feedback + chat UI thumbs, tests/test_feedback.py, redacted free_text` | - |
 | CHAT-06 | P1 | Display ticket creation and escalation confirmation states. | **DONE** | `tool_pending / tool_result states` | - |
 | CHAT-07 | P0 | *(v1.1)* Citations render as chips showing `title › section` with a link; clicking expands the e | **DONE** | `title > section chips with expandable quote` | - |
 | CHAT-08 | P0 | *(v1.1)* Required UI states: empty/first-run, thinking, streaming, abstained (with ticket CTA),  | **DONE** | `docs/screens/*.png` | empty, streaming, abstained, error |

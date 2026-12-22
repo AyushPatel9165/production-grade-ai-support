@@ -26,6 +26,8 @@ from app.api.schemas import (
     ChatResponseBody,
     CitationOut,
     ErrorBody,
+    FeedbackBody,
+    FeedbackOut,
     TicketOut,
     ToolCallOut,
 )
@@ -477,6 +479,42 @@ def chat_stream(
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",  # proxies must not buffer a stream
         },
+    )
+
+
+@app.post("/v1/feedback", response_model=FeedbackOut, tags=["chat"])
+def submit_feedback(
+    request: Request,
+    body: FeedbackBody,
+    principal: Annotated[Principal, Depends(require_scope("chat"))],
+) -> FeedbackOut:
+    """Record answer feedback (CHAT-05).
+
+    `free_text` is redacted before it is stored: feedback boxes are exactly where a user
+    pastes a stack trace containing a key, and a stored key is a leaked key (SEC-11).
+    """
+    from app.core.observability import METRICS
+    from app.core.redact import redact_text
+
+    settings = _stack(app)["settings"]
+    _enforce_rate_limit(request, principal, "feedback", int(settings.rate_limit_chat_per_min), 60)
+    store = _stack(app)["store"]
+    clean = redact_text(body.free_text) if body.free_text else None
+    row = store.record_feedback(
+        principal=principal.key_id,
+        request_id=body.request_id,
+        rating=body.rating,
+        reason_code=body.reason_code,
+        free_text=clean,
+    )
+    label = "up" if body.rating == 1 else "down" if body.rating == -1 else "neutral"
+    METRICS.inc("feedback_total", {"rating": label})
+    return FeedbackOut(
+        feedback_id=str(row["feedback_id"]),
+        request_id=str(row["request_id"]),
+        rating=int(row["rating"]),
+        reason_code=row["reason_code"] if row["reason_code"] else None,
+        created_at=str(row["created_at"]),
     )
 
 

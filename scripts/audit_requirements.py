@@ -117,7 +117,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "CHAT-02": (DONE, "session store, 10-turn cap", ""),
     "CHAT-03": (DONE, "citation chips", ""),
     "CHAT-04": (DONE, "error/retry states", ""),
-    "CHAT-05": (MISSING, "-", "no feedback endpoint or UI"),
+    "CHAT-05": (
+        DONE,
+        "POST /v1/feedback + chat UI thumbs, tests/test_feedback.py, redacted free_text",
+        "",
+    ),
     "CHAT-06": (DONE, "tool_pending / tool_result states", ""),
     "CHAT-07": (DONE, "title > section chips with expandable quote", ""),
     "CHAT-08": (DONE, "docs/screens/*.png", "empty, streaming, abstained, error"),

@@ -57,6 +57,30 @@ class ChatResponseBody(BaseModel):
     redactions: list[str] = []
 
 
+class FeedbackBody(BaseModel):
+    """Answer feedback (CHAT-05, PRD §8.5).
+
+    `request_id` is the id the chat response already returned, so feedback attaches to a
+    specific answer rather than to "the last thing the user saw". `rating` is -1/0/1 because
+    0 is a real signal - "seen, no opinion" - and it must be distinguishable from missing.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: str = Field(min_length=1, max_length=64)
+    rating: Literal[-1, 0, 1]
+    reason_code: str | None = Field(default=None, max_length=64)
+    free_text: str | None = Field(default=None, max_length=1000)
+
+
+class FeedbackOut(BaseModel):
+    feedback_id: str
+    request_id: str
+    rating: int
+    reason_code: str | None
+    created_at: str
+
+
 class TicketOut(BaseModel):
     ticket_id: str
     customer_id: str

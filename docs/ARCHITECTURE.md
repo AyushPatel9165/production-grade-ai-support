@@ -148,7 +148,7 @@ See PRD §9.4 for the full column list. Shape:
 documents 1─n chunks (embedding vector(1536|384), tsv, content_hash unique per doc)
 documents/sources → index_runs (chunker_version, embedding_model, params, cost)
 sessions 1─n messages (citations jsonb, abstained, abstain_reason, usage, latency)
-tickets 1─n ticket_events        messages 1─1 feedback
+tickets 1─n ticket_events        feedback (request_id, principal) ─ 1 chat answer
 eval_datasets 1─n eval_runs 1─n eval_results
 ```
 
@@ -198,7 +198,7 @@ Full table with rejected alternatives: PRD §7.4. Summary:
 | Page | Route | Calls | Shows |
 |---|---|---|---|
 | Overview | `/` | `GET /readyz`, `GET /healthz` | live index counts, measured retrieval + gate tables, abstention reason codes |
-| Console | `/chat` | `POST /v1/chat/stream` (default), `POST /v1/chat`, `GET /v1/tickets/{id}` | streamed answer, citation chips → drawer with the quoted chunk, gate telemetry, abstention card, confirm-then-execute card |
+| Console | `/chat` | `POST /v1/chat/stream` (default), `POST /v1/chat`, `GET /v1/tickets/{id}`, `POST /v1/feedback` | streamed answer, citation chips → drawer with the quoted chunk, gate telemetry, abstention card, confirm-then-execute card, thumbs feedback bound to the answer's `request_id` |
 | Retrieval lab | `/explorer` | `GET /v1/retrieval/debug`, `GET /readyz`, `GET /healthz` | per-hit dense/BM25 ranks, fused score, chunk + doc ids, `rrf_k` params |
 
 Machine-readable service map moved to `GET /v1`; `/` is the human page.

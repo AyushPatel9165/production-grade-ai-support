@@ -500,6 +500,34 @@
       "<span style='opacity:.45'>▍</span>";
   }
 
+  // CHAT-05: feedback attaches to a request_id, so the operator can tie a thumbs-down to
+  // the exact answer (and its gate verdict) instead of to "the conversation".
+  function feedbackRow(requestId) {
+    const row = PG.el("div", { class: "feedback-row" }, []);
+    if (!requestId) return row;
+    const status = PG.el("span", { class: "small", text: "" });
+    function send(rating, label) {
+      PG.request("/v1/feedback", {
+        method: "POST",
+        body: { request_id: requestId, rating: rating }
+      })
+        .then(function () {
+          row.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+          status.textContent = "thanks — recorded (" + label + ")";
+        })
+        .catch(function (err) {
+          status.textContent = "could not record feedback: " + (err.message || "error");
+        });
+    }
+    row.appendChild(PG.el("span", { class: "small", text: "Was this useful?" }));
+    const up = PG.el("button", { class: "btn small ghost", text: "Yes", onclick: function () { send(1, "yes"); } });
+    const down = PG.el("button", { class: "btn small ghost", text: "No", onclick: function () { send(-1, "no"); } });
+    row.appendChild(up);
+    row.appendChild(down);
+    row.appendChild(status);
+    return row;
+  }
+
   function finishTurn(shell, done, streamed, wasStream) {
     shell.answer.innerHTML = "";
     shell.extra.querySelectorAll("[data-live]").forEach(function (n) { n.remove(); });
@@ -530,6 +558,7 @@
           text: "degraded: " + (done.degraded_reason || "upstream unavailable") })
       );
     }
+    shell.extra.appendChild(feedbackRow(done.request_id));
     scroll();
   }
 

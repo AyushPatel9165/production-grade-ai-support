@@ -95,6 +95,18 @@ CREATE TABLE IF NOT EXISTS ticket_events (
     actor      TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS feedback (
+    feedback_id TEXT PRIMARY KEY,
+    request_id  TEXT NOT NULL,
+    principal   TEXT NOT NULL,
+    rating      INTEGER NOT NULL CHECK (rating IN (-1, 0, 1)),
+    reason_code TEXT,
+    free_text   TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (request_id, principal)
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_request ON feedback(request_id);
 CREATE TABLE IF NOT EXISTS index_meta (
     key   TEXT PRIMARY KEY,
     value JSONB NOT NULL
@@ -259,6 +271,48 @@ class PgStore:
             "documents_retired": int(docs_retired),
             "chunks_retired": int(chunks_retired),
         }
+
+    def record_feedback(
+        self,
+        principal: str,
+        request_id: str,
+        rating: int,
+        reason_code: str | None,
+        free_text: str | None,
+    ) -> dict[str, object]:
+        import uuid
+
+        feedback_id = f"fb_{uuid.uuid4().hex[:12]}"
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO feedback (feedback_id, request_id, principal, rating,
+                       reason_code, free_text)
+                   VALUES (%s,%s,%s,%s,%s,%s)
+                   ON CONFLICT (request_id, principal) DO UPDATE SET
+                     rating=EXCLUDED.rating, reason_code=EXCLUDED.reason_code,
+                     free_text=EXCLUDED.free_text, updated_at=now()
+                   RETURNING feedback_id, request_id, rating, reason_code, created_at""",
+                (feedback_id, request_id, principal, rating, reason_code, free_text),
+            )
+            row = cur.fetchone()
+        return {
+            "feedback_id": str(row[0]),
+            "request_id": str(row[1]),
+            "rating": int(row[2]),
+            "reason_code": row[3],
+            "created_at": row[4].isoformat(),  # type: ignore[union-attr]
+        }
+
+    def feedback_summary(self) -> dict[str, int]:
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT rating, COUNT(*) FROM feedback GROUP BY rating")
+            rows = cur.fetchall()
+        summary = {"total": 0, "up": 0, "down": 0, "neutral": 0}
+        for rating, count in rows:
+            summary["total"] += int(count)
+            key = "up" if int(rating) == 1 else "down" if int(rating) == -1 else "neutral"
+            summary[key] += int(count)
+        return summary
 
     def set_index_meta(self, meta: dict[str, object]) -> None:
         with self._conn.cursor() as cur:

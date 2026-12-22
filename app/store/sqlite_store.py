@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
@@ -76,6 +77,18 @@ CREATE TABLE IF NOT EXISTS ticket_events (
     actor      TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS feedback (
+    feedback_id TEXT PRIMARY KEY,
+    request_id  TEXT NOT NULL,
+    principal   TEXT NOT NULL,
+    rating      INTEGER NOT NULL CHECK (rating IN (-1, 0, 1)),
+    reason_code TEXT,
+    free_text   TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (request_id, principal)
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_request ON feedback(request_id);
 CREATE TABLE IF NOT EXISTS index_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -269,6 +282,51 @@ class SqliteStore:
             "documents_retired": docs_retired,
             "chunks_retired": chunks_retired,
         }
+
+    def record_feedback(
+        self,
+        principal: str,
+        request_id: str,
+        rating: int,
+        reason_code: str | None,
+        free_text: str | None,
+    ) -> dict[str, object]:
+        """One row per (request, principal): changing your mind updates, it does not duplicate."""
+        feedback_id = f"fb_{uuid.uuid4().hex[:12]}"
+        self._conn.execute(
+            """INSERT INTO feedback (feedback_id, request_id, principal, rating,
+                   reason_code, free_text)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(request_id, principal) DO UPDATE SET
+                 rating=excluded.rating, reason_code=excluded.reason_code,
+                 free_text=excluded.free_text, updated_at=datetime('now')""",
+            (feedback_id, request_id, principal, rating, reason_code, free_text),
+        )
+        self._conn.commit()
+        cur = self._conn.execute(
+            "SELECT feedback_id, request_id, rating, reason_code, created_at "
+            "FROM feedback WHERE request_id = ? AND principal = ?",
+            (request_id, principal),
+        )
+        row = cur.fetchone()
+        return {
+            "feedback_id": row["feedback_id"],
+            "request_id": row["request_id"],
+            "rating": int(row["rating"]),
+            "reason_code": row["reason_code"],
+            "created_at": row["created_at"],
+        }
+
+    def feedback_summary(self) -> dict[str, int]:
+        rows = self._conn.execute(
+            "SELECT rating, COUNT(*) AS n FROM feedback GROUP BY rating"
+        ).fetchall()
+        summary = {"total": 0, "up": 0, "down": 0, "neutral": 0}
+        for row in rows:
+            summary["total"] += int(row["n"])
+            key = "up" if row["rating"] == 1 else "down" if row["rating"] == -1 else "neutral"
+            summary[key] += int(row["n"])
+        return summary
 
     def set_index_meta(self, meta: dict[str, object]) -> None:
         self._conn.executemany(
