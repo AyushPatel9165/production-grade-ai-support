@@ -1,33 +1,79 @@
-# Multi-stage, non-root image. Python 3.11 slim; the embedding/rerank models are
-# downloaded on first use into the cache path below, so the image stays small.
-FROM python:3.11-slim AS base
+# syntax=docker/dockerfile:1
+#
+# Two stages: a builder that installs the package into a venv, and a slim runtime
+# that only carries the venv, the code and the model cache. The image runs as a
+# non-root user and exposes a healthcheck that the compose stack waits on.
+#
+# The embedding model is downloaded at first use into FASTEMBED_CACHE_PATH. Mount a
+# volume there in production so a redeploy does not re-download ~90 MB.
+
+FROM python:3.11-slim AS builder
+
+# WITH_EXTRAS=0 builds a lean image without the local embedding/rerank models;
+# CI uses it for the smoke build, production keeps the default.
+ARG WITH_EXTRAS=1
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+# `app/` is copied before the install so the wheel actually contains the package
+# (setuptools' packages.find only sees what is in the build context).
+COPY pyproject.toml README.md ./
+COPY app ./app
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# The extras are optional on purpose: if the fastembed wheels are unavailable for
+# the platform, the image still builds and the hash embedder keeps tests/demo alive.
+RUN pip install --upgrade pip \
+ && if [ "$WITH_EXTRAS" = "1" ]; then \
+      pip install ".[fastembed]" || pip install .; \
+    else \
+      pip install .; \
+    fi
+
+
+FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    FASTEMBED_CACHE_PATH=/cache/fastembed
-
-WORKDIR /app
+    PATH="/opt/venv/bin:$PATH" \
+    FASTEMBED_CACHE_PATH=/cache/fastembed \
+    HF_HOME=/cache/hf \
+    APP_ENV=prod \
+    STORE_BACKEND=postgres \
+    PORT=8000 \
+    WEB_CONCURRENCY=1
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --uid 10001 appuser
 
-COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir -e ".[fastembed]" || pip install --no-cache-dir .
-
+WORKDIR /app
+COPY --from=builder /opt/venv /opt/venv
 COPY app ./app
 COPY eval ./eval
 COPY scripts ./scripts
 COPY data/corpus.yaml ./data/corpus.yaml
+COPY docker/entrypoint.sh ./docker/entrypoint.sh
 
-RUN useradd --create-home --uid 10001 appuser \
- && mkdir -p /cache/fastembed \
+RUN chmod +x ./docker/entrypoint.sh \
+ && mkdir -p /cache/fastembed /cache/hf /app/data/index \
  && chown -R appuser:appuser /app /cache
+
 USER appuser
-
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD curl -fsS http://localhost:8000/healthz || exit 1
 
-CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# /healthz answers without touching the store, so a slow index never blocks liveness.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/healthz" || exit 1
+
+ENTRYPOINT ["./docker/entrypoint.sh"]
+CMD ["serve"]

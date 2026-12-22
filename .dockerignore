@@ -1,0 +1,24 @@
+# Everything here slows the build or leaks local state into the image.
+.git/
+.github/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.env
+.env.*
+!.env.example
+data/raw/
+data/index/
+eval/reports/*.json
+*.db
+*.sqlite3
+*.patch
+docs/
+tests/
+*.md
+!README.md

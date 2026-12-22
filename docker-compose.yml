@@ -1,53 +1,107 @@
-# Local stack. `docker compose up -d db redis` gives you the production-shaped
-# store; the app runs either in a container (`--profile app`) or on the host via
-# `make dev`. STORE_BACKEND=postgres switches the code to the pgvector path.
+# Production-shaped local stack.
+#
+#   make docker-up        # db + redis, then ingest once, then the API
+#   make docker-logs      # follow
+#   make docker-down      # stop (volumes survive; `make docker-clean` drops them)
+#
+# STORE_BACKEND=postgres switches the code onto the pgvector path. The ingester is a
+# one-shot service with the same image as the API, so "how did this index get built"
+# has exactly one answer.
+
+name: docpilot
+
+x-app-env: &app-env
+  STORE_BACKEND: postgres
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/docpilot
+  REDIS_URL: redis://redis:6379/0
+  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+  APP_ENV: ${APP_ENV:-prod}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  # Local embeddings are the default; the cache volume keeps the model across restarts.
+  EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-fastembed}
 
 services:
   db:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: docpilot
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d docpilot"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 12
+    # Published only for local inspection; remove in a real deploy.
+    ports:
+      - "127.0.0.1:5432:5432"
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 12
 
-  app:
-    profiles: ["app"]
+  ingest:
     build:
       context: .
       dockerfile: Dockerfile
-    env_file:
-      - .env
+    image: docpilot:local
+    profiles: ["init"]
     environment:
-      STORE_BACKEND: postgres
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/docpilot
-      REDIS_URL: redis://redis:6379/0
+      <<: *app-env
+      RESET_INDEX: ${RESET_INDEX:-false}
+    volumes:
+      - modelcache:/cache
+      - rawsrc:/app/data/raw
+    command: ["ingest"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: docpilot:local
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    volumes:
+      - modelcache:/cache
+      - rawsrc:/app/data/raw:ro
     ports:
-      - "8000:8000"
+      - "${PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      # /readyz answers 200 with status=not_ready on an empty index, so the code alone
+      # is not enough - grep the body, otherwise an un-ingested container looks healthy.
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/readyz | grep -q '\"status\":\"ready\"'"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 4
+    # One worker per container keeps sessions/confirmations/rate limits correct,
+    # because they live in process memory. Scale with replicas + Redis, not --workers.
+    deploy:
+      resources:
+        limits:
+          memory: 1500M
 
 volumes:
   pgdata:
+  modelcache:
+  rawsrc:

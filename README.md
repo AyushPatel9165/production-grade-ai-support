@@ -172,6 +172,14 @@ never from the model, and a ticket belonging to another key is refused with `FOR
 
 Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Docker Compose, then `STORE_BACKEND=postgres make ingest`. Both backends implement the same [`Store`](app/store/base.py) protocol.
 
+Ships as a container: `make docker-build && make docker-up` builds one multi-stage image that runs
+as uid 10001 and reuses it for the API *and* the ingester (`docker/entrypoint.sh`), with
+healthcheck-gated `depends_on` in [`docker-compose.yml`](docker-compose.yml). The image and the compose wiring are
+pinned by `tests/test_deploy_assets.py` (non-root, healthcheck body, healthcheck-gated dependencies,
+no baked secrets, the extra declared in `pyproject.toml`) plus `make docker-smoke`; a CI job that
+builds and boots the image is staged in the next commit. Runbook and known limits:
+[docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## What works today
 
 - Heading-aware ingestion with content-hash dedupe; re-running it adds **0** chunks and takes ~0.2 s (deterministic re-index, `KB-07`)
@@ -183,9 +191,10 @@ Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Dock
 - **Three mock tools** (`create_support_ticket`, `get_ticket_status`, `escalate_ticket`) behind a strict allowlist, pydantic schemas with `extra="forbid"`, server-assigned IDs, idempotency keys and a single-use confirmation token (TTL 300 s)
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
-- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **122 tests**; ruff + ruff format + mypy + CI
+- **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **139 tests**; ruff + ruff format + mypy + image build/boot in CI
 
-**Not built yet (Phase 3):** LLM-judge faithfulness with a hosted model, the 110-question dataset, a UI.
+**Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
 
 ## Repository layout
 
@@ -203,10 +212,10 @@ data/
   SOURCES.md    corpus provenance + licences
   raw/          fetched documents (git-ignored)
 eval/
-  datasets/     versioned questions (dev / test split, v0.1 retrieval + v0.2 with negatives)
+  datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
-docs/           PRD, architecture, evaluation
-tests/          99 tests: unit · API contract · auth/limits · safety · tool contracts
+docs/           PRD, architecture, evaluation, deploy runbook
+tests/          139 tests: unit · API contract · auth/limits · safety · tool contracts · deploy assets
 ```
 
 ## Known limitations

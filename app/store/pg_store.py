@@ -11,12 +11,25 @@ database is reachable (see tests/integration/test_pg_store.py).
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from typing import ClassVar
 
 import numpy as np
 
 from app.store.base import ChunkRecord, DocRecord, SearchHit
+
+_DSN_DRIVER = re.compile(r"^(postgresql|postgres)\+[A-Za-z0-9_]+://")
+
+
+def _normalise_dsn(dsn: str) -> str:
+    """Strip a SQLAlchemy driver suffix: `postgresql+psycopg://` -> `postgresql://`.
+
+    psycopg.connect() takes a libpq DSN, but DATABASE_URL is conventionally written
+    in SQLAlchemy form; one string should work for both.
+    """
+    return _DSN_DRIVER.sub(r"\1://", dsn)
+
 
 _DDL = """
 CREATE EXTENSION IF NOT EXISTS vector;
@@ -100,6 +113,9 @@ class PgStore:
     backend = "postgres"
 
     def __init__(self, dsn: str, dim: int) -> None:
+        # `postgresql+psycopg://` is a SQLAlchemy URL; psycopg.connect wants a
+        # plain libpq DSN. Accepting both means one DATABASE_URL works everywhere.
+        dsn = _normalise_dsn(dsn)
         import psycopg  # imported lazily so sqlite-only environments stay light
 
         if not 8 <= dim <= 8192:

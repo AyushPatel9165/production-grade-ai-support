@@ -30,6 +30,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The default EMBEDDING_BACKEND. Declared as an extra (not a hard dependency) so CI
+# and the lean image can install the package without ~90 MB of onnx models.
+fastembed = ["fastembed>=0.3,<1.0", "onnxruntime>=1.18,<2.0"]
 openai = ["openai>=1.30,<2.0"]
 rerank = ["sentence-transformers>=3.0,<6.0"]
 docs = ["pypdf>=4.2,<6.0", "markdown-it-py>=3.0,<4.0", "beautifulsoup4>=4.12,<5.0"]
