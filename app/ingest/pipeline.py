@@ -1,4 +1,4 @@
-"""Deterministic, idempotent ingestion (KB-07, KB-14, KB-15).
+"""Deterministic, idempotent ingestion (KB-02, KB-07, KB-14, KB-15).
 
 Contract: running ingestion twice over an unchanged corpus must add zero chunks
 the second time, and must produce byte-identical chunk ids and hashes. That is
@@ -18,10 +18,13 @@ import yaml
 from app.core.chunking import ChunkParams, chunk_document
 from app.core.text import doc_title, strip_markdown_scaffolding
 from app.embed.base import Embedder
+from app.ingest.pdf import PdfSupportMissing, pdf_to_markdown
 from app.store.base import ChunkRecord, DocRecord, Store
 
 _EMBED_BATCH = 32
 _SKIP_FILES = {"manifest.json", "LICENSE"}
+# Markdown is the default corpus; PDF arrives through the optional `docs` extra (KB-02).
+_SUFFIXES = {".md", ".pdf"}
 
 
 @dataclass
@@ -57,7 +60,7 @@ def _doc_id(set_id: str, rel: str) -> str:
 
 
 def _doc_url(base_url: str, rel: str) -> str:
-    stem = rel[:-3] if rel.endswith(".md") else rel
+    stem = Path(rel).with_suffix("").as_posix() if Path(rel).suffix else rel
     if stem.endswith("/index"):
         stem = stem[: -len("/index")]
     if stem == "index":
@@ -71,7 +74,11 @@ def discover_documents(data_dir: Path, set_id: str) -> list[Path]:
         raise FileNotFoundError(
             f"corpus not found at {root}. Run: python scripts/fetch/fastapi_docs.py"
         )
-    return sorted(p for p in root.rglob("*.md") if p.name not in _SKIP_FILES and p.is_file())
+    return sorted(
+        p
+        for p in root.rglob("*")
+        if p.suffix.lower() in _SUFFIXES and p.name not in _SKIP_FILES and p.is_file()
+    )
 
 
 def ingest_corpus(
@@ -105,9 +112,23 @@ def ingest_corpus(
     for path in paths:
         rel = path.relative_to(data_dir / set_id).as_posix()
         doc_id = _doc_id(set_id, rel)
-        raw = path.read_text(encoding="utf-8")
-        cleaned = strip_markdown_scaffolding(raw)
-        title = doc_title(raw, path.stem)
+        if path.suffix.lower() == ".pdf":
+            # PDFs are converted to Markdown first, so everything downstream (chunking,
+            # hashing, citation building) sees one text format and page numbers survive as
+            # `## Page N` sections (KB-05).
+            file_hash = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+            try:
+                cleaned = pdf_to_markdown(path)
+            except PdfSupportMissing as exc:
+                # Name the offending file: in a 200-document corpus "install pypdf" alone
+                # does not tell an operator which PDF triggered it.
+                raise PdfSupportMissing(f"{path}: {exc}") from exc
+            title = doc_title(cleaned, path.stem.replace("_", " ").replace("-", " "))
+        else:
+            raw = path.read_text(encoding="utf-8")
+            file_hash = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+            cleaned = strip_markdown_scaffolding(raw)
+            title = doc_title(raw, path.stem)
 
         store.upsert_document(
             DocRecord(
@@ -116,7 +137,7 @@ def ingest_corpus(
                 title=title,
                 source_path=rel,
                 url=_doc_url(base_url, rel),
-                doc_version=hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16],
+                doc_version=file_hash,
                 content_hash=hashlib.sha256(cleaned.encode("utf-8")).hexdigest(),
             )
         )

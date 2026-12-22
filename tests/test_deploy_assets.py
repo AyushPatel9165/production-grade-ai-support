@@ -134,10 +134,12 @@ def test_dockerfile_extra_exists_in_pyproject(dockerfile: str) -> None:
     declared = set(pyproject["project"]["optional-dependencies"])
     used = set(re.findall(r"\.\[([a-z0-9_,-]+)\]", dockerfile))
     assert used, "the Dockerfile no longer installs any extra - did the install step change?"
-    for extra in used:
-        assert extra in declared, (
-            f"Dockerfile installs .[{extra}] but pyproject does not declare it"
-        )
+    for group in used:
+        # `.[fastembed,docs]` is a single regex match for several extras: check each name.
+        for extra in group.split(","):
+            assert extra in declared, (
+                f"Dockerfile installs .[{extra}] but pyproject does not declare it"
+            )
 
 
 def test_compose_embedding_backend_is_a_valid_setting(compose: dict) -> None:

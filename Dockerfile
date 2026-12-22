@@ -31,11 +31,13 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # The extras are optional on purpose: if the fastembed wheels are unavailable for
 # the platform, the image still builds and the hash embedder keeps tests/demo alive.
+# `docs` is pypdf (~1 MB, pure Python): PDF ingestion (KB-02) must work in the image, not
+# only in a developer venv. `fastembed` stays optional because its wheels are platform-bound.
 RUN pip install --upgrade pip \
  && if [ "$WITH_EXTRAS" = "1" ]; then \
-      pip install ".[fastembed]" || pip install .; \
+      pip install ".[fastembed,docs]" || pip install ".[docs]" || pip install .; \
     else \
-      pip install .; \
+      pip install ".[docs]" || pip install .; \
     fi
 
 

@@ -149,3 +149,16 @@ enough to correlate a user report without a tracing backend.
   product would move to Alembic (PRD §9.4).
 - **No blue/green.** The ingest job is idempotent and additive, so a rolling restart
   is enough at this stage.
+
+## PDF ingestion in the image
+
+PDF support needs `pypdf` (the `docs` extra). The Dockerfile installs it (`pip install
+".[docs]"`), and the same two commands index a PDF corpus:
+
+```bash
+cp manual.pdf data/fastapi-docs-en/           # any directory under your corpus set
+make ingest                                   # pages become `## Page N` sections
+```
+
+Without the parser, ingestion stops with one line naming the file and the fix
+(`pip install '.[docs]'`) - it does not half-index a corpus.

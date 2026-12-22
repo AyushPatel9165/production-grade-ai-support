@@ -13,14 +13,14 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 134 |
+| DONE | 135 |
 | PARTIAL | 18 |
-| MISSING | 6 |
+| MISSING | 5 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **89.4%** |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **90.0%** |
 | P0 done | 113 / 121 |
-| P1 done | 20 / 34 |
+| P1 done | 21 / 34 |
 
 ## Open P0 items
 
@@ -136,7 +136,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | EVAL-16 | P1 | *(v1.1)* Eval reports are stored as versioned artifacts (JSON + Markdown table) and linked from  | **DONE** | `eval/reports/*.json + *.md` | - |
 | EVAL-17 | P1 | *(v1.1)* Chunk-size and retrieval-parameter ablations are run and reported (e.g. 256 / 512 / 102 | **MISSING** | `-` | no chunk-size / parameter ablation |
 | KB-01 | P0 | Ingest approved Markdown and text documents. | **DONE** | `app/ingest, tests/test_ingest.py` | - |
-| KB-02 | P1 | Support PDF document ingestion. | **MISSING** | `-` | no PDF parser; markdown/text only |
+| KB-02 | P1 | Support PDF document ingestion. | **DONE** | `app/ingest/pdf.py + tests/test_pdf_ingest.py, page numbers kept as sections` | optional extra; requires pypdf at ingest time |
 | KB-03 | P0 | Clean and normalize document text before processing. | **DONE** | `app/core/text.py` | NFKC, whitespace collapse, boilerplate strip |
 | KB-04 | P0 | Split documents into semantically useful chunks. | **DONE** | `app/core/chunking.py` | heading-aware, token budget |
 | KB-05 | P0 | Store source title, section, location, and content hash as metadata. | **DONE** | `store schema, chunk metadata` | title, section_path, url, content_hash |

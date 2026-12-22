@@ -41,7 +41,11 @@ DONE, PARTIAL, MISSING, BLOCKED, OOS = "DONE", "PARTIAL", "MISSING", "BLOCKED", 
 STATUS: dict[str, tuple[str, str, str]] = {
     # --- 8.1 knowledge base ---
     "KB-01": (DONE, "app/ingest, tests/test_ingest.py", ""),
-    "KB-02": (MISSING, "-", "no PDF parser; markdown/text only"),
+    "KB-02": (
+        DONE,
+        "app/ingest/pdf.py + tests/test_pdf_ingest.py, page numbers kept as sections",
+        "optional extra; requires pypdf at ingest time",
+    ),
     "KB-03": (DONE, "app/core/text.py", "NFKC, whitespace collapse, boilerplate strip"),
     "KB-04": (DONE, "app/core/chunking.py", "heading-aware, token budget"),
     "KB-05": (DONE, "store schema, chunk metadata", "title, section_path, url, content_hash"),
