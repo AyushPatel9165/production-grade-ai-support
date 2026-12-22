@@ -10,7 +10,7 @@ A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-enc
 |---|---|---|
 | 1 | ingestion · hybrid retrieval · retrieval eval harness | ✅ measured (§Evaluation) |
 | 2 | grounded answers · citations · abstention gate · tools · auth · rate limits | ✅ measured (§Evaluation) |
-| 3 | streaming (SSE) ✅ · LLM-judge faithfulness · 110-question set · UI | ⏳ in progress |
+| 3 | streaming (SSE) ✅ · 110-question dataset ✅ · LLM-judge faithfulness · UI | ⏳ in progress |
 
 - 📄 [Product requirements](docs/PRD.md) — scope, requirement IDs, acceptance criteria
 - 🏗 [Architecture](docs/ARCHITECTURE.md) — components, data flow, ADRs
@@ -61,29 +61,35 @@ Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Filled **only** from committed artifacts in `eval/reports/`. Until a run exists, values stay `not yet measured` — estimates are not published.
 
+Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test 54 held out.
+
 | Metric | Baseline (`E0` dense) | Final (`E1` hybrid + gate) |
 |---|---:|---:|
-| Recall@5 (dev, n=22) | 0.950 | **1.000** |
-| MRR@5 (dev, n=22) | **0.875** | 0.850 |
-| nDCG@5 (dev, n=22) | **0.878** | 0.864 |
-| Retrieval p95 (dev) | **27.8 ms** | 28.0 ms |
-| Abstention recall (test, n=11 unanswerable) | — | **1.000** |
-| Answer recall (test, n=14 answerable) | — | **0.929** |
-| Citation precision (test) | — | 0.731 |
-| Answers with ≥ 1 gold citation (test) | — | 0.846 |
-| End-to-end p95 incl. gate + post-check (test) | — | **591 ms** (mock generator) |
+| Recall@5 (dev, n=45) | 0.933 | **1.000** |
+| Recall@5 (test, n=39) | 0.949 | **1.000** |
+| MRR@5 (dev) | **0.838** | 0.833 |
+| nDCG@5 (dev) | 0.842 | **0.863** |
+| Retrieval p95 (dev) | **28.9 ms** | 33.9 ms |
+| Abstention recall (test, n=15 unanswerable) | — | **1.000** |
+| False answers on unanswerable (test) | — | **0** |
+| Answer recall (test, n=39 answerable) | — | 0.590 |
+| Citation precision (test) | — | 0.804 |
+| Answers with ≥ 1 gold citation (test) | — | 0.913 |
+| End-to-end p95 incl. gate + post-check (test) | — | **543 ms** (mock generator) |
+| Streaming TTFT p95 (test) | — | 624 ms |
 | Faithfulness with a real model | not yet measured | not yet measured |
 | Cost per query | $0 (local embeddings) | $0 (mock) |
 
-Held-out test split (n=16 retrieval / n=25 answering): Recall@5 1.000 for both modes; retrieval MRR@5 0.964 dense vs 0.893 hybrid — within the bootstrap CI, i.e. **no significant difference**. On the answering split the gate abstained on **all 11** unanswerable questions and answered 13 of 14 answerable ones; the generator was `mock` (extractive), so claim-level faithfulness is 1.0 *by construction* and is **not** claimed as a model result — see [docs/EVALUATION.md §9](docs/EVALUATION.md).
+With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md). The generator was `mock` (extractive), so claim-level faithfulness is 1.0 *by construction* and is **not** claimed as a model result.
 
-**Cross-encoder reranking was measured and is currently disabled by default**: dev MRR@5 −4.6 pts, test +1.8 pts, at +0.5–0.65 s p95. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#4-what-the-numbers-actually-say). Shipping it as "the improvement" would have been an unearned claim.
+**Cross-encoder reranking was measured and is disabled by default**: on 110 questions it costs recall on the test split (0.974 vs 1.000) and 15–20 points of MRR, for **26× the latency**. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#3-results). It is still used where it earns its keep: as the *relevance scorer* inside the grounding gate.
 
 | Metric | Baseline `E0` dense | `E1` hybrid | `E2` hybrid + rerank |
 |---|---:|---:|---:|
-| Recall@5 (dev) | 0.950 | 1.000 | 1.000 |
-| MRR@5 (dev) | 0.875 | 0.850 | 0.804 |
-| rerank latency p95 | — | — | 671 ms |
+| Recall@5 (dev) | 0.933 | 1.000 | 1.000 |
+| Recall@5 (test) | 0.949 | 1.000 | 0.974 |
+| MRR@5 (dev) | 0.838 | 0.833 | 0.765 |
+| rerank latency p95 (dev) | — | 34 ms | 685 ms |
 
 ## Quickstart
 
@@ -209,7 +215,7 @@ Written down as they are found, not after the fact (PRD §26, §28).
 
 - English-first corpus; non-English questions are answered with an explicit coverage note or abstained (`I18N-02`), not silently degraded.
 - Evaluation labels are currently single-annotator; judge agreement will be reported next to every judge-based metric (PRD §14.3).
-- The retrieval dataset is provisional (38 questions, v0.1) and too easy to detect small improvements — expansion to 110 harder questions is a Phase 3 deliverable.
+- The gate is conservative: on held-out data it escalates **41%** of answerable questions. Zero wrong answers is the right failure mode for support, but the deflection loss is real — a better relevance signal is the next experiment (EVALUATION W7–W9), not a lower threshold.
 - Reranking is implemented but unproven: on the current dev/test splits it does not beat plain hybrid, and it is 20× slower than the entire retrieval step.
 - Ticket tools are mocks against a local table — no real helpdesk integration (PRD §3.3).
 - Faithfulness with a hosted model is **not** measured yet: the committed chat numbers come from the extractive `mock` provider, which makes claim-level faithfulness true by construction. They validate the pipeline, not a model.

@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     # recorded in docs/EVALUATION.md - not guessed (RET-13, ANS-11).
     gate_relevance_min: float = 0.0
     gate_top1_min: float = 0.0
-    gate_margin_min: float = 0.0
+    gate_margin_min: float = 0.25  # fitted on dev v0.3: top1-top2 gap must clear this
     gate_coverage_min: float = 0.0
     gate_context_k: int = Field(default=5, ge=1, le=20)
     # Relevance scoring for the gate uses the cross-encoder. Tests and CI disable

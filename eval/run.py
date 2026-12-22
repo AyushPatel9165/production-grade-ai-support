@@ -107,8 +107,9 @@ def _markdown(report: dict[str, object]) -> str:
         f"- git: `{report['git_sha']}`",
         f"- store: `{report['config']['store_backend']}`,"
         f" embeddings: `{report['config']['embedding_model']}`",
-        f"- questions scored: {report['dataset']['counts']['answerable']} answerable "
-        f"of {report['dataset']['counts']['total']}",
+        f"- questions scored: {report['counts']['answerable']} answerable of "
+        f"{report['counts']['questions']} in this split "
+        f"(dataset: {report['dataset']['counts']['total']} questions)",
         "",
         "| metric | " + " | ".join(modes) + " |",
         "|---|" + "---:|" * len(modes),
@@ -143,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run retrieval evaluation")
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
     parser.add_argument("--modes", nargs="+", default=list(MODES), choices=list(MODES))
-    parser.add_argument("--dataset", default="retrieval_v0.2.jsonl")
+    parser.add_argument("--dataset", default="retrieval_v0.3.jsonl")
     parser.add_argument("--tag", default="", help="suffix for the artifact name")
     parser.add_argument(
         "--force-rerank",
@@ -195,6 +196,11 @@ def main(argv: list[str] | None = None) -> int:
         "run_id": run_id,
         "created_at": started.isoformat(timespec="seconds"),
         "split": args.split,
+        "counts": {
+            "questions": len(questions),
+            "answerable": sum(1 for q in questions if q.scoreable),
+            "unanswerable": sum(1 for q in questions if not q.scoreable),
+        },
         "git_sha": _git_sha(),
         "dataset": {
             "version": dataset.version,

@@ -99,9 +99,11 @@ class GroundingGate:
         cov = coverage(query, [h.text for h in hits[:3]])
 
         detail = ""
+        # The rules are conjunctive and must match `eval/gate.py::score_thresholds`
+        # exactly: a threshold that is fitted but not enforced is worse than none.
         if top1 < self.relevance_min:
             reason: AbstainReason | None = "LOW_SCORE"
-        elif margin < self.margin_min and cov < self.coverage_min:
+        elif margin < self.margin_min:
             reason = "LOW_MARGIN"
         elif cov < self.coverage_min:
             reason = "LOW_COVERAGE"

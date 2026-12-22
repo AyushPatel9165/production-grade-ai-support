@@ -338,7 +338,7 @@ def write_markdown(payload: dict[str, object], path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Chat-level evaluation")
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
-    parser.add_argument("--dataset", default="retrieval_v0.2.jsonl")
+    parser.add_argument("--dataset", default="retrieval_v0.3.jsonl")
     parser.add_argument("--top-k", dest="top_k", type=int, default=5)
     parser.add_argument(
         "--stream", action="store_true", help="also measure first-token latency on the SSE path"

@@ -1,0 +1,108 @@
+{
+  "split": "dev",
+  "created_at": "2026-12-22T09:45:20+00:00",
+  "n_questions": 56,
+  "selection": "highest 5th percentile of bootstrap balanced accuracy on this split",
+  "candidates": [
+    {
+      "name": "strict (relevance 0.0, margin 0.25)",
+      "relevance_min": 0.0,
+      "coverage_min": 0.0,
+      "margin_min": 0.25,
+      "t_rel": 0.0,
+      "t_cov": 0.0,
+      "t_margin": 0.25,
+      "balanced_accuracy": 0.8444,
+      "answer_recall": 0.6889,
+      "abstain_recall": 1.0,
+      "false_abstain": 14,
+      "false_answer": 0,
+      "bootstrap": {
+        "mean": 0.846,
+        "p05": 0.7875,
+        "p50": 0.8462,
+        "p95": 0.9022
+      }
+    },
+    {
+      "name": "strict+coverage (0.0, 0.2, 0.3)",
+      "relevance_min": 0.0,
+      "coverage_min": 0.2,
+      "margin_min": 0.3,
+      "t_rel": 0.0,
+      "t_cov": 0.2,
+      "t_margin": 0.3,
+      "balanced_accuracy": 0.8444,
+      "answer_recall": 0.6889,
+      "abstain_recall": 1.0,
+      "false_abstain": 14,
+      "false_answer": 0,
+      "bootstrap": {
+        "mean": 0.846,
+        "p05": 0.7875,
+        "p50": 0.8462,
+        "p95": 0.9022
+      }
+    },
+    {
+      "name": "fitted (relevance fitted on dev, margin rule on)",
+      "relevance_min": -3.97,
+      "coverage_min": 0.0,
+      "margin_min": 0.25,
+      "t_rel": -3.97,
+      "t_cov": 0.0,
+      "t_margin": 0.25,
+      "balanced_accuracy": 0.8657,
+      "answer_recall": 0.8222,
+      "abstain_recall": 0.9091,
+      "false_abstain": 8,
+      "false_answer": 1,
+      "bootstrap": {
+        "mean": 0.8648,
+        "p05": 0.7696,
+        "p50": 0.87,
+        "p95": 0.9437
+      }
+    },
+    {
+      "name": "plain (relevance 0.0, no margin, no coverage floor)",
+      "relevance_min": 0.0,
+      "coverage_min": 0.0,
+      "margin_min": 0.0,
+      "t_rel": 0.0,
+      "t_cov": 0.0,
+      "t_margin": 0.0,
+      "balanced_accuracy": 0.8323,
+      "answer_recall": 0.7556,
+      "abstain_recall": 0.9091,
+      "false_abstain": 11,
+      "false_answer": 1,
+      "bootstrap": {
+        "mean": 0.8358,
+        "p05": 0.7396,
+        "p50": 0.8413,
+        "p95": 0.9184
+      }
+    },
+    {
+      "name": "lenient (-2.0, no margin)",
+      "relevance_min": -2.0,
+      "coverage_min": 0.0,
+      "margin_min": 0.0,
+      "t_rel": -2.0,
+      "t_cov": 0.0,
+      "t_margin": 0.0,
+      "balanced_accuracy": 0.8313,
+      "answer_recall": 0.8444,
+      "abstain_recall": 0.8182,
+      "false_abstain": 7,
+      "false_answer": 2,
+      "bootstrap": {
+        "mean": 0.8325,
+        "p05": 0.7121,
+        "p50": 0.839,
+        "p95": 0.9375
+      }
+    }
+  ]
+}

@@ -30,7 +30,7 @@ from eval.dataset import load_dataset
 from eval.metrics import mean
 
 REPORTS = Path("eval/reports")
-SIGNALS = REPORTS / "gate_signals.json"
+SIGNALS_DIR = REPORTS  # one signals file per split: gate_signals_<split>.json
 COVERAGE_GRID = (0.0, 0.2, 0.3)
 MARGIN_GRID = (0.0, 0.25, 0.3, 0.5)
 
@@ -73,8 +73,9 @@ def collect_signals(split: str, dataset_name: str) -> list[dict[str, object]]:
             f"top1={rows[-1]['top1']} margin={rows[-1]['margin']} cov={rows[-1]['coverage']}"
         )
     store.close()
-    SIGNALS.parent.mkdir(parents=True, exist_ok=True)
-    SIGNALS.write_text(json.dumps({"split": split, "rows": rows}, indent=2), encoding="utf-8")
+    SIGNALS_DIR.mkdir(parents=True, exist_ok=True)
+    signals_path = SIGNALS_DIR / f"gate_signals_{split}.json"
+    signals_path.write_text(json.dumps({"split": split, "rows": rows}, indent=2), encoding="utf-8")
     return rows
 
 
@@ -174,18 +175,20 @@ def _write_markdown(payload: dict[str, object], path: Path) -> None:
         f"abstain recall {metrics['abstain_recall']})",  # type: ignore[index]
         f"- false abstentions {metrics['false_abstain']}, "  # type: ignore[index]
         f"false answers {metrics['false_answer']}",  # type: ignore[index]
-        f"- selection: {payload['objective']['selection']} "  # type: ignore[index]
-        f"(budget {payload['objective']['max_false_answers']}), reported cost "  # type: ignore[index]
-        f"**{metrics.get('cost', 0)}** at w={payload['objective']['w_false_answer']}",  # type: ignore[union-attr,index]
+        f"- selection: {payload['objective']['selection']}",  # type: ignore[index]
         "",
-        "| relevance_min | coverage_min | margin_min | cost | balanced acc | answer recall |"
-        " abstain recall | false abstain | false answer |",
-        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| candidate | relevance_min | coverage_min | margin_min | balanced acc | p05 |"
+        " answer recall | abstain recall | false abstain | false answer |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in payload["sweep_top"]:  # type: ignore[index]
+        bootstrap = row.get("bootstrap") or {}
         lines.append(
-            f"| {row['t_rel']} | {row['t_cov']} | {row['t_margin']} | {row.get('cost', 0)} | "
-            f"{row['balanced_accuracy']} | {row['answer_recall']} | {row['abstain_recall']} | "
+            f"| {row.get('name', '-')} | {row.get('t_rel', row.get('relevance_min'))} | "
+            f"{row.get('t_cov', row.get('coverage_min'))} | "
+            f"{row.get('t_margin', row.get('margin_min'))} | "
+            f"{row['balanced_accuracy']} | {bootstrap.get('p05', '-')} | "
+            f"{row['answer_recall']} | {row['abstain_recall']} | "
             f"{row['false_abstain']} | {row['false_answer']} |"
         )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -194,9 +197,14 @@ def _write_markdown(payload: dict[str, object], path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Calibrate the grounding gate")
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
-    parser.add_argument("--dataset", default="retrieval_v0.2.jsonl")
+    parser.add_argument("--dataset", default="retrieval_v0.3.jsonl")
     parser.add_argument(
         "--use-dev", action="store_true", help="apply dev thresholds (held-out check)"
+    )
+    parser.add_argument(
+        "--bootstrap",
+        action="store_true",
+        help="compare candidate thresholds with a seeded bootstrap on recorded signals",
     )
     parser.add_argument(
         "--max-false-answers",
@@ -211,6 +219,44 @@ def main(argv: list[str] | None = None) -> int:
         help="cost of a wrong answer relative to a needless abstention (default 3.0)",
     )
     args = parser.parse_args(argv)
+
+    if args.bootstrap:
+        signals_path = REPORTS / f"gate_signals_{args.split}.json"
+        if not signals_path.is_file():
+            print(f"run `python -m eval.gate --split {args.split}` first", file=sys.stderr)
+            return 1
+        rows = json.loads(signals_path.read_text(encoding="utf-8"))["rows"]
+        comparison = compare_candidates(rows)
+        payload = {
+            "split": args.split,
+            "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "n_questions": len(rows),
+            "selection": "highest 5th percentile of bootstrap balanced accuracy on this split",
+            "candidates": comparison,
+        }
+        path = REPORTS / f"gate_robustness_{args.split}.json"
+        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        lines = [
+            f"# Gate robustness - {args.split} split (bootstrap, n={len(rows)})",
+            "",
+            "| candidate | relevance | coverage | margin | balanced acc | p05 | p50 | p95 |"
+            " ans R | abst R | FA | FW |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for c in comparison:
+            b = c["bootstrap"]
+            lines.append(
+                f"| {c['name']} | {c['relevance_min']} | {c['coverage_min']} | "
+                f"{c['margin_min']} | {c['balanced_accuracy']} | {b['p05']} | {b['p50']} | "
+                f"{b['p95']} | {c['answer_recall']} | {c['abstain_recall']} | "
+                f"{c['false_abstain']} | {c['false_answer']} |"
+            )
+        (REPORTS / f"gate_robustness_{args.split}.md").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
+        print(json.dumps(comparison, indent=2)[:1800])
+        print(f"wrote {path}")
+        return 0
 
     rows = collect_signals(args.split, args.dataset)
 
@@ -229,9 +275,24 @@ def main(argv: list[str] | None = None) -> int:
         suffix = "test_verify"
         top10 = [best]
     else:
-        ranked = sweep(rows, args.w_false_answer, args.max_false_answers)
-        best = ranked[0]
-        top10 = ranked[:10]
+        comparison = compare_candidates(rows)
+        chosen_candidate = comparison[0]
+        best = {
+            "t_rel": chosen_candidate["relevance_min"],
+            "t_cov": chosen_candidate["coverage_min"],
+            "t_margin": chosen_candidate["margin_min"],
+            **{
+                k: chosen_candidate[k]
+                for k in (
+                    "balanced_accuracy",
+                    "answer_recall",
+                    "abstain_recall",
+                    "false_abstain",
+                    "false_answer",
+                )
+            },
+        }
+        top10 = comparison
         suffix = args.split
 
     payload: dict[str, object] = {
@@ -249,8 +310,11 @@ def main(argv: list[str] | None = None) -> int:
         "metrics": {k: v for k, v in best.items() if not k.startswith("t_")},
         "sweep_top": top10,
         "objective": {
-            "selection": "max balanced accuracy subject to false_answers <= budget",
-            "max_false_answers": args.max_false_answers,
+            "selection": (
+                "highest 5th percentile of bootstrap balanced accuracy (seeded, 2000 "
+                "iterations) among pre-registered candidates; the point estimate is "
+                "reported but not selected on"
+            ),
             "reported_cost": "false_abstain_rate + w * false_answer_rate",
             "w_false_answer": args.w_false_answer,
         },
@@ -268,6 +332,70 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({"chosen": payload["chosen"], "metrics": payload["metrics"]}, indent=2))
     print(f"wrote {json_path}")
     return 0
+
+
+def bootstrap_balanced_accuracy(
+    rows: list[dict[str, object]],
+    t_rel: float,
+    t_cov: float,
+    t_margin: float,
+    *,
+    iterations: int = 2000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Resample the dev rows to see how much a threshold's score is noise.
+
+    Selecting the best of ~200 grid points on 56 questions is a machine for
+    overfitting; the 5th percentile of the bootstrap distribution is what we pick
+    on, not the point estimate.
+    """
+    import random
+
+    rng = random.Random(seed)  # noqa: S311 - deterministic bootstrap, not crypto
+    n = len(rows)
+    scores: list[float] = []
+    for _ in range(iterations):
+        sample = [rows[rng.randrange(n)] for _ in range(n)]
+        metrics = score_thresholds(sample, t_rel, t_cov, t_margin)
+        scores.append(float(metrics["balanced_accuracy"]))
+    scores.sort()
+    return {
+        "mean": round(mean(scores), 4),
+        "p05": round(scores[int(0.05 * iterations)], 4),
+        "p50": round(scores[int(0.50 * iterations)], 4),
+        "p95": round(scores[int(0.95 * iterations)], 4),
+    }
+
+
+def compare_candidates(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    candidates = [
+        {"name": "fitted (relevance fitted on dev, margin rule on)", "cfg": None},
+        {"name": "plain (relevance 0.0, no margin, no coverage floor)", "cfg": (0.0, 0.0, 0.0)},
+        {"name": "strict (relevance 0.0, margin 0.25)", "cfg": (0.0, 0.0, 0.25)},
+        {"name": "strict+coverage (0.0, 0.2, 0.3)", "cfg": (0.0, 0.2, 0.3)},
+        {"name": "lenient (-2.0, no margin)", "cfg": (-2.0, 0.0, 0.0)},
+    ]
+    best = sweep(rows)[0]
+    out: list[dict[str, object]] = []
+    for candidate in candidates:
+        cfg = candidate["cfg"] or (
+            float(best["t_rel"]),  # type: ignore[arg-type]
+            float(best["t_cov"]),  # type: ignore[arg-type]
+            float(best["t_margin"]),  # type: ignore[arg-type]
+        )
+        metrics = score_thresholds(rows, *cfg)  # type: ignore[misc]
+        out.append(
+            {
+                "name": candidate["name"],
+                "relevance_min": cfg[0],
+                "coverage_min": cfg[1],
+                "margin_min": cfg[2],
+                **metrics,
+                "bootstrap": bootstrap_balanced_accuracy(rows, *cfg),  # type: ignore[misc]
+            }
+        )
+    out.sort(key=lambda r: -float(r["bootstrap"]["p05"]))  # type: ignore[index]
+    return out
 
 
 if __name__ == "__main__":

@@ -66,6 +66,19 @@ def test_low_margin_with_weak_coverage_abstains() -> None:
     assert decision.reason in {"LOW_MARGIN", "LOW_COVERAGE"}
 
 
+def test_margin_rule_applies_even_with_full_coverage() -> None:
+    """Runtime must enforce exactly the rule the calibration fits (eval/gate.py).
+
+    A margin threshold that is only applied when coverage is also low is a
+    different rule - and the measured numbers would not describe the service.
+    """
+    flat = gate(scorer=FixedScorer([5.0, 4.98]))
+    decision = flat.decide("rotate the api key now", hits(0.9, 0.5))
+    assert decision.coverage >= 0.3
+    assert not decision.should_answer
+    assert decision.reason == "LOW_MARGIN"
+
+
 def test_gate_degrades_when_scorer_is_unavailable() -> None:
     class DeadScorer:
         def score_pairs(self, query: str, texts: list[str]) -> list[float]:

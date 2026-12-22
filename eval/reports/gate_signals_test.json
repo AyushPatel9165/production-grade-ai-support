@@ -1,0 +1,545 @@
+{
+  "split": "test",
+  "rows": [
+    {
+      "id": "q101",
+      "question": "How do I upload a file from an HTML form using UploadFile?",
+      "answerable": true,
+      "top1": 3.888,
+      "top2": 3.293,
+      "margin": 0.595,
+      "coverage": 0.6667,
+      "hits": 5
+    },
+    {
+      "id": "q102",
+      "question": "How do I render HTML pages with Jinja2 templates?",
+      "answerable": true,
+      "top1": 7.348,
+      "top2": -3.145,
+      "margin": 10.493,
+      "coverage": 0.8,
+      "hits": 5
+    },
+    {
+      "id": "q103",
+      "question": "How can I add OpenTelemetry tracing to my application?",
+      "answerable": true,
+      "top1": 1.458,
+      "top2": 0.998,
+      "margin": 0.46,
+      "coverage": 1.0,
+      "hits": 5
+    },
+    {
+      "id": "q104",
+      "question": "How do I reject requests whose body is too large?",
+      "answerable": true,
+      "top1": 2.658,
+      "top2": 1.703,
+      "margin": 0.955,
+      "coverage": 0.8333,
+      "hits": 5
+    },
+    {
+      "id": "q105",
+      "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+      "answerable": true,
+      "top1": 0.722,
+      "top2": -0.119,
+      "margin": 0.841,
+      "coverage": 0.5455,
+      "hits": 5
+    },
+    {
+      "id": "q106",
+      "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+      "answerable": true,
+      "top1": 6.69,
+      "top2": 5.82,
+      "margin": 0.869,
+      "coverage": 0.75,
+      "hits": 5
+    },
+    {
+      "id": "q107",
+      "question": "Can I add a GraphQL endpoint using Strawberry?",
+      "answerable": true,
+      "top1": 4.371,
+      "top2": 3.652,
+      "margin": 0.719,
+      "coverage": 0.4,
+      "hits": 5
+    },
+    {
+      "id": "q108",
+      "question": "How do I measure how long each request takes using middleware?",
+      "answerable": true,
+      "top1": 2.088,
+      "top2": -0.118,
+      "margin": 2.207,
+      "coverage": 0.7143,
+      "hits": 5
+    },
+    {
+      "id": "q109",
+      "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+      "answerable": true,
+      "top1": 0.506,
+      "top2": 0.047,
+      "margin": 0.458,
+      "coverage": 0.75,
+      "hits": 5
+    },
+    {
+      "id": "q110",
+      "question": "How do I implement server-sent events for a streaming endpoint?",
+      "answerable": true,
+      "top1": 4.431,
+      "top2": 3.496,
+      "margin": 0.935,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q111",
+      "question": "How do I declare nested request body models containing lists of submodels?",
+      "answerable": true,
+      "top1": 2.052,
+      "top2": -0.903,
+      "margin": 2.954,
+      "coverage": 0.625,
+      "hits": 5
+    },
+    {
+      "id": "q112",
+      "question": "How do I declare a path parameter and give it a type?",
+      "answerable": true,
+      "top1": 8.236,
+      "top2": 6.835,
+      "margin": 1.401,
+      "coverage": 1.0,
+      "hits": 5
+    },
+    {
+      "id": "q113",
+      "question": "What does an Optional type annotation mean for a query parameter?",
+      "answerable": true,
+      "top1": 3.413,
+      "top2": 3.392,
+      "margin": 0.021,
+      "coverage": 1.0,
+      "hits": 5
+    },
+    {
+      "id": "q114",
+      "question": "What are the main features of this framework compared with Flask?",
+      "answerable": true,
+      "top1": -1.934,
+      "top2": -3.906,
+      "margin": 1.972,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q203",
+      "question": "How do I configure Redis rate limiting for login attempts?",
+      "answerable": false,
+      "top1": -11.071,
+      "top2": -11.316,
+      "margin": 0.245,
+      "coverage": 0.0,
+      "hits": 5
+    },
+    {
+      "id": "q204",
+      "question": "How do I set up horizontal pod autoscaling on Kubernetes?",
+      "answerable": false,
+      "top1": -4.008,
+      "top2": -5.706,
+      "margin": 1.698,
+      "coverage": 0.2,
+      "hits": 5
+    },
+    {
+      "id": "q306",
+      "question": "What are the rate limits for the payments API?",
+      "answerable": false,
+      "top1": -10.679,
+      "top2": -10.731,
+      "margin": 0.052,
+      "coverage": 0.25,
+      "hits": 5
+    },
+    {
+      "id": "q307",
+      "question": "How do I generate a self-signed certificate for local development?",
+      "answerable": false,
+      "top1": -7.302,
+      "top2": -9.008,
+      "margin": 1.707,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q308",
+      "question": "How do I configure audit logging for admin actions?",
+      "answerable": false,
+      "top1": -6.732,
+      "top2": -6.985,
+      "margin": 0.253,
+      "coverage": 0.4,
+      "hits": 5
+    },
+    {
+      "id": "q309",
+      "question": "How do I use Terraform to provision the load balancer?",
+      "answerable": false,
+      "top1": -1.496,
+      "top2": -2.437,
+      "margin": 0.941,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q310",
+      "question": "What is the SLA and uptime guarantee for enterprise plans?",
+      "answerable": false,
+      "top1": -11.255,
+      "top2": -11.333,
+      "margin": 0.078,
+      "coverage": 0.0,
+      "hits": 5
+    },
+    {
+      "id": "q311",
+      "question": "How do I export all customer data for a GDPR deletion request?",
+      "answerable": false,
+      "top1": -9.088,
+      "top2": -9.302,
+      "margin": 0.214,
+      "coverage": 0.4286,
+      "hits": 5
+    },
+    {
+      "id": "q312",
+      "question": "How do I set up Datadog APM tracing for the backend?",
+      "answerable": false,
+      "top1": -3.049,
+      "top2": -8.899,
+      "margin": 5.85,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q313",
+      "question": "How do I set up a GitHub Actions workflow that deploys to AWS ECS?",
+      "answerable": false,
+      "top1": -5.973,
+      "top2": -6.28,
+      "margin": 0.307,
+      "coverage": 0.1429,
+      "hits": 5
+    },
+    {
+      "id": "q314",
+      "question": "Which payment methods are supported for annual billing?",
+      "answerable": false,
+      "top1": -10.416,
+      "top2": -11.226,
+      "margin": 0.81,
+      "coverage": 0.4,
+      "hits": 5
+    },
+    {
+      "id": "q402",
+      "question": "What is the cleanest way to stop exposing the interactive documentation in production?",
+      "answerable": true,
+      "top1": 1.365,
+      "top2": -6.912,
+      "margin": 8.277,
+      "coverage": 0.5714,
+      "hits": 5
+    },
+    {
+      "id": "q404",
+      "question": "How do I break my routes into several modules instead of one giant file?",
+      "answerable": true,
+      "top1": -1.945,
+      "top2": -4.494,
+      "margin": 2.548,
+      "coverage": 0.625,
+      "hits": 5
+    },
+    {
+      "id": "q406",
+      "question": "How can an endpoint return an image file instead of JSON?",
+      "answerable": true,
+      "top1": 1.813,
+      "top2": 0.799,
+      "margin": 1.014,
+      "coverage": 0.6667,
+      "hits": 5
+    },
+    {
+      "id": "q408",
+      "question": "How do I attach a dependency to a group of endpoints without repeating it everywhere?",
+      "answerable": true,
+      "top1": -2.67,
+      "top2": -3.502,
+      "margin": 0.832,
+      "coverage": 0.2857,
+      "hits": 5
+    },
+    {
+      "id": "q410",
+      "question": "How do I prevent internal fields such as a password hash from appearing in the JSON output?",
+      "answerable": true,
+      "top1": -4.432,
+      "top2": -4.753,
+      "margin": 0.321,
+      "coverage": 0.3333,
+      "hits": 5
+    },
+    {
+      "id": "q412",
+      "question": "How can I reuse the same validation logic for a numeric id in the URL?",
+      "answerable": true,
+      "top1": -1.762,
+      "top2": -3.17,
+      "margin": 1.408,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q414",
+      "question": "How do I write a unit test that calls an endpoint without starting a real server?",
+      "answerable": true,
+      "top1": -6.477,
+      "top2": -8.504,
+      "margin": 2.028,
+      "coverage": 0.4444,
+      "hits": 5
+    },
+    {
+      "id": "q416",
+      "question": "How can I run the dev server so it reloads automatically while I edit files?",
+      "answerable": true,
+      "top1": 4.479,
+      "top2": -4.45,
+      "margin": 8.93,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q418",
+      "question": "Is it possible to run an async function and a blocking library call in the same app safely?",
+      "answerable": true,
+      "top1": 2.059,
+      "top2": 1.075,
+      "margin": 0.984,
+      "coverage": 0.7,
+      "hits": 5
+    },
+    {
+      "id": "q420",
+      "question": "How can I send events to the browser progressively on one long-lived connection?",
+      "answerable": true,
+      "top1": 1.466,
+      "top2": -1.892,
+      "margin": 3.357,
+      "coverage": 0.5714,
+      "hits": 5
+    },
+    {
+      "id": "q422",
+      "question": "How can I expose a GraphQL endpoint next to my REST routes?",
+      "answerable": true,
+      "top1": -5.706,
+      "top2": -7.714,
+      "margin": 2.008,
+      "coverage": 0.1667,
+      "hits": 5
+    },
+    {
+      "id": "q424",
+      "question": "How can I put a limit on how large a request body my API accepts?",
+      "answerable": true,
+      "top1": 4.546,
+      "top2": 2.831,
+      "margin": 1.715,
+      "coverage": 0.5714,
+      "hits": 5
+    },
+    {
+      "id": "q426",
+      "question": "Where do the interactive documentation URLs come from and can I change them?",
+      "answerable": true,
+      "top1": -2.593,
+      "top2": -3.54,
+      "margin": 0.947,
+      "coverage": 0.4,
+      "hits": 5
+    },
+    {
+      "id": "q428",
+      "question": "What is the difference between a declared response type and the data I actually return?",
+      "answerable": true,
+      "top1": 3.841,
+      "top2": 3.565,
+      "margin": 0.275,
+      "coverage": 0.75,
+      "hits": 5
+    },
+    {
+      "id": "q502",
+      "question": "How do I test endpoints that depend on a SQLAlchemy session?",
+      "answerable": true,
+      "top1": -2.569,
+      "top2": -5.957,
+      "margin": 3.389,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q504",
+      "question": "After logging in with a bearer token, how does the Authorize button in the docs work?",
+      "answerable": true,
+      "top1": 3.204,
+      "top2": 1.096,
+      "margin": 2.109,
+      "coverage": 0.75,
+      "hits": 5
+    },
+    {
+      "id": "q506",
+      "question": "How do I share one dependency object across routers in separate files?",
+      "answerable": true,
+      "top1": -0.949,
+      "top2": -1.596,
+      "margin": 0.647,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q508",
+      "question": "How do I give the docs a custom title while keeping them disabled in production?",
+      "answerable": true,
+      "top1": -4.795,
+      "top2": -6.271,
+      "margin": 1.476,
+      "coverage": 0.375,
+      "hits": 5
+    },
+    {
+      "id": "q510",
+      "question": "How do I override a dependency in tests when the dependency opens a database connection?",
+      "answerable": true,
+      "top1": 7.184,
+      "top2": 5.448,
+      "margin": 1.736,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q602",
+      "question": "What are the steps to build a CRUD endpoint backed by a relational database?",
+      "answerable": true,
+      "top1": -6.824,
+      "top2": -9.228,
+      "margin": 2.404,
+      "coverage": 0.4286,
+      "hits": 5
+    },
+    {
+      "id": "q604",
+      "question": "What do I do end to end to add password login with JWT tokens?",
+      "answerable": true,
+      "top1": 1.411,
+      "top2": 1.408,
+      "margin": 0.003,
+      "coverage": 0.6667,
+      "hits": 5
+    },
+    {
+      "id": "q606",
+      "question": "What is the sequence for loading configuration from environment variables at startup?",
+      "answerable": true,
+      "top1": 0.618,
+      "top2": -2.369,
+      "margin": 2.986,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q608",
+      "question": "What are the steps to stream a large file to the client instead of buffering it?",
+      "answerable": true,
+      "top1": -2.959,
+      "top2": -3.196,
+      "margin": 0.237,
+      "coverage": 0.5714,
+      "hits": 5
+    },
+    {
+      "id": "q610",
+      "question": "How do I generate a ready-made full stack project skeleton instead of starting from scratch?",
+      "answerable": true,
+      "top1": -4.053,
+      "top2": -4.084,
+      "margin": 0.031,
+      "coverage": 0.6667,
+      "hits": 5
+    },
+    {
+      "id": "q612",
+      "question": "How do I add custom logic to the way routes are matched and requests are handled?",
+      "answerable": true,
+      "top1": 1.329,
+      "top2": -1.802,
+      "margin": 3.131,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q702",
+      "question": "What is the maximum number of characters allowed in a Lambda function name?",
+      "answerable": false,
+      "top1": -1.669,
+      "top2": -2.485,
+      "margin": 0.817,
+      "coverage": 0.7143,
+      "hits": 5
+    },
+    {
+      "id": "q704",
+      "question": "How do I enable encryption at rest for an S3 bucket?",
+      "answerable": false,
+      "top1": -8.872,
+      "top2": -9.072,
+      "margin": 0.2,
+      "coverage": 0.5,
+      "hits": 5
+    },
+    {
+      "id": "q706",
+      "question": "How do I enforce mTLS between two services with Istio?",
+      "answerable": false,
+      "top1": -10.32,
+      "top2": -10.761,
+      "margin": 0.441,
+      "coverage": 0.1667,
+      "hits": 5
+    },
+    {
+      "id": "q708",
+      "question": "What is the audit log retention period on the enterprise plan?",
+      "answerable": false,
+      "top1": -11.275,
+      "top2": -11.339,
+      "margin": 0.064,
+      "coverage": 0.1667,
+      "hits": 5
+    }
+  ]
+}
