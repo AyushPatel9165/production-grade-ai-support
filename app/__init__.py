@@ -1,4 +1,4 @@
-"""DocPilot - AI support copilot (hybrid RAG + tool calling + evaluation).
+"""Production-Grade AI Support - AI support copilot (hybrid RAG + tool calling + evaluation).
 
 Phase 0 skeleton: only package metadata exists so far. Modules land per phase,
 see docs/ARCHITECTURE.md section 9.

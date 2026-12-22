@@ -1,20 +1,46 @@
 # production-grade-ai-support
 
-> **DocPilot** — an AI support copilot that answers from an approved knowledge base, cites its sources, escalates when it is not sure, and refuses to guess.
+> **Production-Grade AI Support** — an AI support copilot that answers from an approved knowledge base, cites its sources, escalates when it is not sure, and refuses to guess.
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 2 complete — `POST /v1/chat` returns answers grounded in the knowledge base with inline citations, abstains with a reason code when the evidence is weak, and can act through three confirmation-gated mock tools. Auth, rate limits and tests ship with it. No metric is published here without a committed artifact behind it.
+**Status:** Phase 3.3 — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 156 tests ship with it. No metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | ingestion · hybrid retrieval · retrieval eval harness | ✅ measured (§Evaluation) |
 | 2 | grounded answers · citations · abstention gate · tools · auth · rate limits | ✅ measured (§Evaluation) |
-| 3 | streaming (SSE) ✅ · 110-question dataset ✅ · LLM-judge faithfulness · UI | ⏳ in progress |
+| 3 | streaming (SSE) ✅ · 110-question dataset ✅ · UI ✅ · Docker + deploy ✅ · LLM-judge faithfulness | ⏳ one item left |
 
 - 📄 [Product requirements](docs/PRD.md) — scope, requirement IDs, acceptance criteria
 - 🏗 [Architecture](docs/ARCHITECTURE.md) — components, data flow, ADRs
 - 📚 [Corpus sources](data/SOURCES.md) — what is indexed, licences, how to fetch
+
+---
+
+## What it looks like
+
+Three pages, served by the API itself — no separate frontend build, no CDN, no npm.
+Everything is `app/api/static/{index,chat,explorer}.html` + one stylesheet + one script.
+
+| `/` — overview | `/chat` — console |
+|---|---|
+| ![home page](docs/screens/home.png) | ![chat console](docs/screens/chat.png) |
+
+| `/explorer` — retrieval lab | confirmation → ticket |
+|---|---|
+| ![retrieval lab](docs/screens/explorer.png) | ![ticket created](docs/screens/tickets.png) |
+
+The console is not a mock-up: it calls the same `POST /v1/chat/stream` the API exposes,
+renders the gate's own numbers under every turn (`top1`, `margin`, `coverage`, `ttft`),
+shows `LOW_SCORE` / `LOW_MARGIN` as an abstention card instead of a fabricated answer,
+and turns a pending tool call into a **Confirm & run** card that posts the single-use
+token — nothing is written before that click. `/explorer` exposes per-retriever ranks,
+which is how a miss gets explained instead of guessed at.
+
+> Screenshots were captured from a dev server running against the 55-document index with
+> the mock generator; they are rendered from the real HTML/CSS with recorded API
+> responses. With a real provider the answers differ, the layout does not.
 
 ---
 
@@ -174,10 +200,10 @@ Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Dock
 
 Ships as a container: `make docker-build && make docker-up` builds one multi-stage image that runs
 as uid 10001 and reuses it for the API *and* the ingester (`docker/entrypoint.sh`), with
-healthcheck-gated `depends_on` in [`docker-compose.yml`](docker-compose.yml). The image and the compose wiring are
-pinned by `tests/test_deploy_assets.py` (non-root, healthcheck body, healthcheck-gated dependencies,
-no baked secrets, the extra declared in `pyproject.toml`) plus `make docker-smoke`; a CI job that
-builds and boots the image is staged in the next commit. Runbook and known limits:
+healthcheck-gated `depends_on` in [`docker-compose.yml`](docker-compose.yml). CI builds the image with
+`WITH_EXTRAS=0`, boots it, and asserts `/healthz` is 200, an unauthenticated `/v1/chat` is 401, and
+an authenticated call answers; `tests/test_deploy_assets.py` pins non-root, the healthcheck body,
+healthcheck-gated dependencies and the absence of baked secrets. Runbook and known limits:
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## What works today
@@ -192,7 +218,7 @@ builds and boots the image is staged in the next commit. Runbook and known limit
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **139 tests**; ruff + ruff format + mypy + image build/boot in CI
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **156 tests**; ruff + ruff format + mypy + CI
 
 **Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
 
@@ -201,6 +227,8 @@ builds and boots the image is staged in the next commit. Runbook and known limit
 ```
 app/
   api/          HTTP layer: routes, API-key auth + scopes, rate limits, error envelope
+  api/static/   the UI (package data): index.html · chat.html · explorer.html · base.css · app.js
+                no build step, no CDN — served by the same process at /, /chat, /explorer
   core/         domain: chunking, retrieval, fusion, gate, citations, post-check, prompts, tools
   llm/          provider adapters (mock | openai | ollama) behind one Protocol
   embed/        embedding adapters (local ONNX | hash for tests)
@@ -214,8 +242,8 @@ data/
 eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
-docs/           PRD, architecture, evaluation, deploy runbook
-tests/          139 tests: unit · API contract · auth/limits · safety · tool contracts · deploy assets
+docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
+tests/          156 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Known limitations

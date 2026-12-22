@@ -1,4 +1,4 @@
-# Deploying DocPilot
+# Deploying Production-Grade AI Support
 
 Everything here is designed so that the **same image** runs the API, the ingester and
 one-off commands. There is no second Dockerfile and no "works on my machine" step.
@@ -32,6 +32,7 @@ Check it:
 ```bash
 curl -s localhost:8000/healthz            # liveness: no store access
 curl -s localhost:8000/readyz             # readiness: 200 + status=ready once indexed
+curl -sI localhost:8000/ | head -1        # the UI: text/html, no separate frontend container
 curl -s localhost:8000/v1/chat -H 'content-type: application/json' \
   -H "x-api-key: $DOCPILOT_KEY" \
   -d '{"message":"How do I allow cross-origin requests from my frontend?"}' | jq
@@ -41,7 +42,7 @@ curl -s localhost:8000/v1/chat -H 'content-type: application/json' \
 
 | Service | Why it exists | Notes |
 |---|---|---|
-| `app` | the API (`uvicorn`, one worker by default) | healthcheck greps `/readyz` **body** for `"status":"ready"` — an empty index answers `200 not_ready`, so checking the status code alone would call an un-ingested container healthy |
+| `app` | the API **and** the UI (`/`, `/chat`, `/explorer` are served by the same process; `/assets` is a static mount) | healthcheck greps `/readyz` **body** for `"status":"ready"` — an empty index answers `200 not_ready`, so checking the status code alone would call an un-ingested container healthy |
 | `db` | pgvector **+** Postgres full-text (`ts_rank_cd`) in one instance | one database, not three services — dense and BM25 share the same rows |
 | `redis` | provisioned for the multi-replica path | **not used yet**: sessions, confirmation tokens and rate limits are in-process. See §5 |
 | `ingest` | builds the index, then exits | `docker compose --profile init run --rm ingest` re-runs it; `RESET_INDEX=true` rebuilds from scratch |
@@ -132,6 +133,7 @@ with pgvector, run `ingest` once as a release command, and set `AUTH_API_KEYS`,
 | chat returns `UPSTREAM_FAILURE` | `LLM_PROVIDER`, provider key, `docker compose logs app` | the model call failed; the service abstained instead of guessing |
 | chat returns `LOW_SCORE` for known-good questions | `GATE_RELEVANCE_MIN`, `GATE_MARGIN_MIN` | corpus changed and the gate was never re-fitted |
 | all callers get `429` | `RATE_LIMIT_CHAT_PER_MIN` | one key is being shared, or a loop |
+| `/` returns JSON instead of the home page | image tag | old image: the UI ships as package data (`app/api/static`) since v0.3 |
 | `CONFIRMATION_EXPIRED` | replica count | tokens are in-process (§5) |
 
 Logs are JSON-free text with `request_id`, route, status and latency per request —

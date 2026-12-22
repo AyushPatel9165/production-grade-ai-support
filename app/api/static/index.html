@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production-Grade AI Support — a support copilot that cites, refuses and confirms</title>
+<meta name="description" content="Retrieval-augmented support assistant: hybrid search, inline citations, a calibrated abstention gate and confirmation-gated ticket tools.">
+<link rel="stylesheet" href="/assets/base.css">
+<style>
+  .hero{padding:64px 0 40px;position:relative;overflow:hidden}
+  .hero::before{
+    content:"";position:absolute;inset:-40% 0 auto 0;height:520px;
+    background:radial-gradient(620px 300px at 18% 0%,rgba(74,222,128,.13),transparent 70%),
+               radial-gradient(620px 320px at 78% 10%,rgba(56,189,248,.11),transparent 70%);
+    pointer-events:none;
+  }
+  .hero .wrap{position:relative;display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:start}
+  .hero h1{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;text-wrap:balance}
+  .hero h1 em{font-style:normal;color:var(--accent)}
+  .hero p.lede{margin-top:16px;font-size:16px}
+  .hero-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-family:var(--mono);
+    font-size:11px;color:var(--faint)}
+  .hero-meta b{color:var(--dim);font-weight:500}
+  .live{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow)}
+  .live .kv{display:grid;grid-template-columns:1fr auto;gap:7px 14px;font-family:var(--mono);
+    font-size:11.5px;margin-top:14px}
+  .live .kv span:nth-child(odd){color:var(--faint)}
+  .live .kv span:nth-child(even){color:var(--dim);text-align:right}
+  .try{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+  .try a{font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);
+    background:var(--bg-soft);color:var(--dim);text-decoration:none}
+  .try a:hover{color:var(--ink);border-color:#2f4050;text-decoration:none}
+  .statgrid{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .statgrid .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+  .stat{padding:26px 22px;border-right:1px solid var(--line-soft)}
+  .stat:last-child{border-right:0}
+  .stat .v{font-family:var(--mono);font-size:27px;letter-spacing:-.02em;color:var(--ink)}
+  .stat .v.g{color:var(--accent)} .stat .v.b{color:var(--blue)} .stat .v.a{color:var(--amber)}
+  .stat .l{font-size:12.5px;color:var(--dim);margin-top:2px}
+  .stat .s{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:5px}
+  @media (max-width:980px){
+    .hero .wrap{grid-template-columns:1fr}
+    .statgrid .wrap{grid-template-columns:repeat(2,1fr)}
+    .stat{border-bottom:1px solid var(--line-soft)}
+  }
+  .step{display:grid;grid-template-columns:34px 1fr;gap:14px}
+  .step .n{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+    font-family:var(--mono);font-size:12px;color:var(--accent);background:#0c1a12;border:1px solid #1e4430}
+  .step h4{font-size:14.5px;margin-bottom:4px}
+  .step p{font-size:13px;color:var(--dim)}
+  .step .ref{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:6px;display:block}
+  .rule{border-left:2px solid var(--line);padding-left:14px;margin-top:14px}
+  .rule b{color:var(--ink)}
+  .foot{border-top:1px solid var(--line);margin-top:56px;padding:22px 0 40px;
+    display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:11px;color:var(--faint)}
+</style>
+</head>
+<body>
+<header class="nav" data-nav></header>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Hybrid RAG · measured, not promised</div>
+      <h1>Answers from your docs — or an honest <em>“I don’t know”</em>.</h1>
+      <p class="lede">
+        A support copilot over an approved knowledge base. Hybrid retrieval, inline citations,
+        a calibrated gate that abstains before the model can guess, and ticket tools that never
+        run without a single-use confirmation.
+      </p>
+      <div class="hero-cta">
+        <a class="btn primary" href="/chat">Open the console →</a>
+        <a class="btn" href="/explorer">Inspect retrieval</a>
+        <a class="btn ghost" href="/docs">API reference</a>
+      </div>
+      <div class="hero-meta">
+        <span><b>55</b> documents</span>
+        <span><b>662</b> chunks</span>
+        <span><b>110</b> eval questions</span>
+        <span><b>142</b> tests</span>
+        <span>v0.3</span>
+      </div>
+    </div>
+
+    <aside class="live">
+      <div class="row gap-8">
+        <span class="kicker" style="margin:0">Live service</span>
+        <span class="spacer"></span>
+        <span class="badge" id="live-status">checking…</span>
+      </div>
+      <div class="kv" id="live-kv">
+        <span>engine</span><span class="skel" style="width:90px"></span>
+        <span>embedding</span><span class="skel" style="width:120px"></span>
+        <span>generator</span><span class="skel" style="width:110px"></span>
+        <span>gate</span><span class="skel" style="width:80px"></span>
+      </div>
+      <hr class="hr" style="margin:16px 0">
+      <div class="kicker" style="margin-bottom:8px">Try a real question</div>
+      <div class="try" id="try-list"></div>
+    </aside>
+  </div>
+</section>
+
+<section class="statgrid">
+  <div class="wrap">
+    <div class="stat"><div class="v g">1.000</div><div class="l">hybrid recall@5</div>
+      <div class="s">dev n=45 · test 1.000</div></div>
+    <div class="stat"><div class="v b">0.844</div><div class="l">gate balanced accuracy</div>
+      <div class="s">held-out test 0.795</div></div>
+    <div class="stat"><div class="v g">0</div><div class="l">false answers</div>
+      <div class="s">26 unanswerable, both splits</div></div>
+    <div class="stat"><div class="v a">538 ms</div><div class="l">streaming TTFT p95</div>
+      <div class="s">mock generator · test split 624 ms</div></div>
+  </div>
+</section>
+
+<section class="wrap" style="padding-top:52px">
+  <div class="kicker">How a question becomes an answer</div>
+  <div class="grid g4 mt-16">
+    <div class="card pad-sm">
+      <div class="step"><div class="n">1</div><div>
+        <h4>Retrieve</h4>
+        <p>Dense vectors (bge-small) and BM25 over the same Postgres rows, fused with RRF.
+        Reranker is available, measured, and off because it lost.</p>
+        <span class="ref">app/retrieval/</span>
+      </div></div>
+    </div>
+    <div class="card pad-sm">
+      <div class="step"><div class="n">2</div><div>
+        <h4>Decide</h4>
+        <p>The gate reads top-1 relevance, its margin over the runner-up, and coverage.
+        No evidence → abstain with a reason code, before any generation.</p>
+        <span class="ref">app/core/gate.py</span>
+      </div></div>
+    </div>
+    <div class="card pad-sm">
+      <div class="step"><div class="n">3</div><div>
+        <h4>Answer</h4>
+        <p>Delimited untrusted context, a canary token, and a post-check that drops unresolved
+        citations and flags secret-shaped output.</p>
+        <span class="ref">app/core/postcheck.py</span>
+      </div></div>
+    </div>
+    <div class="card pad-sm">
+      <div class="step"><div class="n">4</div><div>
+        <h4>Ask first</h4>
+        <p>State-changing tools stop at a pending-call card. The ticket exists only after the
+        client posts the single-use token back.</p>
+        <span class="ref">app/services/confirmations.py</span>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" style="padding-top:48px">
+  <div class="grid g2">
+    <div class="card">
+      <div class="kicker">Measured, both splits</div>
+      <table class="data">
+        <thead><tr><th>Retrieval</th><th class="num">R@5</th><th class="num">MRR@5</th><th class="num">p95</th></tr></thead>
+        <tbody>
+          <tr><td>dev · dense</td><td class="num">0.933</td><td class="num">0.838</td><td class="num">28.9 ms</td></tr>
+          <tr><td>dev · hybrid</td><td class="num win">1.000</td><td class="num">0.833</td><td class="num">33.9 ms</td></tr>
+          <tr><td>dev · + rerank</td><td class="num">1.000</td><td class="num">0.765</td><td class="num">685 ms</td></tr>
+          <tr><td>test · hybrid</td><td class="num win">1.000</td><td class="num">0.874</td><td class="num">33.4 ms</td></tr>
+          <tr><td>test · + rerank</td><td class="num">0.974</td><td class="num">0.829</td><td class="num">857 ms</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted mt-12">Reranking costs 20× latency and loses MRR on both splits.
+      It ships off. Every number is regenerated by <span class="mono">make eval</span>.</p>
+    </div>
+    <div class="card">
+      <div class="kicker">The gate is the product</div>
+      <table class="data">
+        <thead><tr><th>Behaviour</th><th class="num">dev</th><th class="num">test (held out)</th></tr></thead>
+        <tbody>
+          <tr><td>answers when evidence is there</td><td class="num">0.689</td><td class="num">0.590</td></tr>
+          <tr><td>abstains when it is not</td><td class="num win">1.000</td><td class="num win">1.000</td></tr>
+          <tr><td>false answers</td><td class="num win">0</td><td class="num win">0</td></tr>
+          <tr><td>false abstentions</td><td class="num">14</td><td class="num">16</td></tr>
+        </tbody>
+      </table>
+      <div class="rule">
+        <p class="small muted">Thresholds were chosen on the <b>bootstrap 5th percentile</b>, not the
+        best mean. The grid-search optimum scored 0.866 on dev and collapsed to 0.785 held out —
+        that overfit was caught and is written down in <span class="mono">docs/EVALUATION.md §8</span>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" style="padding-top:48px">
+  <div class="grid g2">
+    <div class="card">
+      <div class="kicker">Call it</div>
+      <div class="code-head"><span class="tab">curl</span></div>
+      <div class="code-wrap">
+        <button class="btn small icon copy" data-copy="curl-snippet" title="copy">Copy</button>
+        <pre class="code" id="curl-snippet"><span class="cmt"># ask a question, get citations + gate telemetry</span>
+curl -sS localhost:8000/v1/chat \
+  -H <span class="str">'content-type: application/json'</span> \
+  -H <span class="str">"x-api-key: $KEY"</span> \
+  -d <span class="str">'{"message":"How do I add CORS middleware?"}'</span>
+
+<span class="cmt"># stream it: meta → citations → delta* → done</span>
+curl -N -sS localhost:8000/v1/chat/stream \
+  -H <span class="str">'content-type: application/json'</span> \
+  -d <span class="str">'{"message":"How do I rotate an API key?"}'</span></pre>
+      </div>
+      <p class="small muted mt-12">The <span class="mono">done</span> event is the only
+      authoritative text: if the post-check retracts an answer mid-stream, the client replaces
+      what it already rendered.</p>
+    </div>
+    <div class="card">
+      <div class="kicker">What it refuses to do</div>
+      <div class="stack gap-12">
+        <div class="row gap-10"><span class="badge warn">LOW_SCORE</span>
+          <span class="small muted">nothing in the corpus is close enough to answer from</span></div>
+        <div class="row gap-10"><span class="badge warn">LOW_MARGIN</span>
+          <span class="small muted">two chunks tie — the top hit is not evidence of anything</span></div>
+        <div class="row gap-10"><span class="badge warn">UNSUPPORTED_CLAIMS</span>
+          <span class="small muted">post-check found a claim with no resolvable citation</span></div>
+        <div class="row gap-10"><span class="badge violet">CONFIRMATION</span>
+          <span class="small muted">a write tool waits for a single-use token, TTL 300 s</span></div>
+      </div>
+      <hr class="hr" style="margin:16px 0">
+      <p class="small muted">Same rule in both directions: the service would rather hand the user a
+      ticket than invent a fix. Abstention recall is <b class="mono">1.000</b> on both splits,
+      with zero false answers.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" style="padding-top:48px">
+  <div class="grid g3">
+    <div class="card pad-sm"><h3>Auth &amp; limits</h3>
+      <p class="small muted mt-8">Hashed API keys with <span class="mono">chat / ticket / admin</span>
+      scopes, sliding-window rate limits (429 + Retry-After), uniform error envelope with request IDs.
+      <span class="mono">APP_ENV=prod</span> refuses to start without keys.</p></div>
+    <div class="card pad-sm"><h3>One image, three roles</h3>
+      <p class="small muted mt-8">Non-root container runs the API and the ingester; compose gates
+      the app on <span class="mono">/readyz</span> body, not just its status code.</p></div>
+    <div class="card pad-sm"><h3>Honest gaps</h3>
+      <p class="small muted mt-8">LLM-judge faithfulness and hosted cost per query are
+      <b>unmeasured</b> — they need an API key. The console says so where it matters instead of
+      showing a fabricated score.</p></div>
+  </div>
+</section>
+
+<footer class="wrap foot">
+  <span>Production-Grade AI Support · v0.3 · mock-extractive-v1</span>
+  <span>
+    <a href="/chat">console</a> ·
+    <a href="/explorer">retrieval</a> ·
+    <a href="/healthz">healthz</a> ·
+    <a href="/readyz">readyz</a> ·
+    <a href="/docs">openapi</a>
+  </span>
+</footer>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  PG.mountNav("home");
+
+  const QUESTIONS = [
+    "How do I add CORS middleware?",
+    "How do I rotate an API key?",
+    "What is dependency injection used for?",
+    "How do I return a 404 for a missing item?",
+    "How do I deploy with Docker?"
+  ];
+  const list = document.getElementById("try-list");
+  QUESTIONS.forEach(function (q) {
+    list.appendChild(
+      PG.el("a", { href: "/chat?q=" + encodeURIComponent(q), text: q })
+    );
+  });
+
+  const pill = document.getElementById("live-status");
+  const kv = document.getElementById("live-kv");
+
+  function row(k, v) {
+    return [PG.el("span", { text: k }), PG.el("span", { text: v })];
+  }
+
+  Promise.all([PG.readiness().catch(function (e) { return { error: e }; }),
+               PG.health().catch(function (e) { return { error: e }; })])
+    .then(function (out) {
+      const ready = out[0], health = out[1];
+      PG.paintStatus(pill, ready);
+      kv.innerHTML = "";
+      if (ready.error) {
+        kv.appendChild(PG.el("span", { text: "status" }));
+        kv.appendChild(PG.el("span", { text: "api unreachable" }));
+        return;
+      }
+      const rows = [
+        ["engine", ready.backend],
+        ["documents", String(ready.documents)],
+        ["chunks", String(ready.chunks)],
+        ["embedding", ready.embedding_model],
+        ["generator", ready.llm_provider],
+        ["version", (health && health.version) || "?"],
+        ["env", (health && health.env) || "?"]
+      ];
+      rows.forEach(function (r) {
+        row(r[0], String(r[1])).forEach(function (n) { kv.appendChild(n); });
+      });
+    });
+
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const src = document.getElementById(btn.getAttribute("data-copy"));
+      const text = src ? src.innerText : "";
+      navigator.clipboard.writeText(text).then(
+        function () { PG.toast("copied", "ok"); },
+        function () { PG.toast("copy blocked by the browser", "bad"); }
+      );
+    });
+  });
+})();
+</script>
+</body>
+</html>

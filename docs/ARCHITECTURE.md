@@ -23,6 +23,7 @@ Paths below are the **shipped** layout; the PRD's planned names are noted where 
 | Transport | `app/api/main.py` | routes, request/response schemas, error envelope, request IDs | `API-01…14`, §17 |
 | Transport | `app/api/security.py` | hashed API keys + scopes, sliding-window rate limits | `API-07`, `API-08`, `SEC-12` |
 | Transport | `app/api/schemas.py` | pydantic models for `/v1/chat`, citations, tickets, errors | `API-12` |
+| Presentation | `app/api/static/` | the three pages (`/`, `/chat`, `/explorer`) + `base.css` + `app.js`; no build step, no CDN | `UI-01…07` |
 | Orchestration | `app/services/chat.py` | turn state machine: retrieve → gate → generate → tool → confirm → post-check | §7.2 |
 | Orchestration | `app/services/sessions.py` | per-session history, owner check, 10-turn cap | `CHAT-09` |
 | Orchestration | `app/services/confirmations.py` | single-use `cfm_` tokens bound to principal + session + tool + args, TTL | `ACT-11` |
@@ -40,6 +41,26 @@ Paths below are the **shipped** layout; the PRD's planned names are noted where 
 | Eval | `eval/run.py`, `eval/gate.py`, `eval/chat_eval.py` | retrieval, gate calibration, chat-level metrics | §14 |
 
 Dependency rule: `api → services → core → (interfaces)` and `adapters` implement those interfaces. `core/` must not import `adapters/` or any provider SDK.
+
+### 2.1 The UI is served, not built
+
+The browser layer is deliberately boring: three HTML files, one stylesheet, one script, zero
+dependencies. Reasons and consequences:
+
+- **One process, one deploy.** `StaticFiles` mounts `/assets`; `/`, `/chat` and `/explorer` are
+  `FileResponse` routes on the same FastAPI app. No separate static host, no CORS, no build
+  artifact to keep in sync with the API.
+- **The console re-uses the real contract.** It parses the same `meta → citations → delta* → done`
+  SSE frames the API documents, and renders the gate's own numbers (`top1`, `margin`, `coverage`,
+  `ttft`) verbatim. There is no client-side confidence of its own inventing numbers.
+- **Package data, not an external asset.** `pyproject.toml → [tool.setuptools.package-data]` ships
+  `app.api/static/*`, so a plain `pip install` serves the UI too — a Docker-only UI would rot.
+- **Fail-closed in the browser too.** A pending tool call is rendered as a *Confirm & run* card;
+  the ticket request is not sent until the user posts the single-use token. Streaming turns never
+  ask for a tool call at all (see §3.2).
+- **No third-party requests.** No fonts, no analytics, no CDN — pinned by
+  `tests/test_ui.py::test_no_external_resources_in_the_ui`. A support tool that phones home is a
+  support tool nobody can self-host.
 
 ## 3. Request lifecycle
 
@@ -169,6 +190,16 @@ Full table with rejected alternatives: PRD §7.4. Summary:
 - Spans: `chat.turn` → `retrieve.embed`, `retrieve.dense`, `retrieve.bm25`, `fuse.rrf`, `rerank`, `gate`, `llm.generate`, `tool.execute`, `postcheck`.
 - Attributes always recorded: `request_id`, `tokens_in/out`, `cost_usd`, `top1_rerank_score`, `abstain_reason`, `degraded`, `retry_count`, `git_sha`, `prompt_version`.
 - Impossible to log secrets: redaction runs before any body logging; canary token scan on output (`SEC-10`, `SEC-11`).
+
+## 8.1 UI contract
+
+| Page | Route | Calls | Shows |
+|---|---|---|---|
+| Overview | `/` | `GET /readyz`, `GET /healthz` | live index counts, measured retrieval + gate tables, abstention reason codes |
+| Console | `/chat` | `POST /v1/chat/stream` (default), `POST /v1/chat`, `GET /v1/tickets/{id}` | streamed answer, citation chips → drawer with the quoted chunk, gate telemetry, abstention card, confirm-then-execute card |
+| Retrieval lab | `/explorer` | `GET /v1/retrieval/debug`, `GET /readyz`, `GET /healthz` | per-hit dense/BM25 ranks, fused score, chunk + doc ids, `rrf_k` params |
+
+Machine-readable service map moved to `GET /v1`; `/` is the human page.
 
 ## 9. Phase plan (exit criteria in PRD §24)
 

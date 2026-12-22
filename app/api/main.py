@@ -1,8 +1,9 @@
-"""FastAPI application: retrieval debug + grounded chat + tickets (PRD §17).
+"""FastAPI application: grounded chat, streaming, retrieval debug, tickets, UI.
 
-Phase 2 exposes `POST /v1/chat` with citations, abstention and confirmation-gated
-tools. Streaming (SSE) and feedback are left for Phase 3 so that nothing ships
-half-implemented.
+`POST /v1/chat` and `/v1/chat/stream` are the product surface; `/v1/retrieval/debug`
+exists so a miss can be explained instead of guessed at. The three HTML pages in
+`app/api/static/` are the human surface and are served from the same process, so a
+deploy never needs a second web server (deploy/DEPLOY.md §2).
 """
 
 from __future__ import annotations
@@ -11,11 +12,13 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.api.schemas import (
@@ -120,7 +123,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="DocPilot - AI support copilot",
+    title="Production-Grade AI Support - AI support copilot",
     version=get_settings().app_version,
     description=(
         "Grounded support assistant: hybrid retrieval, citations, abstention and "
@@ -190,16 +193,42 @@ async def request_context(request: Request, call_next):
 
 
 # --------------------------------------------------------------------- routes
-@app.get("/", tags=["ops"])
-def root() -> dict[str, object]:
+STATIC_DIR = Path(__file__).parent / "static"
+
+# Static assets (css/js) are mounted, the three pages get clean URLs below.
+app.mount("/assets", StaticFiles(directory=STATIC_DIR), name="assets")
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    """The product page, not JSON: `/` is what a human opens first."""
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+
+@app.get("/chat", include_in_schema=False)
+def chat_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "chat.html", media_type="text/html")
+
+
+@app.get("/explorer", include_in_schema=False)
+def explorer_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "explorer.html", media_type="text/html")
+
+
+@app.get("/v1", tags=["ops"])
+def api_index() -> dict[str, object]:
+    """Machine-readable map of the service. `/` is the human page."""
     settings = get_settings()
     return {
-        "service": "DocPilot - AI support copilot",
+        "service": "Production-Grade AI Support - AI support copilot",
         "phase": "2 - grounded chat, citations, abstention, ticket tools",
         "version": settings.app_version,
         "store_backend": settings.store_backend,
         "llm_provider": settings.llm_provider,
         "endpoints": {
+            "ui_home": "/",
+            "ui_chat": "/chat",
+            "ui_retrieval": "/explorer",
             "health": "/healthz",
             "readiness": "/readyz",
             "chat": "POST /v1/chat",
@@ -236,7 +265,7 @@ def readyz() -> ReadyOut:
         chunks=counts["chunks"],
         embedding_model=str(settings.embedding_model),
         llm_provider=str(settings.llm_provider),
-        detail=None if ready else "index is empty - run `docpilot ingest`",
+        detail=None if ready else "index is empty - run `pgais ingest`",
     )
 
 

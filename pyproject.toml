@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "production-grade-ai-support"
-version = "0.2.0"
-description = "DocPilot - AI support copilot with hybrid RAG, tool calling and evaluation"
+version = "0.3.0"
+description = "Production-Grade AI Support - AI support copilot with hybrid RAG, tool calling and evaluation"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -50,10 +50,15 @@ dev = [
 load = ["locust>=2.29,<3.0"]
 
 [project.scripts]
-docpilot = "app.cli:main"
+pgais = "app.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+# The UI is package data, not a separate deploy: `pip install` must ship the pages
+# or a non-Docker install serves 404s for `/`, `/chat` and `/explorer`.
+[tool.setuptools.package-data]
+"app.api" = ["static/*.html", "static/*.css", "static/*.js"]
 
 # --------------------------------------------------------------------------
 # ruff - lint + format (single tool, no black/isort split)

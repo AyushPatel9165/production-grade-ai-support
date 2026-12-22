@@ -1,4 +1,4 @@
-"""Command line entry points: `python -m app.cli <command>` or `docpilot <command>`."""
+"""Command line entry points: `python -m app.cli <command>` or `pgais <command>`."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="docpilot", description="DocPilot CLI")
+    parser = argparse.ArgumentParser(prog="pgais", description="Production-Grade AI Support CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_ingest = sub.add_parser("ingest", help="chunk + embed the corpus into the store")

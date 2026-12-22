@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console — Production-Grade AI Support</title>
+<link rel="stylesheet" href="/assets/base.css">
+</head>
+<body>
+<header class="nav" data-nav></header>
+
+<div class="app-shell">
+  <!-- ------------------------------------------------------------- sidebar -->
+  <aside class="side">
+    <div>
+      <div class="kicker" style="margin-bottom:8px">Session</div>
+      <label class="field" for="api-key">API key <span class="faint">(blank = open dev mode)</span></label>
+      <input id="api-key" type="password" placeholder="raw API key (sent as x-api-key)" autocomplete="off" spellcheck="false">
+      <div class="row gap-8 mt-8">
+        <span class="tiny faint mono" id="key-state">not set</span>
+        <span class="spacer"></span>
+        <button class="btn small ghost" id="key-save">Save</button>
+        <button class="btn small ghost" id="key-clear">Clear</button>
+      </div>
+    </div>
+
+    <hr class="hr">
+
+    <div>
+      <div class="kicker" style="margin-bottom:8px">Transport</div>
+      <label class="switch"><input type="checkbox" id="streaming" checked> stream tokens (SSE)</label>
+      <p class="tiny faint mt-8" style="margin-bottom:0">
+        Streaming never asks the model for a tool call: a half-received action must not run.
+        Ticket flows use the non-streaming turn below.
+      </p>
+    </div>
+
+    <hr class="hr">
+
+    <div>
+      <div class="kicker" style="margin-bottom:8px">Session id</div>
+      <div class="row gap-8">
+        <span class="mono tiny faint" id="session-id">—</span>
+        <span class="spacer"></span>
+        <button class="btn small ghost" id="session-reset" title="start a new session">New</button>
+      </div>
+      <p class="tiny faint mt-8" style="margin-bottom:0">History is kept per session server-side
+      (in-process, so one worker).</p>
+    </div>
+
+    <hr class="hr">
+
+    <div>
+      <div class="kicker" style="margin-bottom:8px">Look up a ticket</div>
+      <div class="row gap-6">
+        <input id="ticket-input" type="text" placeholder="tkt_…" spellcheck="false">
+        <button class="btn small" id="ticket-go">Get</button>
+      </div>
+      <div id="ticket-out" class="mt-8"></div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="side-foot">
+      <div class="row gap-8 wrapflex">
+        <span class="badge" id="side-status">checking…</span>
+      </div>
+      <p class="tiny faint mt-8" style="margin-bottom:0">
+        Answers come only from indexed docs. When the gate refuses, the console shows the reason
+        code and the numbers behind it — not a friendlier lie.
+      </p>
+      <a class="mt-8" style="display:inline-block" href="/explorer">open the retrieval lab →</a>
+    </div>
+  </aside>
+
+  <!-- -------------------------------------------------------------- thread -->
+  <main class="thread-wrap">
+    <div class="thread" id="thread">
+      <div class="thread-inner" id="thread-inner">
+        <div class="card" id="intro">
+          <div class="kicker">Console</div>
+          <h3>Ask about the knowledge base</h3>
+          <p class="small muted mt-8">
+            Every answer carries citations and the gate's own verdict. If the docs do not cover
+            the question, the service abstains and offers to open a ticket instead.
+          </p>
+          <div class="sugg" id="suggestions"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-inner">
+        <div class="composer-box">
+          <textarea id="input" rows="1" placeholder="How do I add CORS middleware?"></textarea>
+          <button class="btn primary" id="send">Send</button>
+        </div>
+        <div class="hint">
+          <span>Enter to send · Shift+Enter for a new line</span>
+          <span id="composer-status"></span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ---------------------------------------------------------- cite drawer -->
+<div class="drawer" id="drawer" aria-hidden="true">
+  <header>
+    <div>
+      <div class="kicker" style="margin:0 0 4px">Source</div>
+      <h3 id="drawer-title" style="font-size:14px">—</h3>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn small ghost" id="drawer-close">Close</button>
+  </header>
+  <div class="body">
+    <div class="quote" id="drawer-quote"></div>
+    <dl id="drawer-meta"></dl>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  PG.mountNav("chat");
+
+  const thread = document.getElementById("thread");
+  const inner = document.getElementById("thread-inner");
+  const input = document.getElementById("input");
+  const sendBtn = document.getElementById("send");
+  const streamToggle = document.getElementById("streaming");
+  const apiKeyInput = document.getElementById("api-key");
+  const keyState = document.getElementById("key-state");
+  const sessionLabel = document.getElementById("session-id");
+  const statusLabel = document.getElementById("composer-status");
+
+  let busy = false;
+  let citationsByN = {};
+
+  /* ------------------------------------------------------------- key setup */
+  apiKeyInput.value = PG.store.key;
+  function paintKey() {
+    keyState.textContent = PG.store.key ? "key stored locally" : "not set · open dev mode";
+    keyState.style.color = PG.store.key ? "var(--accent)" : "var(--faint)";
+  }
+  paintKey();
+  document.getElementById("key-save").addEventListener("click", function () {
+    PG.store.key = apiKeyInput.value.trim();
+    paintKey();
+    PG.toast(PG.store.key ? "key saved in localStorage" : "key cleared", "ok");
+  });
+  document.getElementById("key-clear").addEventListener("click", function () {
+    apiKeyInput.value = "";
+    PG.store.key = "";
+    paintKey();
+  });
+
+  /* --------------------------------------------------------------- session */
+  function paintSession() {
+    sessionLabel.textContent = PG.store.session || "— (created on first turn)";
+  }
+  paintSession();
+  document.getElementById("session-reset").addEventListener("click", function () {
+    PG.store.session = "";
+    paintSession();
+    PG.toast("new session", "ok");
+  });
+
+  /* ---------------------------------------------------------------- status */
+  PG.readiness()
+    .then(function (r) { PG.paintStatus(document.getElementById("side-status"), r); })
+    .catch(function () { document.getElementById("side-status").className = "badge bad"; });
+
+  /* ------------------------------------------------------------ suggestions */
+  const SUGGESTIONS = [
+    "How do I add CORS middleware?",
+    "How do I rotate an API key?",
+    "How do I return a 404 for a missing item?",
+    "What is the difference between query and path parameters?",
+    "How do I run tests with a database?",
+    "Can the assistant answer in Hindi?"  // deliberately out of corpus: shows abstention
+  ];
+  const sugg = document.getElementById("suggestions");
+  SUGGESTIONS.forEach(function (q) {
+    sugg.appendChild(
+      PG.el("button", {
+        text: q,
+        onclick: function () { input.value = q; input.focus(); }
+      })
+    );
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("q")) {
+    input.value = params.get("q");
+  }
+
+  /* ------------------------------------------------------------- rendering */
+  function addUser(text) {
+    const node = PG.el("div", { class: "msg user" }, [
+      PG.el("div", { class: "who", text: "you" }),
+      PG.el("div", { class: "bubble" }, [PG.el("div", { class: "answer", text: text })])
+    ]);
+    inner.appendChild(node);
+    scroll();
+    return node;
+  }
+
+  function addBotShell() {
+    const answer = PG.el("div", { class: "answer" },
+      [PG.el("div", { class: "typing" }, [
+        PG.el("i"), PG.el("i"), PG.el("i")
+      ])]);
+    const cites = PG.el("div", { class: "cites" });
+    const extra = PG.el("div");
+    const telemetry = PG.el("div", { class: "telemetry" });
+    const bubble = PG.el("div", { class: "bubble" }, [answer, cites, extra, telemetry]);
+    const node = PG.el("div", { class: "msg bot" }, [
+      PG.el("div", { class: "who", text: "ai" }),
+      bubble
+    ]);
+    inner.appendChild(node);
+    scroll();
+    return { node: node, answer: answer, cites: cites, extra: extra, telemetry: telemetry };
+  }
+
+  function scroll() {
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function renderCitations(host, citations) {
+    host.innerHTML = "";
+    citationsByN = {};
+    (citations || []).forEach(function (c) {
+      citationsByN[c.n] = c;
+      host.appendChild(
+        PG.el("button", {
+          class: "chip",
+          onclick: function () { openDrawer(c); }
+        }, [
+          PG.el("b", { text: "[" + c.n + "]" }),
+          PG.el("span", { text: c.title })
+        ])
+      );
+    });
+    host.querySelectorAll("[data-cite]").forEach(function () {});
+  }
+
+  function renderTelemetry(host, done) {
+    host.innerHTML = "";
+    const gate = done.gate || {};
+    const lat = done.latency_ms || {};
+    const post = done.postcheck || {};
+    const bits = [];
+    bits.push(["gate", done.abstained ? "abstain" : "answer"]);
+    if (done.abstain_reason) bits.push(["reason", done.abstain_reason]);
+    if (gate.top1_relevance !== undefined) bits.push(["top1", PG.num(gate.top1_relevance, 3)]);
+    if (gate.margin !== undefined) bits.push(["margin", PG.num(gate.margin, 3)]);
+    if (gate.coverage !== undefined) bits.push(["coverage", PG.num(gate.coverage, 2)]);
+    if (lat.total !== undefined) bits.push(["total", PG.ms(lat.total)]);
+    if (lat.ttft !== undefined) bits.push(["ttft", PG.ms(lat.ttft)]);
+    if (post.passed !== undefined) bits.push(["postcheck", post.passed ? "pass" : "fail"]);
+    if (done.model) bits.push(["model", done.model]);
+    if (done.request_id) bits.push(["req", done.request_id]);
+    bits.forEach(function (b) {
+      host.appendChild(PG.el("span", {}, [
+        PG.el("b", { text: b[0] + " " }),
+        PG.el("span", { text: String(b[1]) })
+      ]));
+    });
+  }
+
+  function setAnswerText(shell, text) {
+    shell.answer.innerHTML = PG.renderAnswer(text);
+    shell.answer.querySelectorAll("[data-cite]").forEach(function (n) {
+      n.addEventListener("click", function () {
+        const c = citationsByN[Number(n.getAttribute("data-cite"))];
+        if (c) openDrawer(c);
+      });
+    });
+  }
+
+  function abstainCard(reason, answer, extra) {
+    const card = PG.el("div", { class: "abstain-card" }, [
+      PG.el("div", { class: "t" }, [
+        PG.el("span", { class: "dot" }),
+        document.createTextNode("No evidence for this one — " + (reason || "LOW_SCORE"))
+      ]),
+      PG.el("p", { text: answer }),
+      PG.el("div", { class: "confirm-actions" }, [
+        PG.el("button", {
+          class: "btn small",
+          text: "Ask for a ticket",
+          onclick: function () {
+            input.value = "This is not in the docs — please create a support ticket for me.";
+            send();
+          }
+        })
+      ])
+    ]);
+    if (extra) card.appendChild(extra);
+    return card;
+  }
+
+  function confirmCard(toolCall, shell) {
+    const token = toolCall.confirmation_token;
+    const card = PG.el("div", { class: "confirm-card" }, [
+      PG.el("div", { class: "t", text: "Confirm before it runs · " + toolCall.tool }),
+      PG.el("p", { class: "small muted mt-4", text:
+        "Nothing has been written yet. The token expires in " + toolCall.expires_in + " s and works once." }),
+      PG.el("pre", { class: "code", text: JSON.stringify(toolCall.args_preview, null, 2) }),
+      PG.el("div", { class: "confirm-actions" }, [
+        PG.el("button", {
+          class: "btn primary small", text: "Confirm & run",
+          onclick: function () { confirmTool(token, shell, card); }
+        }),
+        PG.el("button", {
+          class: "btn small ghost", text: "Cancel",
+          onclick: function () {
+            card.innerHTML = "<div class='t'>Cancelled</div>" +
+              "<p class='small muted mt-4'>No ticket was created. Nothing was written.</p>";
+          }
+        })
+      ])
+    ]);
+    return card;
+  }
+
+  async function confirmTool(token, shell, card) {
+    card.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    try {
+      const res = await PG.request("/v1/chat", {
+        method: "POST",
+        body: { confirmation_token: token }
+      });
+      card.remove();
+      // tool_result is {tool, status, code, data:{...}} - read the id from `data`,
+      // with a fallback so a flatter shape from another adapter still renders.
+      const result = res.tool_result || {};
+      const data = result.data || {};
+      const ticketId = data.ticket_id || result.ticket_id || "";
+      const box = PG.el("div", { class: "card pad-sm mt-12", style: "border-color:#1e4430;background:#0a1a11" }, [
+        PG.el("div", { class: "row gap-8 wrapflex" }, [
+          PG.el("span", { class: "badge ok", text: result.status || "executed" }),
+          PG.el("span", { class: "mono tiny", text: String(ticketId) })
+        ]),
+        PG.el("p", { class: "small muted mt-8", text: res.answer })
+      ]);
+      shell.extra.appendChild(box);
+      if (ticketId) {
+        const field = document.getElementById("ticket-input");
+        field.value = ticketId;
+        const look = document.getElementById("ticket-go");
+        if (look) look.click();   // the id is only useful if the status is visible
+      }
+      PG.store.session = res.session_id || PG.store.session;
+      paintSession();
+    } catch (err) {
+      PG.fail(err);
+      card.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+    }
+  }
+
+  /* ---------------------------------------------------------------- drawer */
+  const drawer = document.getElementById("drawer");
+  function openDrawer(c) {
+    document.getElementById("drawer-title").textContent = c.title || c.doc_id;
+    document.getElementById("drawer-quote").textContent = c.quote || "";
+    const meta = document.getElementById("drawer-meta");
+    meta.innerHTML = "";
+    [
+      ["doc", c.doc_id],
+      ["section", c.section_path],
+      ["chunk", c.chunk_id],
+      ["score", PG.num(c.score, 3)],
+      ["url", c.url]
+    ].forEach(function (r) {
+      if (r[1] === undefined || r[1] === null || r[1] === "") return;
+      meta.appendChild(PG.el("dt", { text: r[0] }));
+      if (r[0] === "url") {
+        meta.appendChild(PG.el("dd", {}, [PG.el("a", { href: r[1], target: "_blank", rel: "noreferrer", text: r[1] })]));
+      } else {
+        meta.appendChild(PG.el("dd", { text: String(r[1]) }));
+      }
+    });
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+  }
+  document.getElementById("drawer-close").addEventListener("click", function () {
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+  });
+
+  /* -------------------------------------------------------------- send flow */
+  async function send() {
+    const text = input.value.trim();
+    if (!text || busy) return;
+    const intro = document.getElementById("intro");
+    if (intro) intro.remove();
+
+    input.value = "";
+    autosize();
+    addUser(text);
+    const shell = addBotShell();
+    busy = true;
+    sendBtn.disabled = true;
+    statusLabel.textContent = streamToggle.checked ? "streaming…" : "thinking…";
+
+    try {
+      if (streamToggle.checked) await runStream(text, shell);
+      else await runPlain(text, shell);
+    } catch (err) {
+      shell.answer.innerHTML = "";
+      shell.extra.appendChild(
+        PG.el("div", { class: "abstain-card" }, [
+          PG.el("div", { class: "t", text: "Request failed" }),
+          PG.el("p", {
+            text: (err && err.message ? err.message : String(err)) +
+              (err && err.requestId ? " · request " + err.requestId : "")
+          })
+        ])
+      );
+      PG.fail(err);
+    } finally {
+      busy = false;
+      sendBtn.disabled = false;
+      statusLabel.textContent = "";
+      const typing = shell.answer.querySelector(".typing");
+      if (typing) typing.remove();
+      scroll();
+    }
+  }
+
+  async function runPlain(text, shell) {
+    const body = { message: text };
+    if (PG.store.session) body.session_id = PG.store.session;
+    const res = await PG.request("/v1/chat", { method: "POST", body: body });
+    PG.store.session = res.session_id || PG.store.session;
+    paintSession();
+    finishTurn(shell, res);
+  }
+
+  async function runStream(text, shell) {
+    const body = { message: text };
+    if (PG.store.session) body.session_id = PG.store.session;
+    let streamed = "";
+    let started = false;
+
+    for await (const ev of PG.streamChat(body)) {
+      const d = ev.data || {};
+      if (ev.event === "meta") {
+        if (d.session_id) {
+          PG.store.session = d.session_id;
+          paintSession();
+        }
+      } else if (ev.event === "citations") {
+        renderCitations(shell.cites, d.citations);
+      } else if (ev.event === "delta") {
+        if (!started) {
+          shell.answer.innerHTML = "";
+          started = true;
+        }
+        streamed += d.text || "";
+        setAnswerLive(shell, streamed);
+        scroll();
+      } else if (ev.event === "abstain") {
+        shell.answer.innerHTML = "";
+        const card = abstainCard(d.reason, d.answer);
+        card.setAttribute("data-live", "1");   // `done` will re-state it; do not duplicate
+        shell.extra.appendChild(card);
+      } else if (ev.event === "tool_result") {
+        shell.extra.appendChild(
+          PG.el("pre", { class: "code mt-12", text: JSON.stringify(d.tool_result, null, 2) })
+        );
+      } else if (ev.event === "done") {
+        finishTurn(shell, d, streamed, true);
+      } else if (ev.event === "error") {
+        throw new PG.ApiError(500, { message: d.message, code: d.code, request_id: d.request_id });
+      }
+    }
+  }
+
+  function setAnswerLive(shell, text) {
+    shell.answer.innerHTML = PG.renderAnswer(text) +
+      "<span style='opacity:.45'>▍</span>";
+  }
+
+  function finishTurn(shell, done, streamed, wasStream) {
+    shell.answer.innerHTML = "";
+    shell.extra.querySelectorAll("[data-live]").forEach(function (n) { n.remove(); });
+    if (done.abstained) {
+      shell.extra.appendChild(abstainCard(done.abstain_reason, done.answer));
+    } else {
+      setAnswerText(shell, done.answer || streamed || "");
+      if (done.retracted) {
+        shell.extra.appendChild(
+          PG.el("div", { class: "abstain-card mt-12" }, [
+            PG.el("div", { class: "t", text: "Retracted mid-stream" }),
+            PG.el("p", { text: "The post-check rejected the streamed text; the answer above is the authoritative replacement." })
+          ])
+        );
+      }
+    }
+    if (done.citations) renderCitations(shell.cites, done.citations);
+    if (done.tool_call) shell.extra.appendChild(confirmCard(done.tool_call, shell));
+    if (done.tool_result) {
+      shell.extra.appendChild(
+        PG.el("pre", { class: "code mt-12", text: JSON.stringify(done.tool_result, null, 2) })
+      );
+    }
+    renderTelemetry(shell.telemetry, done);
+    if (done.degraded) {
+      shell.extra.appendChild(
+        PG.el("p", { class: "small mt-8", style: "color:var(--amber)",
+          text: "degraded: " + (done.degraded_reason || "upstream unavailable") })
+      );
+    }
+    scroll();
+  }
+
+  /* ---------------------------------------------------------------- tickets */
+  document.getElementById("ticket-go").addEventListener("click", async function () {
+    const id = document.getElementById("ticket-input").value.trim();
+    const out = document.getElementById("ticket-out");
+    out.innerHTML = "";
+    if (!id) return;
+    try {
+      const t = await PG.request("/v1/tickets/" + encodeURIComponent(id));
+      out.appendChild(
+        PG.el("div", { class: "card pad-sm", style: "background:var(--panel-2)" }, [
+          PG.el("div", { class: "row gap-8" }, [
+            PG.el("span", { class: "badge blue", text: t.status }),
+            PG.el("span", { class: "badge", text: t.severity })
+          ]),
+          PG.el("p", { class: "small mt-8", text: t.subject }),
+          PG.el("p", { class: "tiny faint mt-4", text: t.ticket_id + " · " + (t.created_at || "") })
+        ])
+      );
+    } catch (err) {
+      out.appendChild(PG.el("p", { class: "tiny", style: "color:var(--red)", text: err.message }));
+      PG.fail(err);
+    }
+  });
+
+  /* ------------------------------------------------------------- composer */
+  function autosize() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 160) + "px";
+  }
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+  sendBtn.addEventListener("click", send);
+
+  if (params.get("q")) {
+    send();
+  }
+})();
+</script>
+</body>
+</html>

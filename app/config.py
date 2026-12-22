@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # --- app ---
     app_env: Literal["dev", "test", "prod"] = "dev"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     log_level: str = "INFO"
     seed: int = 42
 
@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     # sqlite = zero-dependency dev/test backend; postgres = pgvector backend used
     # in docker compose and in every published evaluation run.
     store_backend: Literal["sqlite", "postgres"] = "sqlite"
-    sqlite_path: Path = Path("data/index/docpilot.db")
-    database_url: str = "postgresql://postgres:postgres@localhost:5432/docpilot"
+    sqlite_path: Path = Path("data/index/support.db")
+    database_url: str = "postgresql://postgres:postgres@localhost:5432/support"
     redis_url: str = "redis://localhost:6379/0"
 
     # --- corpus ---

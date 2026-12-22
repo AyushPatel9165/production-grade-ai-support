@@ -122,6 +122,24 @@ def test_grounded_stream_emits_citations_then_deltas_then_done(chat) -> None:
     assert done["citations"]
 
 
+def test_stream_reports_the_same_gate_verdict_as_the_plain_turn(chat) -> None:
+    """A streamed answer without its gate numbers is unauditable.
+
+    The plain turn always recorded `response.gate`; the streaming path only did so
+    when it abstained, so every grounded streamed answer reported `gate: {}`. That
+    is the same class of bug as a calibrated-but-not-enforced threshold: the
+    telemetry and the decision drift apart because only one path was updated.
+    """
+    events = list(chat.handle_stream("cust-s-gate", None, "how do I rotate an api key?"))
+    done = events[-1]
+    assert done["event"] == "done"
+    gate = done["gate"]
+    assert isinstance(gate, dict) and gate, "streamed answers must carry the gate verdict"
+    for key in ("should_answer", "top1_relevance", "margin", "coverage"):
+        assert key in gate, f"gate telemetry is missing {key}"
+    assert done["confidence"], "confidence must be reported on the streaming path too"
+
+
 def test_first_token_time_is_measured(chat) -> None:
     events = list(chat.handle_stream("cust-s2", None, "how do I rotate an api key?"))
     latency = events[-1]["latency_ms"]

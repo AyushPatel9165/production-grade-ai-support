@@ -8,11 +8,11 @@
 # one-shot service with the same image as the API, so "how did this index get built"
 # has exactly one answer.
 
-name: docpilot
+name: production-grade-ai-support
 
 x-app-env: &app-env
   STORE_BACKEND: postgres
-  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/docpilot
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/support
   REDIS_URL: redis://redis:6379/0
   LLM_PROVIDER: ${LLM_PROVIDER:-mock}
   APP_ENV: ${APP_ENV:-prod}
@@ -27,11 +27,11 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: docpilot
+      POSTGRES_DB: support
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d docpilot"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d support"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -53,7 +53,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: docpilot:local
+    image: pgais:local
     profiles: ["init"]
     environment:
       <<: *app-env
@@ -71,7 +71,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: docpilot:local
+    image: pgais:local
     restart: unless-stopped
     environment:
       <<: *app-env

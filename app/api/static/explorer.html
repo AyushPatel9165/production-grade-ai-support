@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retrieval lab — Production-Grade AI Support</title>
+<link rel="stylesheet" href="/assets/base.css">
+<style>
+  .lab{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;padding:24px 0 0}
+  @media (max-width:980px){.lab{grid-template-columns:1fr}}
+  .hit{border:1px solid var(--line);border-radius:11px;padding:13px 15px;background:var(--panel)}
+  .hit + .hit{margin-top:10px}
+  .hit .head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .hit .rank{font-family:var(--mono);font-size:11px;color:var(--accent);border:1px solid #1e4430;
+    background:#0a1a11;border-radius:6px;padding:1px 6px}
+  .hit .title{font-size:14px;font-weight:600}
+  .hit .path{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  .hit .quote{margin-top:8px;font-size:12.8px;color:var(--dim);border-left:2px solid var(--line);
+    padding-left:10px;white-space:pre-wrap;max-height:110px;overflow:hidden}
+  .hit .metrics{display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;font-family:var(--mono);
+    font-size:10.5px;color:var(--faint)}
+  .hit .metrics b{color:var(--dim);font-weight:500}
+  .bar{height:4px;border-radius:2px;background:#16202b;margin-top:9px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#38bdf8)}
+  .kv-panel{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-family:var(--mono);font-size:11.5px}
+  .kv-panel span:nth-child(odd){color:var(--faint)}
+  .kv-panel span:nth-child(even){color:var(--dim);text-align:right;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header class="nav" data-nav></header>
+
+<div class="wrap" style="padding-top:26px">
+  <div class="row gap-12 wrapflex">
+    <div>
+      <div class="eyebrow">Retrieval lab</div>
+      <h1 style="font-size:26px;letter-spacing:-.02em">See what the retriever saw</h1>
+      <p class="muted small mt-8" style="max-width:64ch">
+        Same pipeline the chat endpoint uses, with per-retriever ranks exposed. Use it to check
+        why a question abstained: dense and BM25 both missed, or they disagreed after fusion.
+      </p>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div>
+      <div class="card">
+        <div class="grid" style="grid-template-columns:1fr 150px 90px;gap:10px;align-items:end">
+          <div>
+            <label class="field" for="q">Query</label>
+            <input id="q" type="text" placeholder="how do I add CORS middleware?" autocomplete="off">
+          </div>
+          <div>
+            <label class="field" for="mode">Mode</label>
+            <select id="mode">
+              <option value="hybrid">hybrid (shipped)</option>
+              <option value="dense">dense only</option>
+              <option value="hybrid_rerank">hybrid + rerank</option>
+            </select>
+          </div>
+          <div>
+            <label class="field" for="topk">Top k</label>
+            <input id="topk" type="text" value="5" inputmode="numeric">
+          </div>
+        </div>
+        <div class="row gap-8 mt-12">
+          <button class="btn primary" id="go">Retrieve</button>
+          <span class="mono tiny faint" id="meta"></span>
+        </div>
+        <div class="sugg mt-12" id="examples"></div>
+      </div>
+
+      <div id="results" class="mt-16"></div>
+    </div>
+
+    <aside class="stack gap-12">
+      <div class="card pad-sm">
+        <div class="kicker" style="margin-bottom:10px">/readyz</div>
+        <div class="kv-panel" id="ready-kv"><span class="skel"></span><span class="skel"></span></div>
+      </div>
+      <div class="card pad-sm">
+        <div class="kicker" style="margin-bottom:10px">/healthz</div>
+        <div class="kv-panel" id="health-kv"><span class="skel"></span><span class="skel"></span></div>
+      </div>
+      <div class="card pad-sm">
+        <div class="kicker" style="margin-bottom:10px">Reading a miss</div>
+        <p class="tiny muted" style="margin-bottom:0">
+          <b>dense_rank —</b> means the embedding never surfaced the chunk: the phrasing is far
+          from the doc.<br>
+          <b>bm25_rank —</b> means none of the query terms appear: usually a paraphrase or a
+          product noun the docs spell differently.<br>
+          Both present but fused low → the question spans two documents.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="row gap-12 wrapflex" style="border-top:1px solid var(--line);margin-top:34px;padding:18px 0 40px;
+          font-family:var(--mono);font-size:11px;color:var(--faint)">
+    <span>GET /v1/retrieval/debug?q=…&amp;mode=hybrid&amp;top_k=5</span>
+    <span class="spacer"></span>
+    <a href="/chat">console</a> · <a href="/">overview</a> · <a href="/docs">openapi</a>
+  </footer>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  PG.mountNav("explorer");
+
+  const q = document.getElementById("q");
+  const mode = document.getElementById("mode");
+  const topk = document.getElementById("topk");
+  const meta = document.getElementById("meta");
+  const results = document.getElementById("results");
+  const params = new URLSearchParams(location.search);
+
+  const EXAMPLES = [
+    "how do I add CORS middleware?",
+    "rotate an API key",
+    "return 404 for a missing item",
+    "background tasks after response",
+    "dependency injection"
+  ];
+  const ex = document.getElementById("examples");
+  EXAMPLES.forEach(function (e) {
+    ex.appendChild(PG.el("button", {
+      text: e,
+      onclick: function () { q.value = e; run(); }
+    }));
+  });
+
+  function kv(host, pairs) {
+    host.innerHTML = "";
+    pairs.forEach(function (p) {
+      host.appendChild(PG.el("span", { text: p[0] }));
+      host.appendChild(PG.el("span", { text: p[1] }));
+    });
+  }
+
+  PG.readiness().then(function (r) {
+    kv(document.getElementById("ready-kv"), [
+      ["status", r.status],
+      ["backend", r.backend],
+      ["documents", String(r.documents)],
+      ["chunks", String(r.chunks)],
+      ["embedding", r.embedding_model],
+      ["llm", r.llm_provider]
+    ]);
+  }).catch(function (e) {
+    kv(document.getElementById("ready-kv"), [["error", e.message]]);
+  });
+
+  PG.health().then(function (h) {
+    kv(document.getElementById("health-kv"), [
+      ["status", h.status],
+      ["version", h.version],
+      ["env", h.env]
+    ]);
+  }).catch(function (e) {
+    kv(document.getElementById("health-kv"), [["error", e.message]]);
+  });
+
+  /* The API returns `results` (the selected hits) plus `debug` (per-retriever
+     ranks). Joining them by chunk_id is what makes a miss explainable. */
+  function indexDebug(debug) {
+    const out = {};
+    if (!debug) return out;
+    (debug.rrf || []).forEach(function (r) {
+      out[r.chunk_id] = r;
+    });
+    return out;
+  }
+
+  function hitCard(cite, i, dbg) {
+    const found = (dbg && dbg.found_by) || {};
+    const dense = found.dense == null ? "—" : "#" + found.dense;
+    const bm25 = found.bm25 == null ? "—" : "#" + found.bm25;
+    const fused = dbg && typeof dbg.score === "number" ? dbg.score : cite.score;
+    const bar = PG.el("div", { class: "bar" }, [
+      PG.el("i", { style: "width:" + Math.max(3, Math.min(100, (cite.score || 0) * 100)).toFixed(1) + "%" })
+    ]);
+    return PG.el("div", { class: "hit" }, [
+      PG.el("div", { class: "head" }, [
+        PG.el("span", { class: "rank", text: String(cite.n || i + 1) }),
+        PG.el("span", { class: "title", text: cite.title || cite.doc_id }),
+        PG.el("span", { class: "spacer" }),
+        PG.el("span", { class: "path", text: cite.section_path || "" })
+      ]),
+      PG.el("div", { class: "quote", text: cite.quote || "" }),
+      bar,
+      PG.el("div", { class: "metrics" }, [
+        PG.el("span", {}, [PG.el("b", { text: "dense " }), PG.el("span", { text: dense })]),
+        PG.el("span", {}, [PG.el("b", { text: "bm25 " }), PG.el("span", { text: bm25 })]),
+        PG.el("span", {}, [PG.el("b", { text: "fused " }), PG.el("span", { text: PG.num(fused, 4) })]),
+        PG.el("span", {}, [PG.el("b", { text: "score " }), PG.el("span", { text: PG.num(cite.score, 4) })]),
+        PG.el("span", {}, [PG.el("b", { text: "chunk " }), PG.el("span", { text: cite.chunk_id })]),
+        PG.el("span", {}, [PG.el("b", { text: "doc " }), PG.el("span", { text: cite.doc_id })])
+      ])
+    ]);
+  }
+
+  async function run() {
+    const query = q.value.trim();
+    if (query.length < 2) {
+      PG.toast("query needs at least 2 characters", "bad");
+      return;
+    }
+    results.innerHTML = "";
+    meta.textContent = "retrieving…";
+    try {
+      const url = "/v1/retrieval/debug?q=" + encodeURIComponent(query) +
+        "&mode=" + encodeURIComponent(mode.value) +
+        "&top_k=" + encodeURIComponent(topk.value || "5");
+      const res = await PG.request(url);
+      const byChunk = indexDebug(res.debug);
+      meta.textContent = res.results.length + " hits · " + PG.ms(res.latency_ms) +
+        " · " + res.mode + (res.degraded ? " · degraded: " + (res.degraded_reason || "") : "");
+      if (!res.results.length) {
+        results.appendChild(PG.el("div", { class: "empty-state",
+          text: "no hits — this is exactly what a LOW_SCORE abstention looks like" }));
+        return;
+      }
+      res.results.forEach(function (cite, i) {
+        results.appendChild(hitCard(cite, i, byChunk[cite.chunk_id]));
+      });
+      const params = res.params || {};
+      results.appendChild(PG.el("p", { class: "tiny faint mono mt-12",
+        text: "rrf_k=" + params.rrf_k + " · dense_top_k=" + params.dense_top_k +
+              " · bm25_top_k=" + params.bm25_top_k + " · embedding=" + params.embedding_model }));
+    } catch (err) {
+      meta.textContent = "";
+      results.appendChild(PG.el("div", { class: "card" }, [
+        PG.el("div", { class: "badge bad", text: err.code || "ERROR" }),
+        PG.el("p", { class: "small muted mt-8", text: err.message })
+      ]));
+      PG.fail(err);
+    }
+  }
+
+  document.getElementById("go").addEventListener("click", run);
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") run();
+  });
+
+  if (params.get("q")) {
+    q.value = params.get("q");
+    run();
+  }
+})();
+</script>
+</body>
+</html>

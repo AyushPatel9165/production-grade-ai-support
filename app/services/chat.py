@@ -200,6 +200,15 @@ class ChatService:
         response.degraded = retrieval.degraded
         response.degraded_reason = retrieval.degraded_reason
         decision = self.gate.decide(message, retrieval.hits)
+        # Same telemetry on both transports: a streamed answer that hides the gate
+        # verdict is unauditable, and the two paths drifting is exactly how a
+        # fitted-but-not-enforced threshold survived a release.
+        response.gate = decision.to_dict()
+        response.confidence = {
+            "level": decision.confidence,
+            "top1_relevance": round(decision.top1_relevance, 4),
+            "margin": round(decision.margin, 4),
+        }
         yield {
             "event": "meta",
             "request_id": response.request_id,

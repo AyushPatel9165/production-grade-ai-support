@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production-Grade AI Support — system overview</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#111821; --panel2:#0e141c; --line:#1e2a37;
+    --ink:#e6edf3; --dim:#8aa0b4; --faint:#5b7186;
+    --accent:#4ade80; --accent2:#38bdf8; --warn:#fbbf24; --bad:#f87171;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;
+       -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 28px 72px}
+  header.hero{display:grid;grid-template-columns:1.35fr 1fr;gap:32px;align-items:start;
+       border-bottom:1px solid var(--line);padding-bottom:28px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+       color:var(--accent);margin:0 0 10px}
+  h1{font-size:36px;line-height:1.08;margin:0 0 10px;letter-spacing:-.02em}
+  h1 span{color:var(--faint);font-weight:400}
+  .lede{color:var(--dim);font-size:15px;margin:0;max-width:56ch}
+  .lede b{color:var(--ink);font-weight:600}
+  .meta{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:16px;
+        display:flex;flex-wrap:wrap;gap:6px 14px}
+  .meta i{color:var(--accent2);font-style:normal}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .kpi .n{font-family:var(--mono);font-size:24px;letter-spacing:-.02em;color:var(--accent)}
+  .kpi .n.blue{color:var(--accent2)} .kpi .n.warn{color:var(--warn)}
+  .kpi .l{font-size:11px;color:var(--dim);margin-top:2px}
+  .kpi .s{font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:4px}
+  section{margin-top:44px}
+  h2{font-size:13px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;
+     color:var(--dim);margin:0 0 16px;display:flex;align-items:center;gap:12px}
+  h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  h3{font-size:15px;margin:24px 0 8px}
+  p{margin:0 0 12px;color:var(--dim);font-size:14px}
+  p b,li b{color:var(--ink);font-weight:600}
+  code{font-family:var(--mono);font-size:12.5px;background:#0a0f16;border:1px solid var(--line);
+       border-radius:4px;padding:1px 5px;color:#cfe3f5}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h4{margin:0 0 6px;font-size:13.5px;letter-spacing:.01em}
+  .card p{font-size:12.8px;margin:0;color:var(--dim)}
+  .card .ref{font-family:var(--mono);font-size:10.5px;color:var(--faint);display:block;margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+  th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+           color:var(--faint);font-weight:500;border-bottom:1px solid #26333f}
+  tbody tr:hover{background:#0e1620}
+  td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .best{color:var(--accent);font-weight:600}
+  .cap{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin:6px 0 0}
+  .tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;
+       text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line);
+       color:var(--dim);background:#0c1219}
+  .tag.ok{color:var(--accent);border-color:#1f4630;background:#0d1a13}
+  .tag.warn{color:var(--warn);border-color:#4a3a12;background:#1a1508}
+  .tag.bad{color:var(--bad);border-color:#4a1f1f;background:#1a0d0d}
+  ul{margin:6px 0 0;padding-left:18px;color:var(--dim);font-size:13.5px}
+  li{margin-bottom:5px}
+  figure{margin:0}
+  figcaption{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:8px}
+  .flow{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;
+          color:var(--faint);margin-top:8px;padding:0 6px 6px}
+  .legend span::before{content:"■ ";font-size:9px}
+  .l-req::before{color:var(--accent2)} .l-gate::before{color:var(--warn)}
+  .l-store::before{color:#a78bfa} .l-sse::before{color:var(--accent)}
+  .split{display:grid;grid-template-columns:1.5fr 1fr;gap:26px}
+  .note{border-left:2px solid var(--accent2);padding:2px 0 2px 14px;color:var(--dim);
+        font-size:13px;margin:14px 0}
+  .note.warn{border-color:var(--warn)}
+  .note b{color:var(--ink)}
+  footer{margin-top:52px;border-top:1px solid var(--line);padding-top:16px;
+         font-family:var(--mono);font-size:10.5px;color:var(--faint);
+         display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  @media (max-width:900px){
+    header.hero,.grid2,.grid3,.split{grid-template-columns:1fr}
+    h1{font-size:30px} .wrap{padding:26px 18px 56px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <p class="kicker">System overview · v0.3 · Phase 3.3</p>
+      <h1>Production-Grade AI Support <span>— a copilot that knows when it does not know</span></h1>
+      <p class="lede">
+        Retrieval-augmented support assistant over 55 FastAPI docs. It answers with inline
+        citations, <b>refuses when evidence is thin</b>, and gates every state-changing tool
+        behind a single-use confirmation. Every number on this page is measured by the
+        harness in <code>eval/</code> and committed in <code>eval/reports/</code> — nothing here
+        is a claim about what the code <i>should</i> do.
+      </p>
+      <div class="meta">
+        <span><i>55</i> docs · <i>662</i> chunks</span>
+        <span><i>110</i> questions (dev 56 / test 54)</span>
+        <span><i>142</i> tests</span>
+        <span><i>main</i> a052c98</span>
+        <span>UI: <i>/</i> · <i>/chat</i> · <i>/explorer</i></span>
+        <span>LLM = mock-extractive-v1</span>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="n">1.000</div><div class="l">hybrid recall@5</div>
+        <div class="s">dev n=45 · test 1.000 (n=39)</div></div>
+      <div class="kpi"><div class="n blue">0.8444</div><div class="l">gate balanced accuracy</div>
+        <div class="s">held-out test 0.7949</div></div>
+      <div class="kpi"><div class="n">0</div><div class="l">false answers</div>
+        <div class="s">26 unanswerable · both splits</div></div>
+      <div class="kpi"><div class="n warn">538 ms</div><div class="l">streaming TTFT p95</div>
+        <div class="s">test split 624 ms · mock model</div></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>1 — request path</h2>
+    <figure class="flow">
+      <svg viewBox="0 0 1120 470" width="100%" role="img" aria-label="Request path diagram">
+        <defs>
+          <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                  orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#3f5568"/>
+          </marker>
+          <marker id="arwg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                  orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#4ade80"/>
+          </marker>
+        </defs>
+        <style>
+          .bx{fill:#111821;stroke:#22303d;stroke-width:1.2;rx:9}
+          .bx2{fill:#0e141c;stroke:#1b2734;stroke-width:1}
+          .t{fill:#dbe7f2;font:12.5px -apple-system,Segoe UI,Roboto,sans-serif}
+          .sm{fill:#7f95a9;font:10.5px ui-monospace,Menlo,monospace}
+          .xs{fill:#5b7186;font:9.5px ui-monospace,Menlo,monospace}
+          .ln{stroke:#3f5568;stroke-width:1.3;fill:none;marker-end:url(#arw)}
+          .lng{stroke:#4ade80;stroke-width:1.4;fill:none;marker-end:url(#arwg);stroke-dasharray:4 3}
+          .band{fill:none;stroke:#1e2a37;stroke-width:1;stroke-dasharray:3 4;rx:12}
+          .lanetitle{fill:#43596c;font:9.5px ui-monospace,Menlo,monospace;letter-spacing:1.4px}
+        </style>
+
+        <!-- lanes -->
+        <rect class="band" x="8" y="34" width="238" height="404"/>
+        <text class="lanetitle" x="20" y="26">CLIENT</text>
+        <rect class="band" x="258" y="34" width="330" height="404"/>
+        <text class="lanetitle" x="270" y="26">EDGE / API</text>
+        <rect class="band" x="600" y="34" width="330" height="404"/>
+        <text class="lanetitle" x="612" y="26">DOMAIN · app/services/chat.py</text>
+        <rect class="band" x="942" y="34" width="170" height="404"/>
+        <text class="lanetitle" x="954" y="26">STATE</text>
+
+        <!-- client -->
+        <rect class="bx" x="28" y="58" width="198" height="66"/>
+        <text class="t" x="40" y="84">Web / ticket desk</text>
+        <text class="sm" x="40" y="102">POST /v1/chat</text>
+        <text class="sm" x="40" y="116">POST /v1/chat/stream</text>
+
+        <rect class="bx" x="28" y="152" width="198" height="70"/>
+        <text class="t" x="40" y="176">Confirmation loop</text>
+        <text class="sm" x="40" y="194">posts cfm_… token</text>
+        <text class="xs" x="40" y="209">ticket is created only here</text>
+
+        <rect class="bx2" x="28" y="248" width="198" height="76"/>
+        <text class="xs" x="40" y="268">RATE LIMIT SURFACE</text>
+        <text class="sm" x="40" y="288">20 chat/min per key</text>
+        <text class="sm" x="40" y="304">429 + Retry-After</text>
+
+        <!-- edge -->
+        <rect class="bx" x="278" y="58" width="290" height="80"/>
+        <text class="t" x="290" y="82">Auth · scopes · limits</text>
+        <text class="sm" x="290" y="100">sha256 key → chat | ticket | admin</text>
+        <text class="sm" x="290" y="116">request_id + uniform error envelope</text>
+        <text class="xs" x="290" y="131">prod refuses an empty AUTH_API_KEYS</text>
+
+        <rect class="bx" x="278" y="162" width="290" height="72"/>
+        <text class="t" x="290" y="186">ChatService entry</text>
+        <text class="sm" x="290" y="204">session history (in-process)</text>
+        <text class="sm" x="290" y="220">telemetry: gate · confidence · postcheck</text>
+
+        <rect class="bx" x="278" y="258" width="290" height="66"/>
+        <text class="t" x="290" y="282">SSE transport</text>
+        <text class="sm" x="290" y="300">prefix-buffered, retraction event</text>
+        <text class="xs" x="290" y="314">TTFT measured per question</text>
+
+        <rect class="bx2" x="278" y="348" width="290" height="74"/>
+        <text class="xs" x="290" y="368">OBSERVABILITY</text>
+        <text class="sm" x="290" y="388">/healthz (no store) · /readyz (counts)</text>
+        <text class="sm" x="290" y="404">/v1/retrieval/debug?mode=hybrid</text>
+
+        <!-- domain chain -->
+        <rect class="bx" x="620" y="58" width="290" height="74"/>
+        <text class="t" x="632" y="82">1 · Hybrid retrieval</text>
+        <text class="sm" x="632" y="100">dense (bge-small) + BM25 → RRF</text>
+        <text class="xs" x="632" y="117">rerank available, measured, off by default</text>
+
+        <rect class="bx" x="620" y="150" width="290" height="80" stroke="#4a3a12"/>
+        <text class="t" x="632" y="174">2 · Abstention gate</text>
+        <text class="sm" x="632" y="192">relevance ≥ 0 · margin ≥ 0.25 · coverage</text>
+        <text class="sm" x="632" y="208">predicate shared with eval/gate.py</text>
+        <text class="xs" x="632" y="223">LOW_SCORE · LOW_MARGIN reason codes</text>
+
+        <rect class="bx" x="620" y="248" width="290" height="74"/>
+        <text class="t" x="632" y="272">3 · Grounded generation</text>
+        <text class="sm" x="632" y="290">delimited untrusted context + canary</text>
+        <text class="xs" x="632" y="307">mock | openai | ollama behind one Protocol</text>
+
+        <rect class="bx" x="620" y="340" width="290" height="82"/>
+        <text class="t" x="632" y="364">4 · Post-check &amp; tools</text>
+        <text class="sm" x="632" y="382">drop unresolved citations · flag secrets</text>
+        <text class="sm" x="632" y="398">3 allowlisted tools, extra="forbid"</text>
+        <text class="xs" x="632" y="413">state changes need a cfm_ token</text>
+
+        <!-- state -->
+        <rect class="bx" x="962" y="58" width="130" height="86"/>
+        <text class="t" x="974" y="80">Postgres</text>
+        <text class="sm" x="974" y="98">pgvector</text>
+        <text class="sm" x="974" y="114">ts_rank_cd</text>
+        <text class="xs" x="974" y="132">same rows</text>
+
+        <rect class="bx" x="962" y="162" width="130" height="72"/>
+        <text class="t" x="974" y="184">SQLite</text>
+        <text class="sm" x="974" y="202">dev / CI</text>
+        <text class="xs" x="974" y="220">same Store protocol</text>
+
+        <rect class="bx" x="962" y="252" width="130" height="72"/>
+        <text class="t" x="974" y="274">Sessions</text>
+        <text class="sm" x="974" y="292">confirmations</text>
+        <text class="xs" x="974" y="310">in-process (1 worker)</text>
+
+        <rect class="bx2" x="962" y="342" width="130" height="80"/>
+        <text class="xs" x="974" y="362">MODEL CACHE</text>
+        <text class="sm" x="974" y="382">/cache/fastembed</text>
+        <text class="xs" x="974" y="400">~90 MB, volume</text>
+
+        <!-- arrows -->
+        <path class="ln" d="M226 91 H272"/>
+        <path class="ln" d="M226 187 H272"/>
+        <path class="ln" d="M423 138 V156"/>
+        <path class="ln" d="M423 234 V252"/>
+        <path class="ln" d="M568 198 H614"/>
+        <path class="ln" d="M765 132 V144"/>
+        <path class="ln" d="M765 230 V242"/>
+        <path class="ln" d="M765 322 V334"/>
+        <path class="ln" d="M910 95 H956"/>
+        <path class="ln" d="M910 190 H956"/>
+        <path class="lng" d="M618 396 H590 V300 H574"/>
+        <text class="xs" x="594" y="352">SSE</text>
+        <path class="lng" d="M960 288 H934 V400 H916"/>
+        <text class="xs" x="938" y="392">cfm</text>
+      </svg>
+      <div class="legend">
+        <span class="l-req">request path</span>
+        <span class="l-gate">abstain / confirmation</span>
+        <span class="l-store">state</span>
+        <span class="l-sse">streaming + retraction</span>
+      </div>
+      <figcaption>Grey = request flow. Green dashed = the two paths that exist to <i>not</i> act:
+      abstaining before generation, and waiting for the caller to confirm a state change.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>2 — what is measured, and on what</h2>
+    <div class="split">
+      <div>
+        <table>
+          <thead>
+            <tr><th>Retrieval · v0.3 (110 q)</th><th>R@5</th><th>R@10</th><th>MRR@5</th><th>nDCG@5</th><th>p95</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>dev · dense</td><td class="num">0.9333</td><td class="num">0.9778</td><td class="num">0.8378</td><td class="num">0.8420</td><td class="num">28.9 ms</td></tr>
+            <tr><td>dev · hybrid</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num">0.8333</td><td class="num best">0.8630</td><td class="num">33.9 ms</td></tr>
+            <tr><td>dev · + rerank</td><td class="num">1.000</td><td class="num">1.000</td><td class="num">0.7648</td><td class="num">0.8071</td><td class="num">685 ms</td></tr>
+            <tr><td>test · dense</td><td class="num">0.9487</td><td class="num">0.9744</td><td class="num">0.8846</td><td class="num">0.8511</td><td class="num">29.9 ms</td></tr>
+            <tr><td>test · hybrid</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">0.8739</td><td class="num">0.8497</td><td class="num">33.4 ms</td></tr>
+            <tr><td>test · + rerank</td><td class="num">0.9744</td><td class="num">1.000</td><td class="num">0.8291</td><td class="num">0.8115</td><td class="num">857 ms</td></tr>
+          </tbody>
+        </table>
+        <p class="cap">Reranking costs 20× latency and wins nothing: MRR drops on both splits.
+        Shipped off. Test split never used for selection.</p>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th>Gate · shipped predicate</th><th>dev (fit)</th><th>test (held out)</th></tr></thead>
+          <tbody>
+            <tr><td>balanced accuracy</td><td class="num">0.8444</td><td class="num">0.7949</td></tr>
+            <tr><td>answer recall</td><td class="num">0.6889</td><td class="num">0.5897</td></tr>
+            <tr><td>abstain recall</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
+            <tr><td>false answers</td><td class="num best">0</td><td class="num best">0</td></tr>
+            <tr><td>false abstentions</td><td class="num">14</td><td class="num">16</td></tr>
+          </tbody>
+        </table>
+        <p class="cap">Chosen on the bootstrap 5th percentile, not on the best mean:
+        strict <code>0.0 / 0.0 / 0.25</code> beat the grid-search optimum
+        (<code>−3.97</code>, dev 0.866) which collapsed to 0.785 held out.</p>
+        <div class="note warn"><b>Trade-off, stated plainly:</b> the gate is tuned to never answer
+        without evidence. It leaves ~31–41% of answerable questions unanswered. That is the
+        correct direction for a support bot and the wrong direction for a search box.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 — end-to-end chat behaviour</h2>
+    <table>
+      <thead><tr><th>Chat eval · hybrid + gate</th><th>dev (n=56)</th><th>test (n=54)</th></tr></thead>
+      <tbody>
+        <tr><td>answered rate on answerable</td><td class="num">0.6889</td><td class="num">0.5897</td></tr>
+        <tr><td>abstain rate on unanswerable</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
+        <tr><td>false answers / false abstentions</td><td class="num">0 / 14</td><td class="num">0 / 16</td></tr>
+        <tr><td>citations per answer</td><td class="num">1.97</td><td class="num">1.87</td></tr>
+        <tr><td>citation precision</td><td class="num">0.6774</td><td class="num">0.8043</td></tr>
+        <tr><td>answers containing a gold citation</td><td class="num">0.9677</td><td class="num">0.9130</td></tr>
+        <tr><td>post-check pass rate</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
+        <tr><td>latency p50 / p95</td><td class="num">369 / 509 ms</td><td class="num">376 / 543 ms</td></tr>
+        <tr><td>streaming TTFT p50 / p95</td><td class="num">324 / 538 ms</td><td class="num">427 / 624 ms</td></tr>
+        <tr><td>streamed answers / retractions</td><td class="num">31 / 0</td><td class="num">23 / 0</td></tr>
+      </tbody>
+    </table>
+    <div class="grid3" style="margin-top:18px">
+      <div class="card"><h4>Why precision is 0.68, not 0.95</h4>
+        <p>Multi-doc questions cite 2–3 chunks; only one is gold. Precision is computed per
+        citation, so a correct answer that cites supporting context is scored down. Reported as
+        measured — not redefined.</p><span class="ref">eval/metrics.py</span></div>
+      <div class="card"><h4>Why this is not a model result</h4>
+        <p>Generator is <code>mock-extractive-v1</code>: answers are extracted from cited
+        chunks, so faithfulness is 1.0 <i>by construction</i>. A hosted-model number needs
+        <code>OPENAI_API_KEY</code> and an LLM judge.</p><span class="ref">eval/chat_eval.py:266</span></div>
+      <div class="card"><h4>Latency budget left</h4>
+        <p>p95 509 ms is retrieval + gate + a mock generator. Targets are p95 ≤ 10 s e2e and
+        TTFT p95 ≤ 4 s — 7.7× and 6.4× of headroom for a real model call.</p>
+        <span class="ref">docs/EVALUATION.md §10</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4 — the two failure modes it is built around</h2>
+    <div class="grid2">
+      <div class="card">
+        <h4><span class="tag bad">A</span> &nbsp;Answering without evidence</h4>
+        <p>Top-1 relevance margin on the shipped gate: <b>+1.82 (dev) / +0.808 (test)</b> for
+        answerable questions, <b>−6.75 / −7.55</b> for unanswerable. Because the gate refuses
+        before generation, the model never gets a chance to invent a plausible answer.</p>
+        <span class="ref">docs/EVALUATION.md §8 · gate_signals_{dev,test}.json</span>
+      </div>
+      <div class="card">
+        <h4><span class="tag bad">B</span> &nbsp;Acting without consent</h4>
+        <p>Tools are allowlisted and schemas reject extra fields, but the real control is the
+        <b>single-use confirmation token</b> bound to key + session (TTL 300 s). <code>customer_id</code>
+        comes from the API key, never the model; another key's ticket returns <code>FORBIDDEN</code>.</p>
+        <span class="ref">app/services/confirmations.py · tests/test_tools.py</span>
+      </div>
+    </div>
+    <div class="grid3" style="margin-top:14px">
+      <div class="card"><h4>Injection defence, in layers</h4>
+        <p>Delimited untrusted context, a canary token the model must not repeat, post-checks
+        that drop unresolved citations, flag invented ticket IDs and secret-shaped strings.</p></div>
+      <div class="card"><h4>Deterministic re-index</h4>
+        <p>Content-hash dedupe: re-running ingestion on an unchanged corpus adds <b>0</b> chunks
+        in ~0.23 s. <code>index_meta</code> pins the embedding model + chunker version.</p></div>
+      <div class="card"><h4>Fail closed at boot</h4>
+        <p><code>APP_ENV=prod</code> with an empty <code>AUTH_API_KEYS</code> refuses to start;
+        an empty index answers <code>200 not_ready</code> instead of serving abstentions as
+        if they were answers.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>5 — deploy topology</h2>
+    <figure class="flow">
+      <svg viewBox="0 0 1120 250" width="100%" role="img" aria-label="Deploy topology">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                  orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3f5568"/></marker>
+        </defs>
+        <style>
+          .b{fill:#111821;stroke:#22303d;stroke-width:1.2}
+          .t2{fill:#dbe7f2;font:12.5px -apple-system,Segoe UI,Roboto,sans-serif}
+          .s2{fill:#7f95a9;font:10.5px ui-monospace,Menlo,monospace}
+          .x2{fill:#5b7186;font:9.5px ui-monospace,Menlo,monospace}
+          .ln2{stroke:#3f5568;stroke-width:1.3;fill:none;marker-end:url(#a2)}
+          .vol{fill:#0c1219;stroke:#1b2734;stroke-width:1;stroke-dasharray:3 3}
+        </style>
+        <rect class="b" x="14" y="86" width="150" height="60" rx="8"/>
+        <text class="t2" x="26" y="112">Client</text>
+        <text class="x2" x="26" y="130">HTTPS · X-API-Key</text>
+
+        <rect class="b" x="196" y="76" width="150" height="80" rx="8"/>
+        <text class="t2" x="208" y="100">Reverse proxy</text>
+        <text class="s2" x="208" y="118">proxy_buffering off</text>
+        <text class="x2" x="208" y="134">TLS terminates here</text>
+
+        <rect class="b" x="378" y="56" width="250" height="120" rx="8" stroke="#1f4630"/>
+        <text class="t2" x="390" y="80">app · uid 10001</text>
+        <text class="s2" x="390" y="98">uvicorn · 1 worker</text>
+        <text class="x2" x="390" y="116">healthcheck: /healthz</text>
+        <text class="x2" x="390" y="132">compose gate: /readyz body</text>
+        <text class="x2" x="390" y="148">same image runs ingest</text>
+        <text class="x2" x="390" y="164">WEB_CONCURRENCY=1 on purpose</text>
+
+        <rect class="b" x="662" y="24" width="190" height="66" rx="8"/>
+        <text class="t2" x="674" y="48">db · pgvector/pg16</text>
+        <text class="s2" x="674" y="66">vectors + ts_rank_cd</text>
+        <text class="x2" x="674" y="82">service_healthy gate</text>
+
+        <rect class="b" x="662" y="106" width="190" height="60" rx="8"/>
+        <text class="t2" x="674" y="130">redis</text>
+        <text class="s2" x="674" y="148">provisioned, not wired</text>
+
+        <rect class="b" x="662" y="182" width="190" height="56" rx="8"/>
+        <text class="t2" x="674" y="206">ingest (profile: init)</text>
+        <text class="s2" x="674" y="224">one-shot · restart: no</text>
+
+        <rect class="vol" x="886" y="24" width="220" height="214" rx="8"/>
+        <text class="x2" x="898" y="46">VOLUMES</text>
+        <text class="s2" x="898" y="70">pgdata</text>
+        <text class="s2" x="898" y="92">modelcache · ~90 MB</text>
+        <text class="s2" x="898" y="114">rawsrc · read-only share</text>
+        <text class="x2" x="898" y="146">.dockerignore keeps .env,</text>
+        <text class="x2" x="898" y="160">data/raw and data/index</text>
+        <text class="x2" x="898" y="174">out of the build context</text>
+
+        <path class="ln2" d="M164 116 H190"/>
+        <path class="ln2" d="M346 116 H372"/>
+        <path class="ln2" d="M628 100 H656"/>
+        <path class="ln2" d="M628 132 H656"/>
+        <path class="ln2" d="M628 196 H656"/>
+        <path class="ln2" d="M852 136 H880"/>
+      </svg>
+      <figcaption>One image, three roles. Compose gates <code>app</code> on db and redis health;
+      the app's own healthcheck reads the <code>/readyz</code> body, so an un-ingested container
+      is never reported healthy.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>6 — how the numbers are kept honest</h2>
+    <div class="grid2">
+      <div>
+        <ul>
+          <li><b>Split discipline:</b> 110 questions, dev 56 / test 54. Selection happens on dev
+          only; the test split is run once, after the choice is frozen.</li>
+          <li><b>Bootstrap p05 selection:</b> candidates are ranked by the 5th percentile of
+          balanced accuracy, so the winner is the one that survives a bad draw — not the one with
+          the prettiest mean.</li>
+          <li><b>One predicate:</b> <code>eval/gate.py</code> and <code>app/core/gate.py</code>
+          must score byte-identical rules, pinned by a test. A fitted-but-not-enforced threshold
+          shipped once; the harness that caught it is in §8 of the evaluation doc.</li>
+          <li><b>Unanswerable questions verified absent:</b> 26 of them were checked against the
+          corpus before being trusted as negatives.</li>
+          <li><b>Artifacts committed:</b> every run writes JSON + Markdown with dataset version,
+          provider, prompt version and counts, in <code>eval/reports/</code>.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="note"><b>Two measurement bugs this project found by disagreeing with itself:</b>
+        <br>1 · the calibrator scored a conjunction while the runtime applied the margin only
+        when coverage was low → 3 dev questions were answered but counted as abstentions;
+        <br>2 · the chat report quoted a total sample size instead of per-split counts, which
+        flattered the denominator.</div>
+        <table>
+          <thead><tr><th>Gate safety</th><th>Criterion</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>abstention on unanswerable</td><td class="num">≥ 0.90</td><td><span class="tag ok">1.000</span></td></tr>
+            <tr><td>false answers</td><td class="num">0</td><td><span class="tag ok">0 / 0</span></td></tr>
+            <tr><td>citation precision</td><td class="num">≥ 0.90</td><td><span class="tag bad">0.68</span></td></tr>
+            <tr><td>TTFT p95</td><td class="num">≤ 4 s</td><td><span class="tag ok">0.54 s</span></td></tr>
+            <tr><td>faithfulness (LLM judge)</td><td class="num">≥ 0.90</td><td><span class="tag warn">unmeasured</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>7 — state of the build</h2>
+    <div class="grid3">
+      <div class="card"><h4>Shipped <span class="tag ok">phase 1–3.3</span></h4>
+        <p>Ingestion + dedupe · hybrid retrieval + measured reranker · abstention gate ·
+        citations + post-check · SSE streaming · 3 tools with confirmations · auth, scopes,
+        rate limits · Docker image + compose stack · CI (lint, format, mypy, 142 tests,
+        pip-audit, gitleaks).</p></div>
+      <div class="card"><h4>Deliberately not built</h4>
+        <p>Kubernetes manifests, TLS termination, Alembic migrations, blue/green. One compose
+        file is the honest scope; a Helm chart nobody runs would be decoration.</p></div>
+      <div class="card"><h4>Open, and named</h4>
+        <p>LLM-judge faithfulness and correctness (<code>OPENAI_API_KEY</code>), tool-call
+        accuracy against a hosted model, hosted cost per query, multi-turn quality, a UI.</p></div>
+    </div>
+    <div class="note" style="margin-top:18px"><b>Reading this page against the code:</b>
+      <code>docs/EVALUATION.md</code> is the long form (method, caveats, what each number is
+      computed over), <code>docs/ARCHITECTURE.md</code> the component boundaries,
+      <code>docs/DEPLOY.md</code> the runbook, and the running service's own <code>/</code>,
+      <code>/chat</code> and <code>/explorer</code> are the interactive version of this page. This
+      page is the one-screen static version — if it ever disagrees, the code wins and this gets
+      corrected.</div>
+  </section>
+
+  <footer>
+    <span>Production-Grade AI Support · v0.3 · main a052c98</span>
+    <span>numbers from eval/reports/*_20261222T* · mock-extractive-v1</span>
+  </footer>
+</div>
+</body>
+</html>

@@ -62,7 +62,7 @@ eval-chat:  ## chat-level eval (citations, abstention, latency) on dev + test
 	$(PY) -m eval.chat_eval --split test
 
 docker-build:  ## build the production image
-	docker build -t docpilot:local .
+	docker build -t pgais:local .
 
 docker-up:  ## db + redis, ingest once, then the API (production-shaped)
 	docker compose --profile init up -d --build
@@ -76,13 +76,13 @@ docker-logs:  ## follow API logs
 	docker compose logs -f app
 
 docker-smoke:  ## boot the image without a database and probe liveness + readiness
-	docker run --rm -d --name docpilot-smoke -p 8123:8000 \
+	docker run --rm -d --name pgais-smoke -p 8123:8000 \
 	  -e STORE_BACKEND=sqlite -e EMBEDDING_BACKEND=hash -e APP_ENV=dev \
-	  -e AUTH_API_KEYS= docpilot:local && sleep 6 \
+	  -e AUTH_API_KEYS= pgais:local && sleep 6 \
 	 ; curl -fsS http://127.0.0.1:8123/healthz \
 	 ; echo "readyz (expects 200 + status=not_ready: the index is empty)" \
 	 ; curl -s http://127.0.0.1:8123/readyz ; echo \
-	 ; docker rm -f docpilot-smoke
+	 ; docker rm -f pgais-smoke
 
 docker-down:  ## stop the stack (volumes survive)
 	docker compose down
