@@ -111,3 +111,17 @@ def test_floors_say_so_when_a_report_is_missing(tmp_path: Path) -> None:
     )
     assert result.returncode == 0
     assert result.stdout.count("skip") == 3
+
+
+def test_nightly_env_points_at_the_fetched_corpus_and_a_real_embedder() -> None:
+    """Two ways the first scheduled run could lie: an empty corpus, or hash embeddings.
+
+    `DATA_DIR: data` made the ingest step raise FileNotFoundError (the corpus lands in
+    data/raw), and `EMBEDDING_BACKEND: hash` would have gated the floors on semantic-free
+    vectors - a nightly report about nothing.
+    """
+    env = _workflow()["jobs"]["quality"]["env"]
+    assert env["DATA_DIR"] == "data/raw"
+    assert env["EMBEDDING_BACKEND"] == "fastembed"
+    steps = " ".join(str(step.get("run", "")) for step in _workflow()["jobs"]["quality"]["steps"])
+    assert "scripts/fetch/fastapi_docs.py" in steps, "the corpus is git-ignored; fetch it"

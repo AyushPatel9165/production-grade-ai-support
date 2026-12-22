@@ -36,13 +36,16 @@ jobs:
       contents: read
     env:
       SPLIT: ${{ github.event.inputs.split || 'dev' }}
-      # the eval runs offline: mock LLM, deterministic hash embeddings
+      # The eval runs offline (mock generator, no key in CI) but with the *real* embedding
+      # model: hash embeddings are semantic-free by construction, so a nightly gate over them
+      # would measure nothing. DATA_DIR points at the fetched corpus root - pointing it at
+      # `data` made `discover_documents` raise FileNotFoundError on the first scheduled run.
       LLM_PROVIDER: mock
-      EMBEDDING_BACKEND: hash
+      EMBEDDING_BACKEND: fastembed
       GATE_USE_CROSS_ENCODER: "false"
       STORE_BACKEND: sqlite
       SQLITE_PATH: eval/.nightly.db
-      DATA_DIR: data
+      DATA_DIR: data/raw
       PYTHONPATH: .
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +58,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev]" fastembed
 
       # The corpus is fetched, not committed (data/raw is git-ignored). Without this step the
       # nightly job ingests nothing and every quality number is measured against an empty
