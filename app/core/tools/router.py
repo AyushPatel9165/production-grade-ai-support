@@ -26,10 +26,14 @@ _STATUS = ("status", "state of", "update on", "where is my", "what happened to")
 _CREATE = ("create a ticket", "open a ticket", "raise a ticket", "file a ticket", "new ticket")
 
 
+_HOW_TO = ("how ", "what ", "why ", "when ", "where ", "can i ", "should i ", "does ")
+
+
 def detect(message: str) -> tuple[str, dict[str, object]] | None:
     """Return `(tool_name, arguments)` for an unambiguous ticket request."""
     text = message.lower()
     ticket = TICKET_ID.search(message.upper())
+    asking_a_question = text.lstrip().startswith(_HOW_TO) or "?" in text
 
     if ticket and any(hint in text for hint in _ESCALATE):
         return (
@@ -42,6 +46,9 @@ def detect(message: str) -> tuple[str, dict[str, object]] | None:
         )
     if ticket and any(hint in text for hint in _STATUS):
         return ("get_ticket_status", {"ticket_id": ticket.group(0)})
+    # "How do I create a ticket?" is a documentation question, not an instruction.
+    if asking_a_question and ticket is None:
+        return None
     if any(hint in text for hint in _CREATE):
         return (
             "create_support_ticket",

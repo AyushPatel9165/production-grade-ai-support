@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app.api.schemas import (
@@ -203,6 +203,7 @@ def root() -> dict[str, object]:
             "health": "/healthz",
             "readiness": "/readyz",
             "chat": "POST /v1/chat",
+            "chat_stream": "POST /v1/chat/stream (SSE)",
             "retrieval_debug": "/v1/retrieval/debug?q=how+do+I+rotate+an+API+key&mode=hybrid",
             "tickets": "/v1/tickets/{ticket_id}",
             "openapi": "/docs",
@@ -352,6 +353,75 @@ def chat(
         prompt_version=result.prompt_version,
         model=result.model,
         retrieval_mode=result.retrieval_mode,
+    )
+
+
+@app.post("/v1/chat/stream", tags=["chat"])
+def chat_stream(
+    request: Request,
+    body: ChatRequestBody,
+    principal: Annotated[Principal, Depends(require_scope("chat"))],
+) -> StreamingResponse:
+    """Server-sent events: `meta` -> `citations` -> `delta`* -> `done`.
+
+    `done.answer` is the only authoritative text. If `done.retracted` is true the
+    post-check rejected the answer after the tokens were already sent, and the
+    client must replace what it rendered (see docs/ARCHITECTURE.md §3.2).
+    """
+    import json as _json
+
+    from app.services.chat import ChatError
+
+    stack = _stack(app)
+    settings = stack["settings"]
+    if not settings.feature_streaming:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "FEATURE_DISABLED", "message": "streaming is disabled"},
+        )
+    _enforce_rate_limit(request, principal, "chat", int(settings.rate_limit_chat_per_min), 60)
+    service = stack["service"]
+
+    def sse(event: dict[str, object]) -> str:
+        name = str(event.get("event", "message"))
+        return f"event: {name}\ndata: {_json.dumps(event, default=str)}\n\n"
+
+    def generate():
+        try:
+            for event in service.handle_stream(
+                principal=principal.key_id,
+                session_id=body.session_id,
+                message=body.message,
+            ):
+                yield sse(event)
+        except ChatError as exc:
+            yield sse(
+                {
+                    "event": "error",
+                    "code": exc.code,
+                    "message": exc.message,
+                    "request_id": getattr(request.state, "request_id", ""),
+                }
+            )
+        except Exception as exc:  # never leak a traceback into a stream
+            logger.exception("stream failed: %s", exc)
+            yield sse(
+                {
+                    "event": "error",
+                    "code": "INTERNAL",
+                    "message": "the stream failed; nothing was written",
+                    "request_id": getattr(request.state, "request_id", ""),
+                }
+            )
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",  # proxies must not buffer a stream
+        },
     )
 
 

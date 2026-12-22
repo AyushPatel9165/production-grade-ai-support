@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import Iterator
 
 import httpx
 
@@ -50,3 +52,33 @@ class OllamaLLM:
             cost_usd=0.0,
             latency_ms=round((time.perf_counter() - started) * 1000, 3),
         )
+
+    def stream(self, request: LLMRequest, prompt: str) -> Iterator[str]:
+        """Newline-delimited JSON from /api/generate with `stream: true`."""
+        try:
+            with httpx.stream(
+                "POST",
+                f"{self.base_url}/api/generate",
+                json={
+                    "model": self.model,
+                    "prompt": prompt,
+                    "stream": True,
+                    "options": {"temperature": 0.0},
+                },
+                timeout=self.timeout_s,
+            ) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        body = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    piece = body.get("response")
+                    if piece:
+                        yield str(piece)
+        except LLMUnavailable:
+            raise
+        except Exception as exc:
+            raise LLMUnavailable(f"ollama stream failed: {exc}") from exc

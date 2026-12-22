@@ -139,7 +139,7 @@ Mean top-1 cross-encoder relevance separates the classes clearly: **3.00 on answ
 make eval-chat      # runs retrieval + gate + generation + post-check per question
 ```
 
-Artifacts: [`chat_dev_20261222T0756.md`](../eval/reports/chat_dev_20261222T0756.md), [`chat_test_20261222T0756.md`](../eval/reports/chat_test_20261222T0756.md).
+Artifacts: [`chat_dev_20261222T0932.md`](../eval/reports/chat_dev_20261222T0932.md), [`chat_test_20261222T0931.md`](../eval/reports/chat_test_20261222T0931.md).
 
 | Metric | Dev (n=27) | Test (n=25, held out) |
 |---|---:|---:|
@@ -152,13 +152,16 @@ Artifacts: [`chat_dev_20261222T0756.md`](../eval/reports/chat_dev_20261222T0756.
 | Answers with ≥ 1 gold citation | 1.000 | 0.846 |
 | Post-check pass rate | 1.000 | 1.000 |
 | Mean unsupported-claim ratio | 0.000 | 0.000 |
-| End-to-end latency p50 / p95 | 359 / 501 ms | 422 / 591 ms |
+| End-to-end latency p50 / p95 | 371 / 606 ms | 371 / 494 ms |
+| **Streaming TTFT p50 / p95** (retrieval + gate) | 360 / 483 ms | 363 / 568 ms |
+| Answers streamed / retracted | 17 / 0 | 13 / 0 |
 
 **Read these numbers with three caveats, all recorded inside the artifacts:**
 
 1. **Provider is `mock`** (`mock-extractive-v1`). The generator copies sentences out of the retrieved chunks and cites them, so claim-level faithfulness is 1.0 *by construction*. That number describes the harness, not a model. Faithfulness for `gpt-4o-mini` requires `LLM_PROVIDER=openai` and an LLM judge (PRD §14.3); it is **not** claimed here.
 2. **Citation precision counts only gold documents.** A correct, useful citation to a page outside `gold_doc_ids` scores 0 — so 0.73 is a lower bound, not a quality verdict. The complementary metric ("≥ 1 gold citation") is 0.85–1.00.
-3. **Latency excludes network + a real model.** Retrieval + gate + post-check are included; `mock` generation is ~0.3 ms. A hosted model adds 1–3 s (PRD target: p95 ≤ 10 s).
+3. **Latency excludes network + a real model.** Retrieval + gate + post-check are included; `mock` generation is ~0.3 ms, so the measured TTFT (≈ 360 ms) is *everything except the first token from a model*. With a hosted model that first token costs another ~300–600 ms; the pipeline's own overhead is what these numbers isolate.
+4. **Streaming was measured on the answerable subset only** (`--stream`, 20 dev / 14 test questions). Abstractions that never stream text are excluded by design: an abstention emits `meta → abstain → done`, no tokens.
 
 **Bugs these numbers caught** (each now pinned by a test):
 - `hl[6]` inside quoted doc text was parsed as citation `[6]`, so an answer that only had 5 sources was failed as "hallucinated source". Marker regex now requires a standalone `[n]`.
@@ -172,6 +175,6 @@ Artifacts: [`chat_dev_20261222T0756.md`](../eval/reports/chat_dev_20261222T0756.
 |---|---|
 | Faithfulness / answer correctness with a real model | needs `LLM_PROVIDER=openai|ollama` + LLM-judge calibration; only the harness is measured today |
 | Tool-call accuracy (right tool, right arguments) | the tool path is covered by tests (allowlist, confirmation, idempotency, cross-tenant refusal) but not by a scored dataset |
-| TTFT / streaming latency | streaming is Phase 3 (`FEATURE_STREAMING=false`) |
+| TTFT with a hosted model | the pipeline's own TTFT is measured (360–570 ms); the model's first-token time is not, because no hosted run exists yet |
 | Cost per query with a hosted model | price table exists in the adapter; no hosted run yet |
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |

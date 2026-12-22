@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Iterator
 from typing import Any
 
 from app.core.citations import content_tokens
@@ -150,6 +151,22 @@ class MockLLM:
             latency_ms=round((time.perf_counter() - started) * 1000, 3),
             finish_reason="tool_calls" if tool_call else "stop",
         )
+
+    def stream(self, request: LLMRequest, prompt: str) -> Iterator[str]:
+        """Replay the deterministic answer word by word.
+
+        No artificial sleep: the point of this adapter is that CI can exercise the
+        streaming path without a network or a clock dependency.
+        """
+        # Streaming never carries a tool call: a tool call only exists once the
+        # stream has finished. Always produce text so the caller is not left mute.
+        text = (
+            self._from_tool_result(request)
+            if request.tool_result is not None
+            else self._extractive_answer(request)
+        )
+        for index, word in enumerate(text.split(" ")):
+            yield word if index == 0 else f" {word}"
 
     def render_prompt(self, request: LLMRequest, template: str) -> str:
         from app.core.prompting import render

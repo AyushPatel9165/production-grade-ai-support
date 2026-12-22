@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Iterator
 
 import httpx
 
@@ -126,3 +127,49 @@ class OpenAILLM:
             latency_ms=round((time.perf_counter() - started) * 1000, 3),
             finish_reason=choice.get("finish_reason", "stop"),
         )
+
+    def stream(self, request: LLMRequest, prompt: str) -> Iterator[str]:
+        """Server-sent events from /chat/completions with `stream: true`.
+
+        Only text deltas surface: a tool call is a structured object that does not
+        exist until the stream ends, so streaming mode never requests one.
+        """
+        payload: dict[str, object] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": prompt}],
+            "temperature": self.temperature,
+            "max_tokens": self.max_output_tokens,
+            "stream": True,
+        }
+        try:
+            with httpx.stream(
+                "POST",
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json=payload,
+                timeout=self.timeout_s,
+            ) as response:
+                if response.status_code >= 400:
+                    raise LLMUnavailable(f"provider returned {response.status_code}")
+                for line in response.iter_lines():
+                    if not line:
+                        continue
+                    if line.startswith("data:"):
+                        data = line[5:].strip()
+                    else:
+                        continue
+                    if data == "[DONE]":
+                        return
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    for choice in chunk.get("choices", []):
+                        delta = choice.get("delta") or {}
+                        text = delta.get("content")
+                        if text:
+                            yield str(text)
+        except LLMUnavailable:
+            raise
+        except Exception as exc:  # network, timeout, malformed stream
+            raise LLMUnavailable(f"openai stream failed: {exc}") from exc

@@ -6,6 +6,7 @@ Three implementations exist so that nothing depends on a key being present:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -51,10 +52,24 @@ class LLMResult:
 
 
 class LLMClient(Protocol):
+    """Provider contract.
+
+    `generate` is the authoritative, fully-checked path. `stream` yields text
+    deltas for clients that want first-token latency; the caller still runs every
+    post-check afterwards and treats its own accumulated text as provisional.
+
+    Streaming does **not** carry tool calls: a tool call is a structured JSON
+    object that only exists once the model has finished. State-changing actions
+    are therefore routed deterministically (`core/tools/router.py`) in streaming
+    mode, so no ticket is ever created on the strength of a half-received stream.
+    """
+
     name: str
     model: str
 
     def generate(self, request: LLMRequest, prompt: str) -> LLMResult: ...
+
+    def stream(self, request: LLMRequest, prompt: str) -> Iterator[str]: ...
 
 
 def estimate_usage(

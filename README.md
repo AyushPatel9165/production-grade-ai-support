@@ -10,7 +10,7 @@ A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-enc
 |---|---|---|
 | 1 | ingestion · hybrid retrieval · retrieval eval harness | ✅ measured (§Evaluation) |
 | 2 | grounded answers · citations · abstention gate · tools · auth · rate limits | ✅ measured (§Evaluation) |
-| 3 | streaming (SSE) · LLM-judge faithfulness · 110-question set · UI | ⏳ next |
+| 3 | streaming (SSE) ✅ · LLM-judge faithfulness · 110-question set · UI | ⏳ in progress |
 
 - 📄 [Product requirements](docs/PRD.md) — scope, requirement IDs, acceptance criteria
 - 🏗 [Architecture](docs/ARCHITECTURE.md) — components, data flow, ADRs
@@ -136,6 +136,29 @@ make chat Q="How do I send a 201 status code when a new resource is created?"
 }
 ```
 
+### Streaming
+
+```bash
+curl -N localhost:8000/v1/chat/stream -H 'content-type: application/json' \
+  -d '{"message":"How do I allow cross-origin requests from my frontend?"}'
+```
+
+```
+event: meta        {"request_id":"req_…","session_id":"sess_…","retrieval_ms":69.0}
+event: citations   {"citations":[{"n":1,"url":"https://fastapi.tiangolo.com/tutorial/cors/",…}]}
+event: delta       {"text":"* `allow_methods` - A list of HTTP methods"}
+…
+event: done        {"answer":"…","abstained":false,"retracted":false,"latency_ms":{"ttft":363.0,"total":364.0}}
+```
+
+Three rules make streaming honest rather than cosmetic:
+
+1. **The gate runs before the first token** — weak evidence produces `meta → abstain → done`, no text at all.
+2. **The first ~50 characters are buffered** — a model that opens with "I don't know" becomes a structured abstention instead of text you have to un-render.
+3. **`done.answer` is authoritative, `done.retracted` is explicit.** Tokens cannot be unsent: if a post-check fails mid-stream, the stream says so and carries the safe text.
+
+Measured TTFT (retrieval + gate, mock generator): **p50 360 ms / p95 568 ms** — see [docs/EVALUATION.md](docs/EVALUATION.md#9-grounded-answers---chat-level-results-phase-2-measured).
+
 State-changing tools never run on the model's word alone: the response carries a single-use
 `confirmation_token` bound to the caller + session, and the ticket is created only when the
 client posts it back (`{"confirmation_token": "cfm_…"}`). `customer_id` is taken from the API key,
@@ -153,9 +176,10 @@ Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Dock
 - **Prompt-injection defence** in depth: delimited untrusted context, a canary token the model must never repeat, post-checks that drop unresolved citations, flag invented ticket IDs and secret-like strings
 - **Three mock tools** (`create_support_ticket`, `get_ticket_status`, `escalate_ticket`) behind a strict allowlist, pydantic schemas with `extra="forbid"`, server-assigned IDs, idempotency keys and a single-use confirmation token (TTL 300 s)
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
-- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **99 tests**; ruff + ruff format + mypy + CI
+- **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **122 tests**; ruff + ruff format + mypy + CI
 
-**Not built yet (Phase 3):** streaming (SSE), LLM-judge faithfulness, the 110-question dataset, a UI. They are absent rather than stubbed — `FEATURE_STREAMING=false` is reported honestly instead of pretending to stream.
+**Not built yet (Phase 3):** LLM-judge faithfulness with a hosted model, the 110-question dataset, a UI.
 
 ## Repository layout
 
@@ -190,7 +214,8 @@ Written down as they are found, not after the fact (PRD §26, §28).
 - Ticket tools are mocks against a local table — no real helpdesk integration (PRD §3.3).
 - Faithfulness with a hosted model is **not** measured yet: the committed chat numbers come from the extractive `mock` provider, which makes claim-level faithfulness true by construction. They validate the pipeline, not a model.
 - Confirmation tokens, rate limits and sessions are **in-process**: correct for one instance, and the first thing to move to Redis before running more than one replica.
-- Streaming is not implemented; `FEATURE_STREAMING=false` is exposed so clients can feature-detect it.
+- Streaming has no tool calls by design (a tool call only exists when the stream ends), so ticket requests are routed deterministically in that mode — same behaviour for every provider, but a hosted model cannot choose a tool mid-stream.
+- SSE is a single-process endpoint: no resume, no backpressure handling beyond uvicorn's, and no fan-out to multiple replicas.
 - Sessions are capped at 10 turns with no summarisation, so long conversations lose early context.
 
 ## Documentation

@@ -28,6 +28,92 @@ from eval.metrics import mean, percentile
 REPORTS = Path("eval/reports")
 
 
+def run_streaming(
+    split: str,
+    dataset_name: str,
+    top_k: int,
+    *,
+    only_answerable: bool = True,
+) -> dict[str, object]:
+    """Measure first-token latency on the streaming path (EVAL-09).
+
+    TTFT is the metric streaming exists for; it is recorded separately from total
+    latency because they answer different questions ("is it alive?" vs "is it done?").
+    """
+    from app.config import get_settings
+    from app.core.gate import GroundingGate
+    from app.embed.base import get_embedder
+    from app.llm.base import get_llm
+    from app.retrieval import Retriever
+    from app.retrieval.rerank import CrossEncoderReranker
+    from app.services.chat import ChatService
+    from app.store import open_store
+
+    settings = get_settings().model_copy(update={"gate_context_k": top_k})
+    store = open_store(settings)
+    embedder = get_embedder(str(settings.embedding_backend), settings.embedding_model)
+    retriever = Retriever(settings, store, embedder)
+    scorer = (
+        CrossEncoderReranker(str(settings.rerank_model))
+        if settings.gate_use_cross_encoder
+        else None
+    )
+    gate = GroundingGate(
+        relevance_min=settings.gate_relevance_min,
+        top1_min=settings.gate_top1_min,
+        margin_min=settings.gate_margin_min,
+        coverage_min=settings.gate_coverage_min,
+        scorer=scorer,
+    )
+    llm = get_llm(str(settings.llm_provider), settings)
+    service = ChatService(settings, store, retriever, llm, gate)
+    dataset = load_dataset(dataset_name)
+
+    rows: list[dict[str, object]] = []
+    for question in dataset.split(split):
+        if only_answerable and not question.scoreable:
+            continue
+        events = list(service.handle_stream(f"eval-stream-{question.id}", None, question.question))
+        done = events[-1]
+        latency = done.get("latency_ms") or {}
+        deltas = sum(1 for e in events if e["event"] == "delta")
+        rows.append(
+            {
+                "id": question.id,
+                "ttft_ms": (latency.get("ttft") if isinstance(latency, dict) else None),
+                "total_ms": (latency.get("total") if isinstance(latency, dict) else None),
+                "deltas": deltas,
+                "retracted": bool(done.get("retracted")),
+                "abstained": bool(done.get("abstained")),
+                "events": [str(e["event"]) for e in events],
+            }
+        )
+        print(
+            f"[stream-eval] {question.id} ttft={rows[-1]['ttft_ms']} deltas={deltas} "
+            f"retracted={rows[-1]['retracted']}"
+        )
+    store.close()
+
+    ttfts = [float(r["ttft_ms"]) for r in rows if r["ttft_ms"] is not None]
+    totals = [float(r["total_ms"]) for r in rows if r["total_ms"] is not None]
+    return {
+        "n_questions": len(rows),
+        "only_answerable": only_answerable,
+        "ttft_ms": {
+            "p50": round(percentile(ttfts, 50), 1) if ttfts else None,
+            "p95": round(percentile(ttfts, 95), 1) if ttfts else None,
+            "mean": round(mean(ttfts), 1) if ttfts else None,
+        },
+        "total_ms": {
+            "p50": round(percentile(totals, 50), 1) if totals else None,
+            "p95": round(percentile(totals, 95), 1) if totals else None,
+        },
+        "streamed_answers": sum(1 for r in rows if r["deltas"]),
+        "retractions": sum(1 for r in rows if r["retracted"]),
+        "rows": rows,
+    }
+
+
 def run_split(split: str, dataset_name: str, top_k: int) -> dict[str, object]:
     from app.config import get_settings
     from app.core.gate import GroundingGate
@@ -224,6 +310,21 @@ def write_markdown(payload: dict[str, object], path: Path) -> None:
         f"| post-check pass rate | {postcheck['pass_rate']} |",  # type: ignore[index]
         f"| mean unsupported-claim ratio | {postcheck['mean_unsupported_ratio']} |",  # type: ignore[index]
         f"| latency p50 / p95 (ms) | {latency['p50']} / {latency['p95']} |",  # type: ignore[index]
+    ]
+    streaming = payload.get("streaming")
+    if isinstance(streaming, dict):
+        stream_ttft = streaming["ttft_ms"]
+        stream_total = streaming["total_ms"]
+        lines += [
+            f"| streaming TTFT p50 / p95 (ms) | {stream_ttft['p50']} / {stream_ttft['p95']} |",
+            f"| streaming total p50 / p95 (ms) | {stream_total['p50']} / {stream_total['p95']} |",
+            f"| answers streamed / retracted | {streaming['streamed_answers']} / "
+            f"{streaming['retractions']} |",
+            "",
+            f"_Streaming measured on {streaming['n_questions']} answerable questions; TTFT "
+            "includes retrieval and the gate, i.e. everything before the first token._",
+        ]
+    lines += [
         "",
         f"Abstention reasons: `{json.dumps(payload['reason_counts'])}`",
         "",
@@ -239,9 +340,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
     parser.add_argument("--dataset", default="retrieval_v0.2.jsonl")
     parser.add_argument("--top-k", dest="top_k", type=int, default=5)
+    parser.add_argument(
+        "--stream", action="store_true", help="also measure first-token latency on the SSE path"
+    )
     args = parser.parse_args(argv)
 
     payload = run_split(args.split, args.dataset, args.top_k)
+    if args.stream:
+        payload["streaming"] = run_streaming(args.split, args.dataset, args.top_k)
     REPORTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M")
     json_path = REPORTS / f"chat_{args.split}_{stamp}.json"

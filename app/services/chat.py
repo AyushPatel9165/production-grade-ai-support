@@ -16,6 +16,7 @@ from __future__ import annotations
 import secrets
 import time
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -23,6 +24,7 @@ from app.core.citations import Citation, build_citations
 from app.core.gate import GroundingGate, abstain_message, is_model_refusal
 from app.core.postcheck import check as postcheck
 from app.core.prompting import load_template, render
+from app.core.text import estimate_tokens
 from app.core.tools import router as tool_router
 from app.core.tools.registry import TOOL_SPECS, ToolExecutor, ToolOutcome
 from app.llm.base import ContextChunk, LLMRequest, LLMResult, ToolCallRequest
@@ -153,6 +155,253 @@ class ChatService:
         self.sessions.append(session_id, principal, "assistant", response.answer)
         response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
         return response
+
+    # --------------------------------------------------------------- streaming
+    def handle_stream(
+        self,
+        principal: str,
+        session_id: str | None,
+        message: str | None,
+    ) -> Iterator[dict[str, object]]:
+        """Stream one turn as typed events (SSE payloads).
+
+        Event sequence: `meta` -> `delta`* -> `done`, or `meta` -> `abstain`, or
+        `tool_pending` / `tool_result` for ticket requests, or `error`.
+
+        The honest contract, also documented in docs/ARCHITECTURE.md §3.2:
+        **tokens cannot be unsent.** Post-checks still run after generation, so a
+        failing answer is emitted with `done.retracted = true` and the client must
+        replace what it rendered with `done.answer`. That is why the follow-up
+        checks exist at all: the gate decides *before* the first token, so the
+        common failure (weak evidence) never produces streamed text.
+        """
+        started = time.perf_counter()
+        session_id = session_id or f"sess_{uuid.uuid4().hex[:12]}"
+        if not self.sessions.check_owner(session_id, principal):
+            raise ChatError("FORBIDDEN", "This session belongs to another account.", 403)
+        if not message or not message.strip():
+            raise ChatError("VALIDATION_ERROR", "message must not be empty", 400)
+        if len(message.encode("utf-8")) > int(self.settings.max_message_bytes):
+            raise ChatError("PAYLOAD_TOO_LARGE", "message is too large", 413)
+
+        response = ChatResponse(
+            request_id=f"req_{uuid.uuid4().hex[:12]}",
+            session_id=session_id,
+            answer="",
+            prompt_version=self.prompt_version,
+            model=getattr(self.llm, "model", "unknown"),
+            retrieval_mode=str(self.settings.retrieval_mode),
+        )
+
+        retrieval = self.retriever.retrieve(
+            message, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
+        )
+        response.latency_ms["retrieval"] = retrieval.timings_ms.get("total", 0.0)
+        response.degraded = retrieval.degraded
+        response.degraded_reason = retrieval.degraded_reason
+        decision = self.gate.decide(message, retrieval.hits)
+        yield {
+            "event": "meta",
+            "request_id": response.request_id,
+            "session_id": session_id,
+            "prompt_version": self.prompt_version,
+            "model": response.model,
+            "retrieval_ms": response.latency_ms.get("retrieval", 0.0),
+            "degraded": response.degraded,
+        }
+
+        # Streaming has no tool calls, so ticket handling is deterministic for every
+        # provider: same behaviour with mock, GPT or a local model (ACT-04).
+        if self.settings.feature_tools:
+            intent = tool_router.detect(message)
+            if intent is not None:
+                terminal = self._route_tool_turn(response, principal, session_id, message, started)
+                if terminal is not None:
+                    if terminal.tool_call is not None:
+                        yield {"event": "tool_pending", "tool_call": terminal.tool_call}
+                    elif terminal.tool_result is not None:
+                        yield {"event": "tool_result", "tool_result": terminal.tool_result}
+                    yield {
+                        "event": "delta",
+                        "text": terminal.answer,
+                    }
+                    yield self._done_event(terminal, started, retracted=False)
+                    return
+
+        if not decision.should_answer:
+            self.sessions.append(session_id, principal, "user", message)
+            terminal = self._abstain(response, str(decision.reason), decision)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            yield {
+                "event": "abstain",
+                "reason": terminal.abstain_reason,
+                "answer": terminal.answer,
+                "gate": terminal.gate,
+            }
+            yield self._done_event(terminal, started, retracted=False)
+            return
+
+        citations = build_citations(retrieval.hits, quote_chars=600)
+        yield {
+            "event": "citations",
+            "citations": [
+                {
+                    "n": c.n,
+                    "doc_id": c.doc_id,
+                    "title": c.title,
+                    "section_path": c.section_path,
+                    "url": c.url,
+                    "quote": c.quote,
+                    "score": c.score,
+                }
+                for c in citations
+            ],
+        }
+
+        history = self.sessions.history(session_id)
+        # Streaming mode never asks the model for a tool call: a tool call only
+        # exists once the stream has finished, and a half-received action must not
+        # be executed.
+        request = replace(self._build_request(message, citations, history), tools=[])
+        prompt = render(self._template, request)
+
+        # Prefix buffering: hold the first ~50 characters before emitting them.
+        # A model that opens with "I don't know" should become a structured
+        # abstention, not a stream of text the client then has to un-render. Once
+        # the opening looks like a real answer, the stream flows normally.
+        hold_chars = 50
+        held: list[str] = []
+        flushed = False
+        chunks: list[str] = []
+        ttft_ms: float | None = None
+        try:
+            for delta in self.llm.stream(request, prompt):
+                chunks.append(delta)
+                if flushed:
+                    yield {"event": "delta", "text": delta}
+                    continue
+                held.append(delta)
+                window = "".join(held)
+                if len(window) < hold_chars or is_model_refusal(window):
+                    continue
+                if ttft_ms is None:
+                    ttft_ms = round((time.perf_counter() - started) * 1000, 2)
+                flushed = True
+                yield {"event": "delta", "text": window}
+                held = []
+        except Exception as exc:  # upstream failure degrades, never fabricates
+            response.degraded = True
+            response.degraded_reason = f"llm_unavailable: {type(exc).__name__}"
+            self.sessions.append(session_id, principal, "user", message)
+            terminal = self._abstain(response, "UPSTREAM_FAILURE", decision)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            yield {
+                "event": "abstain",
+                "reason": "UPSTREAM_FAILURE",
+                "answer": terminal.answer,
+                "gate": terminal.gate,
+                "degraded": True,
+            }
+            yield self._done_event(terminal, started, retracted=True, ttft_ms=ttft_ms)
+            return
+
+        answer_text = "".join(chunks)
+        response.latency_ms["generation"] = round((time.perf_counter() - started) * 1000, 2) - (
+            response.latency_ms.get("retrieval", 0.0)
+        )
+        response.latency_ms["ttft"] = ttft_ms if ttft_ms is not None else 0.0
+        response.usage = self._usage_from_text(prompt, answer_text)
+
+        post = postcheck(
+            answer=answer_text,
+            citations=citations,
+            allowed_ticket_ids=[],
+            canary=self.canary,
+            unsupported_max=0.2,
+        )
+        response.postcheck = {
+            "passed": post.passed,
+            "citation_recall": post.citation_recall,
+            "unsupported_ratio": post.unsupported_ratio,
+            "dropped_markers": post.dropped_markers,
+            "failures": post.failures,
+        }
+
+        if not post.passed or (not post.citations and is_model_refusal(post.answer)):
+            reason = "UNSUPPORTED_CLAIMS" if not post.passed else "NO_RESULTS"
+            self.sessions.append(session_id, principal, "user", message)
+            terminal = self._abstain(response, reason, decision)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            yield {
+                "event": "abstain",
+                "reason": reason,
+                "answer": terminal.answer,
+                "gate": terminal.gate,
+                "retracted": True,
+            }
+            yield self._done_event(terminal, started, retracted=True, ttft_ms=ttft_ms)
+            return
+
+        response.answer = post.answer
+        response.citations = post.citations
+        self.sessions.append(session_id, principal, "user", message)
+        self.sessions.append(session_id, principal, "assistant", response.answer)
+        response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+        yield self._done_event(response, started, retracted=False, ttft_ms=ttft_ms)
+
+    def _done_event(
+        self,
+        response: ChatResponse,
+        started: float,
+        retracted: bool,
+        ttft_ms: float | None = None,
+    ) -> dict[str, object]:
+        """Final event: the authoritative text, regardless of what was streamed."""
+        return {
+            "event": "done",
+            "request_id": response.request_id,
+            "session_id": response.session_id,
+            "answer": response.answer,
+            "abstained": response.abstained,
+            "abstain_reason": response.abstain_reason,
+            "citations": [
+                {
+                    "n": c.n,
+                    "doc_id": c.doc_id,
+                    "title": c.title,
+                    "section_path": c.section_path,
+                    "url": c.url,
+                    "quote": c.quote,
+                    "score": c.score,
+                }
+                for c in response.citations
+            ],
+            "confidence": response.confidence,
+            "gate": response.gate,
+            "postcheck": response.postcheck,
+            "usage": response.usage,
+            "retracted": retracted,
+            "degraded": response.degraded,
+            "degraded_reason": response.degraded_reason,
+            "latency_ms": {
+                **response.latency_ms,
+                "total": round((time.perf_counter() - started) * 1000, 2),
+                **({"ttft": ttft_ms} if ttft_ms is not None else {}),
+            },
+            "prompt_version": self.prompt_version,
+            "model": response.model,
+            "retrieval_mode": response.retrieval_mode,
+        }
+
+    def _usage_from_text(self, prompt: str, output: str) -> dict[str, object]:
+        tokens_in = estimate_tokens(prompt)
+        tokens_out = estimate_tokens(output)
+        return {
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "cost_usd": 0.0,
+            "model": getattr(self.llm, "model", "unknown"),
+        }
 
     # ------------------------------------------------------------------ utils
     def _build_request(

@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     confirmation_ttl_s: int = Field(default=300, ge=10)
     max_message_bytes: int = Field(default=8192, ge=256)
     feature_tools: bool = True
-    feature_streaming: bool = False
+    feature_streaming: bool = True
     canary_token: str = ""
 
     # --- reranker ---

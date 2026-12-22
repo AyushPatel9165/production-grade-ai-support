@@ -89,6 +89,23 @@ Key invariants, each pinned by a test:
 - **Unresolved citations are removed**, never passed through: an answer with `[6]` and five sources has `[6]` stripped, and the turn fails the post-check.
 - **Tool answers are grounded in tool output.** `require_citations=False` for those turns — but invented IDs and leaks are still checked.
 
+### 3.2 Streaming (SSE) and why it is safe
+
+`POST /v1/chat/stream` emits `meta → citations → delta* → done` (abstentions emit
+`meta → abstain → done`; ticket requests emit `meta → tool_pending|tool_result → delta → done`).
+
+| Decision | Reason |
+|---|---|
+| The **gate runs before the first token** | the cheap, common failure (weak evidence) never produces streamed text at all |
+| **Prefix buffering** of the first ~50 characters | a model that opens with "I don't know" becomes a structured abstention instead of text the client must un-render |
+| `done.answer` is **authoritative**, `done.retracted` is explicit | tokens cannot be unsent. If a post-check fails mid-stream (e.g. a leaked secret) the client is told to replace what it rendered, and the stream says so rather than pretending |
+| **No tool calls in streaming mode** | a tool call is a JSON object that only exists once the stream ends; a half-received action must never execute. Ticket requests are routed **deterministically** (`core/tools/router.py`) so behaviour is identical for mock, GPT and local models |
+| `X-Accel-Buffering: no` | proxies (nginx, some load balancers) otherwise buffer the whole stream and TTFT becomes total latency |
+| Same auth scope + rate-limit bucket as `/v1/chat` | a second endpoint must not become a way around the limits |
+
+Measured (mock provider, `eval/chat_eval.py --stream`): TTFT p50 **360 ms** / p95 **568 ms**,
+where TTFT includes retrieval + gate and excludes only the model's first token.
+
 ## 4. Retrieval design
 
 | Stage | Implementation | Default | Why this default |
