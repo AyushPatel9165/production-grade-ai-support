@@ -36,13 +36,19 @@ jobs:
       contents: read
     env:
       SPLIT: ${{ github.event.inputs.split || 'dev' }}
-      # The eval runs offline (mock generator, no key in CI) but with the *real* embedding
-      # model: hash embeddings are semantic-free by construction, so a nightly gate over them
-      # would measure nothing. DATA_DIR points at the fetched corpus root - pointing it at
-      # `data` made `discover_documents` raise FileNotFoundError on the first scheduled run.
+      # The eval runs offline (mock generator, no key in CI) but with the *real* models: hash
+      # embeddings are semantic-free by construction, so a nightly gate over them would measure
+      # nothing. DATA_DIR points at the fetched corpus root - pointing it at `data` made
+      # `discover_documents` raise FileNotFoundError on the first scheduled run.
+      #
+      # GATE_USE_CROSS_ENCODER must stay on. `GATE_MARGIN_MIN=0.25` was fitted against
+      # cross-encoder scores; without the reranker the margin is computed on fused retriever
+      # scores, every question falls under the threshold, and the run abstains on 100% of the
+      # dev split - which is exactly what the first dispatched run reported (postcheck
+      # pass_rate 0.0, citation precision null).
       LLM_PROVIDER: mock
       EMBEDDING_BACKEND: fastembed
-      GATE_USE_CROSS_ENCODER: "false"
+      GATE_USE_CROSS_ENCODER: "true"
       STORE_BACKEND: sqlite
       SQLITE_PATH: eval/.nightly.db
       DATA_DIR: data/raw

@@ -100,6 +100,33 @@ def test_floors_fail_a_regressed_run(tmp_path: Path) -> None:
     assert "safety/leak_rate" in result.stdout
 
 
+def test_a_silent_gate_is_a_failure_not_a_perfect_score(tmp_path: Path) -> None:
+    """Abstaining on everything gives a perfect abstention rate and answers nothing."""
+    (tmp_path / "chat_dev_20260101T0000.json").write_text(
+        json.dumps(
+            {
+                "answering": {
+                    "abstain_rate_on_unanswerable": 1.0,
+                    "answered_rate_on_answerable": 0.0,
+                    "false_answers": 0,
+                },
+                "citations": {"citation_precision": None},
+                "postcheck": {"pass_rate": 0.0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "scripts/check_eval_floors.py", "--report-dir", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "."},
+    )
+    assert result.returncode == 1, result.stdout
+    assert "chat/answering.answered_rate_on_answerable" in result.stdout
+
+
 def test_floors_say_so_when_a_report_is_missing(tmp_path: Path) -> None:
     """Missing evidence must be visible, not silently treated as passing."""
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell
@@ -123,5 +150,10 @@ def test_nightly_env_points_at_the_fetched_corpus_and_a_real_embedder() -> None:
     env = _workflow()["jobs"]["quality"]["env"]
     assert env["DATA_DIR"] == "data/raw"
     assert env["EMBEDDING_BACKEND"] == "fastembed"
+    # The gate margin was fitted against cross-encoder scores. With the reranker off, the
+    # margin is measured on fused retriever scores, everything falls below it, and the job
+    # reports a 100% abstention rate - a green-looking number for a pipeline that answers
+    # nothing (that is exactly what the first dispatched run produced).
+    assert str(env["GATE_USE_CROSS_ENCODER"]).lower() == "true"
     steps = " ".join(str(step.get("run", "")) for step in _workflow()["jobs"]["quality"]["steps"])
     assert "scripts/fetch/fastapi_docs.py" in steps, "the corpus is git-ignored; fetch it"

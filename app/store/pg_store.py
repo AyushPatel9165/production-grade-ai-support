@@ -31,6 +31,10 @@ def _normalise_dsn(dsn: str) -> str:
     return _DSN_DRIVER.sub(r"\1://", dsn)
 
 
+# Arbitrary but fixed: any constant works as long as every process uses the same one.
+_SCHEMA_INIT_LOCK = 9_281_337
+
+
 def render_ddl(dim: int) -> str:
     """Render the schema for a given embedding dimension.
 
@@ -172,15 +176,28 @@ class PgStore:
         self.dim = dim
         self._conn = psycopg.connect(dsn, autocommit=True)
         with self._conn.cursor() as cur:
-            cur.execute(render_ddl(dim))
-            # Same reasoning as the SQLite backend: CREATE TABLE IF NOT EXISTS leaves an old
-            # table alone, so the flag is added explicitly for indexes built before KB-15.
-            for table in ("documents", "chunks"):
-                cur.execute(
-                    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "
-                    "is_current BOOLEAN NOT NULL DEFAULT true"
-                )
-                cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ")
+            # Serialise schema initialisation. `CREATE EXTENSION IF NOT EXISTS` is *not* safe
+            # under concurrency: two containers booting at once (the API and the one-shot
+            # ingester, which is exactly what `make docker-up` starts) race on the catalogue's
+            # unique index for extension names and one of them dies with
+            # `UniqueViolation: pg_extension_name_index`. A transaction-scoped advisory lock
+            # costs one round trip at startup and removes the race entirely.
+            cur.execute("SELECT pg_advisory_lock(%s)", (_SCHEMA_INIT_LOCK,))
+            try:
+                cur.execute(render_ddl(dim))
+                # Same reasoning as the SQLite backend: CREATE TABLE IF NOT EXISTS leaves an
+                # old table alone, so the flag is added explicitly for indexes built before
+                # KB-15.
+                for table in ("documents", "chunks"):
+                    cur.execute(
+                        f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "
+                        "is_current BOOLEAN NOT NULL DEFAULT true"
+                    )
+                    cur.execute(
+                        f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ"
+                    )
+            finally:
+                cur.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_INIT_LOCK,))
             cur.execute(
                 "CREATE INDEX IF NOT EXISTS idx_chunks_current ON chunks(chunk_id) WHERE is_current"
             )

@@ -29,6 +29,9 @@ RETRIEVAL_FLOORS = {
 }
 CHAT_FLOORS = {
     "answering.abstain_rate_on_unanswerable": 0.95,
+    # A gate that abstains on everything scores a perfect abstention rate and is useless. The
+    # floor is deliberately low: it is a "the pipeline still answers" tripwire, not a target.
+    "answering.answered_rate_on_answerable": 0.30,
     "answering.false_answers": 0,  # exact: a confident wrong answer is not a rate
     "citations.citation_precision": 0.55,
     "postcheck.pass_rate": 0.99,

@@ -16,6 +16,7 @@ code talks to actually exists in it.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from app.store.pg_store import render_ddl
 
@@ -67,3 +68,20 @@ def test_pgvector_extension_and_index_exist() -> None:
     sql = render_ddl(384)
     assert "CREATE EXTENSION IF NOT EXISTS vector" in sql
     assert "USING hnsw" in sql or "USING ivfflat" in sql
+
+
+def test_schema_init_is_serialised_behind_an_advisory_lock() -> None:
+    """Two containers booting at once raced on `CREATE EXTENSION` and one of them died.
+
+    `make docker-up` starts the API and the one-shot ingester together; both call
+    `CREATE EXTENSION IF NOT EXISTS vector`, which is not concurrency-safe in Postgres - one
+    session wins the catalogue's unique index and the other gets
+    `UniqueViolation: pg_extension_name_index`. The guard has to be in the code, because the
+    race is a property of the deployment, not of the schema.
+    """
+    source = Path("app/store/pg_store.py").read_text(encoding="utf-8")
+    assert "pg_advisory_lock" in source
+    assert "pg_advisory_unlock" in source
+    # and the unlock must be in a finally, or a failed migration holds the lock forever
+    locked = source.split("pg_advisory_lock")[1]
+    assert "finally" in locked.split("pg_advisory_unlock")[0]
