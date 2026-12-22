@@ -274,7 +274,7 @@ The dominant judge failure is **citation-number attribution**, not leniency: it 
 of which numbered source is which. That deflates the score instead of inflating it, which
 is the safe direction, but it also means the true faithfulness is slightly higher than
 reported. A second, independent judge model would settle it - this API key's free tier
-returns `429` for every `*-pro` model, so that run is still open (§11).
+returns `429` for every `*-pro` model, so that run is still open (§13).
 
 ### Bugs this measurement caught (all fixed in `6ca401c`/`2cc4d1f`)
 
@@ -339,14 +339,63 @@ Artifacts: [`tools_dev_20261222T1242.md`](../eval/reports/tools_dev_20261222T124
 The honest framing: 16 cases catch a regression, not a confidence interval. Differences
 under ~2 cases are noise, and both arms are at 1.000 on the held-out split.
 
-## 12. Not measured yet
+## 12. Generate-then-verify - the coverage experiment (measured, 2026-12-22)
+
+The open problem in §9 is coverage: the gate refuses ~40-60% of *answerable* questions. One
+obvious fix is to stop refusing before generation and instead **generate, then let the
+post-check decide**. That is `GATE_FALLBACK=true`: on a score refusal (`LOW_SCORE`,
+`LOW_MARGIN`, `LOW_COVERAGE`) the model is called anyway, and the answer survives only if
+the post-check passes (every claim cited, unsupported ratio <= 0.2, no unknown citations).
+Tool routing still happens first - a ticket lookup is not a documentation question (ACT-04).
+
+```bash
+GATE_FALLBACK=true make eval-chat-judge            # dev
+GATE_FALLBACK=true make eval-chat-judge-test       # held-out verification, run once
+```
+
+Artifacts: [`chat_dev_20261222T1251.md`](../eval/reports/chat_dev_20261222T1251.md),
+[`chat_test_20261222T1254.md`](../eval/reports/chat_test_20261222T1254.md).
+
+| Metric | Dev strict | Dev fallback | Test strict | Test fallback |
+|---|---:|---:|---:|---:|
+| Answered rate on answerable | 0.400 | **0.467** | 0.333 | **0.436** |
+| Abstain rate on unanswerable | 1.000 | **1.000** | 1.000 | **1.000** |
+| False answers (confident + wrong) | 0 | **0** | 0 | **0** |
+| Faithfulness (LLM judge) | 0.875 | 0.957 | 0.989 | 0.928 |
+| Answers fully faithful | 0.778 | 0.900 | 0.923 | 0.846 |
+| Citation precision | 0.741 | 0.698 | 0.846 | 0.882 |
+| `UNSUPPORTED_CLAIMS` retractions | 13 | 32 | 10 | 31 |
+| Model calls for the split | 31 / 56 | 53 / 56 | 23 / 54 | 48 / 54 |
+| Latency p50 / p95 | 1025 / 6230 ms | 1283 / 17889 ms | 441 / 3475 ms | 1372 / 8227 ms |
+| Judge errors | 0 / 18 | 1 / 20 | 0 / 13 | 4 / 13 |
+
+### Verdict: measured, works, and still **off by default**
+
+1. **Coverage genuinely improves**: +6.7 pp on dev, **+10.3 pp held out**, and the extra
+   answers are grounded - faithfulness *rises* on dev (0.875 → 0.957) because the answers
+   that pass the post-check are well cited.
+2. **Safety does not move**: zero false answers on 26 unanswerable questions across both
+   splits, and abstention recall stays at 1.000. The post-check is doing the work the gate
+   used to do pre-emptively.
+3. **It costs 1.7-2.1x the model calls and 1.6-2.9x p95 latency**, because every refused
+   question now pays for a generation that is often retracted (13 → 32 retractions on dev).
+   On a free tier that also means more provider failures (3 dev / 6 test `UPSTREAM_FAILURE`).
+4. **Held-out faithfulness dips** (0.989 → 0.928) with 4 judge errors in that run - the
+   direction is consistent with "more answers, slightly weaker ones", which is exactly the
+   trade the strict gate was making. A deployment optimising deflection can switch it on;
+   the default stays `false` because the project's stated priority is not guessing.
+
+This is the kind of decision that should be visible rather than baked in: the flag, the
+numbers on both splits, and the reason for the default all ship together.
+
+## 13. Not measured yet
 
 | Item | Why it is still open |
 |---|---|
 | ~~Faithfulness / answer correctness with a real model~~ | **measured in §10**: 0.875 dev / 0.989 held out, with a 3-claim hand audit |
 | ~~Tool-call accuracy (right tool, right arguments)~~ | **measured in §11**: router 1.000/1.000, model 0.900/1.000, zero invented IDs |
 | TTFT with a hosted model | fake stream now measures pipeline TTFT; the hosted run in §10 measures total latency, but SSE + hosted model together is still unmeasured |
-| Gate quality on paraphrase/multi-doc questions | measured and found wanting: 41% of answerable held-out questions escalate. Needs a better relevance signal (W7–W9), not a lower threshold |
+| Gate quality on paraphrase/multi-doc questions | measured and found wanting: 56% of answerable held-out questions escalate. §12 is the measured alternative (fallback recovers 10.3 pp at 2.4x p95) |
 | Cost per query with a hosted model | the §10 run is *unpriced* (`cost_priced: false`) - Gemini has no entry in the price table, so no cost is claimed |
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |
 | Answer correctness vs a reference answer | the dataset has gold *documents*, not gold *answers*; faithfulness is measured, correctness against a human-written answer is not |

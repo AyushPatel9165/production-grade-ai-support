@@ -367,6 +367,28 @@
   </section>
 
   <section>
+    <h2>2d — the coverage experiment, and why it ships off</h2>
+    <p class="lede">The strict gate refuses most answerable questions. So one experiment asks:
+    what if the model answered anyway and the post-check decided? Measured on both splits.</p>
+    <table>
+      <thead><tr><th>Generate-then-verify</th><th>dev strict</th><th>dev fallback</th><th>test strict</th><th>test fallback</th></tr></thead>
+      <tbody>
+        <tr><td>answered rate on answerable</td><td class="num">0.400</td><td class="num best">0.467</td><td class="num">0.333</td><td class="num best">0.436</td></tr>
+        <tr><td>abstain rate on unanswerable</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
+        <tr><td>false answers</td><td class="num best">0</td><td class="num best">0</td><td class="num best">0</td><td class="num best">0</td></tr>
+        <tr><td>faithfulness</td><td class="num">0.875</td><td class="num">0.957</td><td class="num best">0.989</td><td class="num">0.928</td></tr>
+        <tr><td>model calls / split</td><td class="num">31</td><td class="num">53</td><td class="num">23</td><td class="num">48</td></tr>
+        <tr><td>latency p95</td><td class="num">6.2 s</td><td class="num">17.9 s</td><td class="num">3.5 s</td><td class="num">8.2 s</td></tr>
+      </tbody>
+    </table>
+    <div class="note" style="margin-top:18px"><b>The trade, in one line:</b> +10.3 points of
+    coverage held out, zero new false answers, for 2.1× the model calls and 2.9× p95. The flag
+    <code>GATE_FALLBACK</code> ships <code>false</code> because this project would rather
+    escalate than guess — but the numbers are in the repo, so that choice is auditable.
+    <span class="ref">docs/EVALUATION.md §12</span></div>
+  </section>
+
+  <section>
     <h2>3 — end-to-end chat behaviour</h2>
     <table>
       <thead><tr><th>Chat eval · hybrid + gate</th><th>dev (n=56)</th><th>test (n=54)</th></tr></thead>

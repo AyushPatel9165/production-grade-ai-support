@@ -112,6 +112,8 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | Tool-choice accuracy, router / model (test) | — | **1.000 / 1.000** (5 of 6 calls scored) |
 | Invented ticket IDs, model arm | — | **0 / 15 calls** |
 | Cost per query | $0 (local embeddings) | local $0; hosted **unpriced** (`cost_priced: false`) |
+| Coverage with `GATE_FALLBACK=true` (dev / test) | — | **0.467 / 0.436** (strict: 0.400 / 0.333), still 0 false answers |
+| Cost of that coverage | — | 2.1× model calls, 2.9× p95 latency — so it ships **off** |
 
 With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md).
 

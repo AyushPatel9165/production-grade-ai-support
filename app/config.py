@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     # it to stay offline/fast; the gate then falls back to retriever scores and
     # marks the decision `degraded=True`.
     gate_use_cross_encoder: bool = True
+    # Generate-then-verify: when the gate refuses on a *score* reason, still ask the model
+    # and keep the answer only if the post-check passes. Off by default until it is measured
+    # (see docs/EVALUATION.md).
+    gate_fallback: bool = False
 
     # --- auth / limits (Phase 2) ---
     auth_api_keys: str = ""

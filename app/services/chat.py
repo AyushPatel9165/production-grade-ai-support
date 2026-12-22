@@ -90,6 +90,20 @@ class ChatService:
         self.prompt_version = str(settings.prompt_version)
         self._template = load_template(self.prompt_version)
 
+    def _fallback_allowed(self, decision: object, retrieval: object) -> bool:
+        """Is generate-then-verify allowed for this refusal?
+
+        Not allowed when the index itself failed (`degraded`) - a broken retrieval cannot be
+        rescued by a model - and not allowed when the gate refused for a reason that is not
+        about score, e.g. `NO_RESULTS` on an empty index.
+        """
+        if not bool(self.settings.gate_fallback):
+            return False
+        if bool(getattr(retrieval, "degraded", False)):
+            return False
+        reason = str(getattr(decision, "reason", "") or "")
+        return reason in {"LOW_SCORE", "LOW_MARGIN", "LOW_COVERAGE"}
+
     def _route_tool_turn(
         self,
         response: ChatResponse,
@@ -511,16 +525,25 @@ class ChatService:
 
         # 2. grounding gate (abstain before spending a token)
         decision = self.gate.decide(message, retrieval.hits)
+        fallback_used = False
         if not decision.should_answer:
-            # A ticket request is answered by a tool, not by documentation, so it
-            # must not be closed by a documentation gate (ACT-04).
+            # A ticket request is answered by a tool, not by documentation, so it must not be
+            # closed by a documentation gate - and must not be handed to the model either
+            # (ACT-04). Tool routing comes first, before any fallback decision.
             routed = self._route_tool_turn(response, principal, session_id, message, started)
             if routed is not None:
                 return routed
-            self.sessions.append(session_id, principal, "user", message)
-            self.sessions.append(session_id, principal, "assistant", response.answer or "")
-            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
-            return self._abstain(response, str(decision.reason), decision)
+            # Generate-then-verify instead of verify-then-generate: the gate judges
+            # *retrieval*, and cannot know whether a grounded answer existed in a chunk that
+            # scored just under the line. When enabled, the answer is attempted and the
+            # post-check decides - measured, not assumed (docs/EVALUATION.md).
+            if self._fallback_allowed(decision, retrieval):
+                fallback_used = True
+            else:
+                self.sessions.append(session_id, principal, "user", message)
+                self.sessions.append(session_id, principal, "assistant", response.answer or "")
+                response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+                return self._abstain(response, str(decision.reason), decision)
 
         citations = build_citations(retrieval.hits, quote_chars=600)
         history = self.sessions.history(session_id)
@@ -546,6 +569,8 @@ class ChatService:
             "margin": round(decision.margin, 4),
         }
         response.gate = decision.to_dict()
+        if fallback_used:
+            response.gate["fallback"] = True
 
         # 4. tools
         allowed_ticket_ids: list[str] = []
