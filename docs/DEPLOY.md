@@ -136,8 +136,44 @@ with pgvector, run `ingest` once as a release command, and set `AUTH_API_KEYS`,
 | `/` returns JSON instead of the home page | image tag | old image: the UI ships as package data (`app/api/static`) since v0.3 |
 | `CONFIRMATION_EXPIRED` | replica count | tokens are in-process (§5) |
 
-Logs are JSON-free text with `request_id`, route, status and latency per request —
-enough to correlate a user report without a tracing backend.
+Logs are one JSON object per line with `request_id`, route, status and latency per request,
+and every pipeline stage opens a span (`trace_id`, `span_id`, `parent_id`, `duration_ms`) in
+the `app.spans` logger - enough to follow one turn across retrieve → gate → generate →
+post-check without a tracing backend.
+
+### 7.1 Customer data retention on a public demo
+
+If the demo accepts tickets, it collects strangers' half-written problem descriptions. Two
+commands exist for that, and one cron job should call the second:
+
+| what | how |
+|---|---|
+| inspect what would be deleted | `pgais reset-demo --dry-run` |
+| delete tickets/audit/idempotency, keep the index | `pgais reset-demo` (or `scripts/nightly_reset.py`) |
+
+```cron
+# /etc/cron.d/pgais-demo
+17 3 * * *  cd /srv/pgais && pgais reset-demo >> /var/log/pgais-reset.log 2>&1
+```
+
+The command prints the index counts before and after and exits non-zero if the chunk count
+changed - a reset that breaks the demo is worse than no reset. `--keep-days` is deliberately
+unimplemented: it exits 2 rather than guessing at retention SQL for a backend it cannot see.
+
+### 7.2 Operator endpoints added with the last pass
+
+| endpoint | scope | what it is for |
+|---|---|---|
+| `GET /v1/ops/audit?limit=` | admin | every tool invocation with its phase, outcome and a sha256 of the arguments (never the text) |
+| `POST /v1/summary` | chat | deterministic handoff summary: symptoms, steps already tried, evidence, suggested P0/P1/P2 |
+| `GET /v1/admin/documents` | admin | what is actually indexed, including retired pages |
+| `POST /v1/admin/documents` | admin | write one Markdown page into the corpus and index it (path-checked against the corpus root) |
+| `POST /v1/admin/documents/{id}/retire` · `/restore` | admin | soft-delete and un-delete without destroying anything |
+| `POST /v1/chat` + `Idempotency-Key` | chat | retries return the first answer (`idempotent_replay: true`) instead of a second ticket; a different body under the same key is a `409 IDEMPOTENCY_CONFLICT` |
+
+Quality is a scheduled job, not a memory: `.github/workflows/eval-nightly.yml` runs the
+retrieval, safety and chat evals nightly and `scripts/check_eval_floors.py` fails the build if
+any of ten gated metrics drops below its floor.
 
 ## 8. What is deliberately not here
 
