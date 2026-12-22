@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 254 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 258 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -105,6 +105,11 @@ The open items are not scattered: they are **observability depth** (no dashboard
 sampling policy), **ingestion variants** (PDF, soft-delete reconciliation), **feedback
 capture**, and **operational verification** (clean-machine compose run, Postgres-down
 readiness). Each row names its gap in one line.
+
+Non-functional requirements (PRD §9/§10) and the nine PRD §11 quality targets are checked
+against measured numbers in `docs/QUALITY-TARGETS.md`, including the ones we miss. The PRD's
+v1.0 snapshot is archived at `docs/PRD-v1.0.md`; `docs/PRD.md` (v1.1) is a strict superset of
+its 73 ids and `tests/test_prd_versions.py` keeps it that way.
 
 Filled **only** from committed artifacts in `eval/reports/`. Until a run exists, values stay `not yet measured` — estimates are not published.
 
@@ -254,7 +259,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **254 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **258 tests**; ruff + ruff format + mypy + CI
 
 **Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
 
@@ -279,7 +284,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
-tests/          254 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          258 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration

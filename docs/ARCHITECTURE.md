@@ -164,7 +164,7 @@ docker compose                     managed (Render/Railway/Fly)
 └─ langfuse (optional profile)
 ```
 
-Startup: validate config → run migrations → assert index present (`/readyz` fails fast with a clear message if not) → serve. Rollback = previous image tag + env-only config changes (PRD §22).
+Startup: validate config → create the SQLite schema idempotently (`CREATE TABLE IF NOT EXISTS`; no Alembic yet, see `docs/QUALITY-TARGETS.md` §2) → assert an index is present (`/readyz` fails fast with a clear message if not) → serve. Rollback = previous image tag + env-only config changes (PRD §22).
 
 ## 7. Architecture decisions
 
