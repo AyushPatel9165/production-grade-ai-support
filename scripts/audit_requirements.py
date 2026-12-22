@@ -100,7 +100,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     ),
     "ANS-09": (DONE, "postcheck citation recall", ""),
     "ANS-10": (DONE, "app/core/postcheck.py", "unsupported sentences -> retract"),
-    "ANS-11": (DONE, "gate config + reason codes", ""),
+    "ANS-11": (
+        DONE,
+        "gate config + reason codes; escalation ceiling measured in EVALUATION §17",
+        "",
+    ),
     "ANS-12": (DONE, "server-side authority in registry", ""),
     "ANS-13": (DONE, "temperature 0, eval profile", ""),
     "ANS-14": (

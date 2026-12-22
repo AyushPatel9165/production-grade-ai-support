@@ -476,7 +476,7 @@ from the response body?`, `How do I cancel a subscription and get a prorated ref
 | Tool accuracy on longer, multi-intent messages | §11 uses 16 one-intent cases; "open a ticket and then escalate it" is untested |
 | High-risk detection on paraphrase | §13 matches 13/13 written cases; "the money left my account twice" is not covered by the current rules |
 
-## 12. Chunk size and k ablations (measured, 2026-12-22)
+## 15. Chunk size and k ablations (measured, 2026-12-22)
 
 One configuration cannot distinguish a property of the system from a property of a knob.
 `eval/ablate.py` re-indexes the same corpus from scratch at three chunk targets and scores
@@ -508,7 +508,7 @@ Caveats, copied from the artifact: chunk size and k are swept independently (the
 interaction is not modelled), and the test split is not read here - the sweep is a design
 check on dev, not a held-out result.
 
-## 13. Query expansion - evaluated, not enabled (RET-12, measured 2026-12-22)
+## 16. Query expansion - evaluated, not enabled (RET-12, measured 2026-12-22)
 
 RET-12 asks for multi-query expansion *only if evaluation shows a measurable gain*, so it was
 measured. The implementation is pseudo-relevance feedback (RM3-lite): retrieve once, take the
@@ -553,3 +553,59 @@ follow-up, not a silent flag flip.
 **Verdict:** implemented, measured on both splits, **not enabled**; RET-12 satisfied by the
 measurement it asked for. Artifacts: `eval/reports/expansion_dev_20261222T1834.json`,
 `eval/reports/expansion_test_20261222T1834_confirm.json`.
+
+## 17. The abstention ceiling is the signal, not the threshold - measured (ANS-11, W9, 2026-12-22)
+
+§8–§9 recorded one number as the project's open problem: the gate escalates **41% of answerable
+held-out questions** while never answering an unanswerable one, and the claim written down was
+that closing that gap *needs a better relevance signal, not a lower threshold*. A claim like
+that is worth testing rather than restating, so `eval/gate_v2.py` computes four candidate signals
+in one retrieval pass and sweeps decision rules built from them:
+
+| signal | what it is | why it might help |
+|---|---|---|
+| `top1_5` | max cross-encoder score over the top 5 chunks (shipped) | the baseline |
+| `top1_10` | the same over a wider window | evidence for paraphrased questions may be ranked 6–10 and never scored |
+| `mean3` | mean of the top-3 cross-encoder scores | evidence *mass* rather than a single peak |
+| `lex` | share of the query's content words in the winning chunk | cheap, lexical, independent of the cross-encoder |
+
+Answered rate below is on answerable questions; "false answers" is answered unanswerable
+questions. Rule names are the artifact's own.
+
+| rule | dev (n=45) | false ans | held-out (n=39) | false ans |
+|---|---:|---:|---:|---:|
+| **`shipped`** (`top1_5 >= 0 & margin >= 0.25`) | .689 | 0 | .590 | 0 |
+| `top1_10 >= 0 & margin >= 0.25` | .711 | 0 | .590 | 0 |
+| `top1_10 >= 0 & margin >= 0` | .778 | **1** | .641 | 0 |
+| `mean3 >= 0.5 & top1_10 >= 0` | .533 | 0 | .359 | 0 |
+| `shipped \| (mean3 >= 1.0 & lex >= 0.5)` | **.733** | 0 | **.615** | 0 |
+| `top1_10 >= 1 & lex >= 0.5` | .422 | **1** | .410 | 0 |
+
+With query expansion on (the RET-12 recipe) the shipped rule gets *worse* on held-out data
+(.590 → .564) and the best corroboration rule lands at .711/.615 - the same shape.
+
+**What this shows.** Every rule that buys answered rate by lowering a threshold buys a false
+answer with it (`top1_10 >= 0 & margin >= 0`, `top1_10 >= 1 & lex >= 0.5`). The one rule that
+gains on both splits without a single false answer - corroborating a weak cross-encoder peak with
+lexical overlap - gains **+2 questions on dev and +1 on held-out**. Eight rules were tried on 84
+questions; a gain that size is what chance produces. Widening the scoring window to ten chunks
+buys +1 question on dev and exactly nothing on held-out, for five extra cross-encoder pairs per
+request.
+
+**Verdict: measured, not enabled.** The thresholds stay where §8 put them, and the stated
+follow-up is now the measured requirement: a dev set of ≥300 questions before any of these rules
+is allowed to become a default, because at n=45 a 2-question difference cannot distinguish a real
+effect from noise. What the experiment does establish is that the ceiling is not a tuning
+artefact: the signal the gate uses today is already the best of the four candidates on held-out
+data, and the losses are concentrated in paraphrased and multi-document questions, which is a
+retrieval/representation problem rather than a decision-boundary one.
+
+**Guardrails.** `tests/test_gate_signals.py` pins the experiment's `shipped` baseline to
+`GroundingGate`'s actual decision across a 35-point grid (an experiment whose baseline is a
+lookalike measures nothing), checks that every committed artifact matches its question count and
+recomputes the shipped row from its own rows, asserts the dev and held-out rows are disjoint, and
+fails if anyone flips a gate default without revisiting this section.
+
+Artifacts: `eval/reports/gate_v2_dev_20261222T1951.{json,md}`,
+`eval/reports/gate_v2_test_20261222T1951.{json,md}`, plus the expansion variants
+`gate_v2_dev_20261222T1952` and `gate_v2_test_20261222T1953`.

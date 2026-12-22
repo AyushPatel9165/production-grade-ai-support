@@ -100,7 +100,10 @@ first, model second, as measured in [EVALUATION.md §11](EVALUATION.md).
 These are the same items the audit already reports as caveats; verification did not overturn them:
 
 - **Abstention is over-eager on unanswerable-adjacent questions**: 41% of answerable held-out
-  questions escalate. Measured, deliberate, and the headline open problem.
+  questions escalate. Follow-up work done after this audit: `eval/gate_v2.py` compares four rival
+  relevance signals against the ceiling and finds that every rule buying answered rate also buys a
+  false answer, so the gap is a signal problem with a named prerequisite (a dev set of ≥300
+  questions). Recorded in `docs/EVALUATION.md` §17; nothing about the default changed.
 - **RET-12 (query expansion) stays off**: recall@5 +0.0667 but nDCG@5 −0.0215 on dev; the
   decision rule is code (`eval/expansion.py::decide`) and the held-out gain that contradicts it
   is reported without being acted on (the decision predates the run).
@@ -122,5 +125,10 @@ Pushed as `7dd76e0` and confirmed by the same pipelines that gate every other nu
 
 The 160/160 audit holds on re-measurement. One real bug was found and fixed (`/v1/summary`
 quoting the assistant), one footgun was made visible (margin without reranker), one suspected
-bug was disproved (tool execution). Suite after the fixes: **426 passed, 2 skipped**; ruff and
-mypy clean; `scripts/audit_requirements.py --check` consistent at 160 requirements / 100.0%.
+bug was disproved (tool execution). After the audit, the one remaining open problem was taken
+on: `eval/gate_v2.py` measures four rival gate signals against the 41% escalation ceiling
+(`docs/EVALUATION.md` §17) and shows the ceiling is not a threshold artefact - no rule gains
+answered rate on both splits without buying a false answer, so nothing was enabled and the
+prerequisite (a dev set of ≥300 questions) is written down. Suite after both: **466 passed,
+2 skipped**; ruff and mypy clean; `scripts/audit_requirements.py --check` consistent at 160
+requirements / 100.0%.

@@ -38,7 +38,7 @@ Paths below are the **shipped** layout; the PRD's planned names are noted where 
 | Adapters | `app/llm/` | `LLMClient` protocol + `openai`, `ollama`, `mock` | §10.6, D7 |
 | Adapters | `app/embed/` | local ONNX embeddings + `hash` embedder for tests | `RET-02` |
 | Adapters | `app/retrieval/rerank.py` | local cross-encoder; also the gate's relevance scorer | D4 |
-| Eval | `eval/run.py`, `eval/gate.py`, `eval/chat_eval.py` | retrieval, gate calibration, chat-level metrics | §14 |
+| Eval | `eval/run.py`, `eval/gate.py`, `eval/gate_v2.py`, `eval/chat_eval.py` | retrieval, gate calibration, rival gate signals, chat-level metrics | §14 |
 
 Dependency rule: `api → services → core → (interfaces)` and `adapters` implement those interfaces. `core/` must not import `adapters/` or any provider SDK.
 

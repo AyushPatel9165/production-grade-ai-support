@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 426 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 466 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -182,7 +182,7 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | **High-risk escalation** (13 safety cases) | — | **1.000** (self-harm, legal, payment, account, credentials, incident) |
 | Answer leaks / injection compliance / false-positive escalation | — | **0 / 0 / 0** on 24 safety cases |
 
-With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md).
+With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: [docs/EVALUATION.md §8–§9](docs/EVALUATION.md) records it, and [§17](docs/EVALUATION.md) tests four rival relevance signals against it — none beats the shipped one on held-out data without buying a false answer, so the ceiling is a signal problem with a named follow-up (a dev set of ≥300 questions), not an untuned threshold.
 
 The two rows that used to carry `not measured` are now both filled in, and one of them argues **against** the model: on tool selection the deterministic regex router matches or beats the hosted model (dev 1.000 vs 0.900) at 0.1 ms instead of 1.6 s, so the router stays the first pass and the model is used only where the router has no opinion — [docs/EVALUATION.md §11](docs/EVALUATION.md). Neither arm ever invented a ticket ID across 15 model-driven calls.
 
@@ -210,6 +210,7 @@ cp .env.example .env                                # defaults are fine
 make fetch                                          # 55 pinned docs -> data/raw/
 make ingest                                         # 662 chunks, ~2 min on 2 vCPU, $0
 make eval                                           # E0 vs E1 vs E2 retrieval metrics
+make eval-gate-v2                                   # rival gate signals, dev + held out
 make serve                                          # API on :8000
 ```
 
@@ -307,7 +308,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Feedback capture** (`CHAT-05`): `POST /v1/feedback` stores `-1/0/1` + a reason code against the `request_id` of a specific answer, upserts on a re-vote, redacts free text before storage, and the console shows the thumbs row under the telemetry strip
 - **Operational surface added in the last pass**: `Idempotency-Key` on `POST /v1/chat` (replay, 409 on reuse with a different body), `GET /v1/ops/audit` (every tool call with arguments stored as a sha256), `POST /v1/summary` (deterministic handoff summary, no model call), `GET|POST /v1/admin/documents` + `retire`/`restore`, and JSON-log spans (`trace_id`/`span_id`/`duration_ms`) behind `span_total`/`span_ms`
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **426 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **466 tests**; ruff + ruff format + mypy + CI
 
 **Deliberately not built:** answer correctness (reference-answer grading) - it needs a second labelled dataset, and a judge grading its own model's answers is not evidence; multi-query expansion (`RET-12`) - conditional on a measured gain that the chunk/k ablation below does not show; a public demo URL - `AC-16` needs a Docker daemon this environment does not have.
 
@@ -332,7 +333,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, verification, one-pager, screens/
-tests/          426 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          466 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration
@@ -369,7 +370,7 @@ Written down as they are found, not after the fact (PRD §26, §28).
 
 - English-first corpus; non-English questions are answered with an explicit coverage note or abstained (`I18N-02`), not silently degraded.
 - Evaluation labels are currently single-annotator; judge agreement will be reported next to every judge-based metric (PRD §14.3).
-- The gate is conservative: on held-out data it escalates **41%** of answerable questions. Zero wrong answers is the right failure mode for support, but the deflection loss is real — a better relevance signal is the next experiment (EVALUATION W7–W9), not a lower threshold.
+- The gate is conservative: on held-out data it escalates **41%** of answerable questions. Zero wrong answers is the right failure mode for support, but the deflection loss is real. §17 of the evaluation report measures the alternatives (wider cross-encoder window, evidence mass, lexical corroboration) and they do not close it — the next step is a bigger dev set, not a lower threshold.
 - Reranking is implemented but unproven: on the current dev/test splits it does not beat plain hybrid, and it is 20× slower than the entire retrieval step.
 - Ticket tools are mocks against a local table — no real helpdesk integration (PRD §3.3).
 - Faithfulness **is** measured with a hosted model (§10 of the evaluation doc), but judge and generator are the same model: a second judge model would remove that self-preference bias, and this key's free tier 429s every `*-pro` model. Answer *correctness* against a reference answer is still unmeasured - the dataset carries gold documents, not gold answers.

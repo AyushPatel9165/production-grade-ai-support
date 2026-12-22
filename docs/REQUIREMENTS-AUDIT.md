@@ -79,7 +79,7 @@ _None._
 | ANS-08 | P1 | Generate structured ticket summaries. | **DONE** | `/v1/summary + app/core/summary.py (deterministic, no model call)` | assembled from the session, not generated |
 | ANS-09 | P0 | *(v1.1)* Every substantive sentence MUST carry at least one inline citation marker that resolves | **DONE** | `postcheck citation recall` | - |
 | ANS-10 | P0 | *(v1.1)* Post-generation validation: drop or regenerate sentences whose claims are unsupported b | **DONE** | `app/core/postcheck.py` | unsupported sentences -> retract |
-| ANS-11 | P0 | *(v1.1)* Abstention policy MUST be explicit and configurable (pre-generation gate on rerank scor | **DONE** | `gate config + reason codes` | - |
+| ANS-11 | P0 | *(v1.1)* Abstention policy MUST be explicit and configurable (pre-generation gate on rerank scor | **DONE** | `gate config + reason codes; escalation ceiling measured in EVALUATION §17` | - |
 | ANS-12 | P0 | *(v1.1)* Model must be instructed it cannot set ticket IDs, customer IDs, statuses, priorities,  | **DONE** | `server-side authority in registry` | - |
 | ANS-13 | P0 | *(v1.1)* Deterministic generation for evaluation: `temperature=0` (or provider equivalent) under | **DONE** | `temperature 0, eval profile` | - |
 | ANS-14 | P1 | *(v1.1)* Refuse and escalate on sensitive intents (billing disputes, account deletion, legal/sec | **DONE** | `app/core/sensitive.py routes 6 high-risk categories to the SAFETY path` | rule-based, not a learned classifier |
