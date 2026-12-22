@@ -201,9 +201,11 @@ Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Dock
 Ships as a container: `make docker-build && make docker-up` builds one multi-stage image that runs
 as uid 10001 and reuses it for the API *and* the ingester (`docker/entrypoint.sh`), with
 healthcheck-gated `depends_on` in [`docker-compose.yml`](docker-compose.yml). CI builds the image with
-`WITH_EXTRAS=0`, boots it, and asserts `/healthz` is 200, an unauthenticated `/v1/chat` is 401, and
-an authenticated call answers; `tests/test_deploy_assets.py` pins non-root, the healthcheck body,
-healthcheck-gated dependencies and the absence of baked secrets. Runbook and known limits:
+`WITH_EXTRAS=0` and boots it; `make docker-smoke` performs the same boot check locally (`/healthz`,
+the three UI pages, a 401 without a key, an answered chat with one). The CI job that automates that
+check is committed but **not pushed yet** — it edits a workflow file, which needs a token with the
+`workflow` scope (`pending-ci-docker-job.patch` in the working tree). `tests/test_deploy_assets.py`
+pins non-root, the healthcheck body, healthcheck-gated dependencies and the absence of baked secrets. Runbook and known limits:
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## What works today
