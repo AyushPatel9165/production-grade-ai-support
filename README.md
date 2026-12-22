@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 3.3 — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 156 tests ship with it. No metric is published here without a committed artifact behind it.
+**Status:** Phase 3.3 — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 180 tests ship with it. No metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -220,7 +220,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **156 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **180 tests**; ruff + ruff format + mypy + CI
 
 **Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
 
@@ -245,8 +245,36 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
-tests/          156 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          180 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
+
+## Secrets & configuration
+
+Configuration is environment-only (12-factor): `app/config.py` reads validated settings from
+env vars, `.env` is a local convenience, `.env.example` documents every variable with **empty**
+values. Nothing sensitive is ever in the repo, and that is enforced rather than hoped for:
+
+| Control | Where | What it stops |
+|---|---|---|
+| `.gitignore` (`**.env` family, `*.pem`, `*.key`, `id_rsa*`, `credentials.json`, `.netrc`, `*.db`, `data/raw`, `data/index`) | repo root | a key, a dump or a fetched corpus being committed |
+| `.dockerignore` (same secret patterns) | repo root | a secret baked into an image layer, where `rm` no longer helps |
+| `tests/test_secrets_hygiene.py` (**23 tests**) | CI | a `.gitignore` line quietly disappearing, a provider-shaped string in the tree, a non-empty value in `.env.example`, a key appearing in startup logs, and any `.env` that was ever added to history |
+| `.pre-commit-config.yaml` | local | the same mistakes before they become commits (`detect-private-key`, `detect-aws-credentials`, `block-dotenv`) |
+| gitleaks | CI | provider-shaped credentials anywhere in the diff |
+| `pip-audit` | CI | known CVEs in the dependency set |
+
+```bash
+cp .env.example .env          # fill in locally; .env is git-ignored
+make keys KEY=<random> SCOPES="chat ticket"   # prints the hash for AUTH_API_KEYS
+make secrets                  # run the hygiene suite on its own
+```
+
+`AUTH_API_KEYS` stores **sha256 hashes**, never keys — a database or log leak does not hand anyone
+a working credential. `APP_ENV=prod` refuses to start with an empty key table, so "no auth" cannot
+be a production default.
+
+> If a key has ever been pasted into a chat, an issue or a commit, rotate it. Deleting the commit
+> is not a fix — forks, clones and CI caches keep it alive.
 
 ## Known limitations
 

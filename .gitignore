@@ -1,22 +1,47 @@
 
-# ---------- project specific ----------
+# ============================================================================
+# Secrets - nothing here may ever reach GitHub.
+# `.env` holds real keys, tokens and DSNs; only `.env.example` (empty values)
+# is tracked. Everything below is belt-and-braces: the same patterns are
+# enforced by tests/test_secrets_hygiene.py, by gitleaks in CI, and by the
+# pre-commit hooks in .pre-commit-config.yaml.
+# ============================================================================
 .env
 .env.*
+.envrc
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+**/service-account*.json
+**/credentials.json
+**/.netrc
+**/.npmrc
+**/.pypirc
+**/secrets.toml
+**/.streamlit/secrets.toml
+kubeconfig*
+.aws/
+.gcp/
+.ssh/
+
+# ---------- project specific ----------
 data/raw/
+data/index/
 eval/reports/local_*
 *.sqlite3
 *.db
+*.db-wal
+*.db-shm
+*.log
 *.patch
 .DS_Store
 .sandbox/
-
-# --- generated / local only ---
-data/index/
-*.db
-*.db-wal
-*.db-shm
-
 
 # --- python / tooling caches ---
 __pycache__/

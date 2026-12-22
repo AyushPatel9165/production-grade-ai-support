@@ -90,6 +90,9 @@ docker-down:  ## stop the stack (volumes survive)
 docker-clean:  ## stop and delete volumes (drops the index and the model cache)
 	docker compose down -v
 
+secrets:  ## secret hygiene only: .gitignore coverage, no keys in the tree, no leak in logs
+	$(PY) -m pytest tests/test_secrets_hygiene.py -q
+
 check: lint type test  ## everything CI runs
 
 clean:  ## remove local index and fetched corpus

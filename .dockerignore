@@ -9,9 +9,24 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+# Secrets never enter the build context - a key baked into a layer survives
+# `rm` in the container and ships to every registry that pulls the image.
 .env
 .env.*
+.envrc
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+**/credentials.json
+**/service-account*.json
+**/.netrc
+**/.pypirc
+kubeconfig*
 data/raw/
 data/index/
 eval/reports/*.json

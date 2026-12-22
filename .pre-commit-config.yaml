@@ -1,0 +1,42 @@
+# Local safety net so a secret is caught *before* it is committed.
+# CI runs the same class of checks (gitleaks + tests/test_secrets_hygiene.py);
+# this file only exists so the failure happens on the developer's machine.
+#
+#   pip install pre-commit && pre-commit install
+#
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: detect-private-key
+      - id: detect-aws-credentials
+        args: ["--allow-missing-credentials"]
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]        # screenshots are ~650 KB; a leaked dump is not
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+        exclude: \.(png|db|sqlite3)$
+      - id: trailing-whitespace
+        args: ["--markdown-linebreak-ext=md"]
+
+  # The one rule that matters most in this repo: `.env` never travels.
+  - repo: local
+    hooks:
+      - id: block-dotenv
+        name: block .env files (secrets stay local)
+        entry: bash -c 'for f in "$@"; do case "$(basename "$f")" in .env.example) ;; .env|.env.*|*.env) echo "refusing to commit $f - secrets belong in the environment, not the repo"; exit 1;; esac; done'
+        language: system
+        pass_filenames: true
+
+      - id: block-secret-shaped-strings
+        name: block provider-shaped keys (sk-, ghp_, AKIA, xox)
+        entry: bash -c 'grep -nIE "(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})" "$@" && exit 1 || exit 0'
+        language: system
+        pass_filenames: true
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
