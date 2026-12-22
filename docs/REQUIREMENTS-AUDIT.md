@@ -13,14 +13,14 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 135 |
+| DONE | 136 |
 | PARTIAL | 18 |
-| MISSING | 5 |
+| MISSING | 4 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **90.0%** |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **90.6%** |
 | P0 done | 113 / 121 |
-| P1 done | 21 / 34 |
+| P1 done | 22 / 34 |
 
 ## Open P0 items
 
@@ -149,7 +149,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | KB-12 | P0 | *(v1.1)* Normalisation: unicode NFKC, whitespace collapse, boilerplate/nav/footer removal for HT | **DONE** | `app/core/text.py` | - |
 | KB-13 | P1 | *(v1.1)* Corpus provenance: every source file recorded with origin URL, license, fetch date, and | **DONE** | `data/corpus.yaml + data/SOURCES.md` | origin, MIT licence, ref per source |
 | KB-14 | P0 | *(v1.1)* Ingestion MUST be idempotent and resumable, and MUST emit a machine-readable report (ad | **DONE** | `ingest report JSON + idempotency test` | - |
-| KB-15 | P1 | *(v1.1)* Deleted or updated documents MUST be reconciled: stale chunks removed (soft delete + `i | **MISSING** | `-` | no soft delete / is_current reconciliation |
+| KB-15 | P1 | *(v1.1)* Deleted or updated documents MUST be reconciled: stale chunks removed (soft delete + `i | **DONE** | `is_current + retired_at in both stores, reconcile on ingest, tests/test_reconcile.py` | postgres path mirrored but not exercised in CI (integration job blocked) |
 | OBS-01 | P0 | Use structured application logs. | **DONE** | `app/core/observability.py JsonFormatter` | one JSON object per line |
 | OBS-02 | P0 | Record request IDs for important operations. | **DONE** | `request_id` | - |
 | OBS-03 | P0 | Trace retrieval, generation, and tool execution. | PARTIAL | `per-stage latency in the response` | no spans in the log stream |

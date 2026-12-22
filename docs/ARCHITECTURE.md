@@ -154,6 +154,8 @@ eval_datasets 1─n eval_runs 1─n eval_results
 
 Key invariants: `chunks.embedding_model` must equal the configured model at query time (mixed-index queries are refused); `tickets.idempotency_key` is unique; `tickets.customer_id` comes from the authenticated principal only (`ACT-10`).
 
+**Deletion is soft (`KB-15`).** `documents` and `chunks` carry `is_current` + `retired_at`; every read path filters `is_current`, and ingestion retires what the corpus no longer produces (a deleted file, or the tail of a shortened document). Nothing is hard-deleted, so a wrong delete is reversible and the old wording stays auditable. Both backends add the columns to an existing schema on open, which is the whole migration story until Alembic arrives (see `docs/QUALITY-TARGETS.md` §2).
+
 ## 6. Deployment topology
 
 ```

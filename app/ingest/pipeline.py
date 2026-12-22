@@ -33,6 +33,7 @@ class DocReport:
     chunks: int
     added: int
     skipped: int
+    retired: int
     tokens: int
 
 
@@ -44,6 +45,8 @@ class IngestReport:
     chunks_total: int = 0
     chunks_added: int = 0
     chunks_skipped: int = 0
+    chunks_retired: int = 0
+    docs_retired: int = 0
     tokens_total: int = 0
     duration_ms: float = 0.0
     embed_model: str = ""
@@ -169,11 +172,15 @@ def ingest_corpus(
             ]
             added += store.upsert_chunks(records, vectors)
 
+        # KB-15: a document that shrank leaves chunks behind, and a retired chunk that stays
+        # retrievable is a citation to a paragraph that no longer exists.
+        retired = store.retire_stale_chunks(doc_id, {d.content_hash for d in drafts})
         tokens = sum(d.token_count for d in drafts)
         report.docs_indexed += 1
         report.chunks_total += len(drafts)
         report.chunks_added += added
         report.chunks_skipped += len(drafts) - added
+        report.chunks_retired += retired
         report.tokens_total += tokens
         report.per_doc.append(
             DocReport(
@@ -181,10 +188,18 @@ def ingest_corpus(
                 chunks=len(drafts),
                 added=added,
                 skipped=len(drafts) - added,
+                retired=retired,
                 tokens=tokens,
             )
         )
 
+    # KB-15: files deleted from the corpus are retired, not ignored - otherwise a question
+    # keeps being "answered" from a page an operator already removed. `reset=True` wipes the
+    # store first, so nothing can be orphaned on that path.
+    if not reset:
+        retired_docs = store.reconcile_documents(set_id, {d.doc_id for d in report.per_doc})
+        report.docs_retired = len(retired_docs)
+        report.chunks_retired += sum(retired_docs.values())
     store.set_index_meta(
         {
             "set_id": set_id,

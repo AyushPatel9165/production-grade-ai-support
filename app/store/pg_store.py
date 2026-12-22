@@ -41,7 +41,9 @@ CREATE TABLE IF NOT EXISTS documents (
     url          TEXT NOT NULL DEFAULT '',
     doc_version  TEXT NOT NULL DEFAULT '',
     content_hash TEXT NOT NULL,
-    ingested_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    ingested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    is_current   BOOLEAN NOT NULL DEFAULT true,
+    retired_at   TIMESTAMPTZ
 );
 CREATE TABLE IF NOT EXISTS chunks (
     chunk_id        TEXT PRIMARY KEY,
@@ -57,6 +59,8 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding_model TEXT NOT NULL,
     chunker_version INTEGER NOT NULL DEFAULT 1,
     embedding       vector({dim}) NOT NULL,
+    is_current      BOOLEAN NOT NULL DEFAULT true,
+    retired_at      TIMESTAMPTZ,
     tsv             tsvector GENERATED ALWAYS AS (
                         to_tsvector('english', section_path || ' ' || text)
                     ) STORED,
@@ -125,6 +129,17 @@ class PgStore:
         self._conn = psycopg.connect(dsn, autocommit=True)
         with self._conn.cursor() as cur:
             cur.execute(_DDL.format(dim=int(dim)))
+            # Same reasoning as the SQLite backend: CREATE TABLE IF NOT EXISTS leaves an old
+            # table alone, so the flag is added explicitly for indexes built before KB-15.
+            for table in ("documents", "chunks"):
+                cur.execute(
+                    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "
+                    "is_current BOOLEAN NOT NULL DEFAULT true"
+                )
+                cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ")
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS idx_chunks_current ON chunks(chunk_id) WHERE is_current"
+            )
 
     def reset(self) -> None:
         with self._conn.cursor() as cur:
@@ -139,7 +154,8 @@ class PgStore:
                    ON CONFLICT (doc_id) DO UPDATE SET
                      title=EXCLUDED.title, source_path=EXCLUDED.source_path,
                      url=EXCLUDED.url, doc_version=EXCLUDED.doc_version,
-                     content_hash=EXCLUDED.content_hash""",
+                     content_hash=EXCLUDED.content_hash,
+                     is_current=true, retired_at=NULL""",
                 (
                     doc.doc_id,
                     doc.set_id,
@@ -181,21 +197,68 @@ class PgStore:
                    ON CONFLICT (chunk_id) DO UPDATE SET
                      text=EXCLUDED.text, section_path=EXCLUDED.section_path,
                      heading=EXCLUDED.heading, token_count=EXCLUDED.token_count,
-                     content_hash=EXCLUDED.content_hash, embedding=EXCLUDED.embedding""",
+                     content_hash=EXCLUDED.content_hash, embedding=EXCLUDED.embedding,
+                     is_current=true, retired_at=NULL""",
                 rows,
             )
         return len(rows)
 
     def existing_hashes(self, doc_id: str) -> set[str]:
         with self._conn.cursor() as cur:
-            cur.execute("SELECT content_hash FROM chunks WHERE doc_id = %s", (doc_id,))
+            cur.execute(
+                "SELECT content_hash FROM chunks WHERE doc_id = %s AND is_current", (doc_id,)
+            )
             return {r[0] for r in cur.fetchall()}
+
+    def retire_stale_chunks(self, doc_id: str, keep_hashes: set[str]) -> int:
+        """Flag chunks a re-ingested document no longer produces (KB-15)."""
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chunks SET is_current=false, retired_at=now() "
+                "WHERE doc_id = %s AND is_current AND NOT (content_hash = ANY(%s))",
+                (doc_id, list(keep_hashes)),
+            )
+            return int(cur.rowcount or 0)
+
+    def retire_document(self, doc_id: str) -> int:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chunks SET is_current=false, retired_at=now() "
+                "WHERE doc_id = %s AND is_current",
+                (doc_id,),
+            )
+            retired = int(cur.rowcount or 0)
+            cur.execute(
+                "UPDATE documents SET is_current=false, retired_at=now() WHERE doc_id = %s",
+                (doc_id,),
+            )
+        return retired
+
+    def reconcile_documents(self, set_id: str, live_doc_ids: set[str]) -> dict[str, int]:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT doc_id FROM documents "
+                "WHERE set_id = %s AND is_current AND NOT (doc_id = ANY(%s)) ORDER BY doc_id",
+                (set_id, sorted(live_doc_ids)),
+            )
+            orphaned = [str(r[0]) for r in cur.fetchall()]
+        return {doc_id: self.retire_document(doc_id) for doc_id in orphaned}
 
     def counts(self) -> dict[str, int]:
         with self._conn.cursor() as cur:
-            cur.execute("SELECT (SELECT count(*) FROM documents), (SELECT count(*) FROM chunks)")
-            docs, chunks = cur.fetchone()  # type: ignore[misc]
-        return {"documents": int(docs), "chunks": int(chunks)}
+            cur.execute(
+                "SELECT (SELECT count(*) FROM documents WHERE is_current),"
+                "       (SELECT count(*) FROM chunks WHERE is_current),"
+                "       (SELECT count(*) FROM documents WHERE NOT is_current),"
+                "       (SELECT count(*) FROM chunks WHERE NOT is_current)"
+            )
+            docs, chunks, docs_retired, chunks_retired = cur.fetchone()  # type: ignore[misc]
+        return {
+            "documents": int(docs),
+            "chunks": int(chunks),
+            "documents_retired": int(docs_retired),
+            "chunks_retired": int(chunks_retired),
+        }
 
     def set_index_meta(self, meta: dict[str, object]) -> None:
         with self._conn.cursor() as cur:
@@ -216,7 +279,7 @@ class PgStore:
             cur.execute(
                 f"""SELECT {_COLS}, 1 - (c.embedding <=> %s::vector) AS score
                     FROM chunks c JOIN documents d ON d.doc_id = c.doc_id
-                    WHERE c.embedding_model = %s
+                    WHERE c.embedding_model = %s AND c.is_current
                     ORDER BY c.embedding <=> %s::vector
                     LIMIT %s""",
                 (lit, model, lit, top_k),
@@ -229,7 +292,7 @@ class PgStore:
             cur.execute(
                 f"""SELECT {_COLS}, ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) AS score
                     FROM chunks c JOIN documents d ON d.doc_id = c.doc_id
-                    WHERE c.tsv @@ plainto_tsquery('english', %s)
+                    WHERE c.tsv @@ plainto_tsquery('english', %s) AND c.is_current
                     ORDER BY score DESC
                     LIMIT %s""",
                 (query, query, top_k),

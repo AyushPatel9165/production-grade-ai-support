@@ -58,7 +58,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "KB-12": (DONE, "app/core/text.py", ""),
     "KB-13": (DONE, "data/corpus.yaml + data/SOURCES.md", "origin, MIT licence, ref per source"),
     "KB-14": (DONE, "ingest report JSON + idempotency test", ""),
-    "KB-15": (MISSING, "-", "no soft delete / is_current reconciliation"),
+    "KB-15": (
+        DONE,
+        "is_current + retired_at in both stores, reconcile on ingest, tests/test_reconcile.py",
+        "postgres path mirrored but not exercised in CI (integration job blocked)",
+    ),
     # --- 8.2 retrieval ---
     "RET-01": (DONE, "dense retriever, eval E0", ""),
     "RET-02": (DONE, "BM25, eval E0b", ""),

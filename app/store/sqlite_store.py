@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS documents (
     url          TEXT NOT NULL DEFAULT '',
     doc_version  TEXT NOT NULL DEFAULT '',
     content_hash TEXT NOT NULL,
-    ingested_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    ingested_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    is_current   INTEGER NOT NULL DEFAULT 1,
+    retired_at   TEXT
 );
 CREATE TABLE IF NOT EXISTS chunks (
     chunk_id        TEXT PRIMARY KEY,
@@ -44,6 +46,8 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding_model TEXT NOT NULL,
     chunker_version INTEGER NOT NULL DEFAULT 1,
     embedding       BLOB NOT NULL,
+    is_current      INTEGER NOT NULL DEFAULT 1,
+    retired_at      TEXT,
     UNIQUE (doc_id, content_hash)
 );
 CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
@@ -96,6 +100,7 @@ class SqliteStore:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(_SCHEMA)
+        self._ensure_flags()
         self._conn.commit()
         self._dense_cache: tuple[int, np.ndarray, list[str]] | None = None
         self._bm25_cache: tuple[int, BM25Okapi, list[str]] | None = None
@@ -117,7 +122,8 @@ class SqliteStore:
                ON CONFLICT(doc_id) DO UPDATE SET
                  title=excluded.title, source_path=excluded.source_path,
                  url=excluded.url, doc_version=excluded.doc_version,
-                 content_hash=excluded.content_hash""",
+                 content_hash=excluded.content_hash,
+                 is_current=1, retired_at=NULL""",
             (
                 doc.doc_id,
                 doc.set_id,
@@ -161,7 +167,8 @@ class SqliteStore:
                ON CONFLICT(chunk_id) DO UPDATE SET
                  text=excluded.text, section_path=excluded.section_path,
                  heading=excluded.heading, token_count=excluded.token_count,
-                 content_hash=excluded.content_hash, embedding=excluded.embedding""",
+                 content_hash=excluded.content_hash, embedding=excluded.embedding,
+                 is_current=1, retired_at=NULL""",
             rows,
         )
         self._conn.commit()
@@ -169,14 +176,99 @@ class SqliteStore:
         self._bm25_cache = None
         return len(rows)
 
+    def _ensure_flags(self) -> None:
+        """Add the KB-15 columns to a database created before soft delete existed.
+
+        `CREATE TABLE IF NOT EXISTS` skips an existing table, so an old index would keep
+        working while silently ignoring `is_current` - and a stale chunk would stay
+        retrievable forever. Adding the columns here is the cheapest migration that keeps
+        both schema versions readable without dragging Alembic into a single-node demo.
+        """
+        for table in ("documents", "chunks"):
+            existing = {row["name"] for row in self._conn.execute(f"PRAGMA table_info({table})")}
+            if "is_current" not in existing:
+                self._conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN is_current INTEGER NOT NULL DEFAULT 1"
+                )
+            if "retired_at" not in existing:
+                self._conn.execute(f"ALTER TABLE {table} ADD COLUMN retired_at TEXT")
+
+    def retire_stale_chunks(self, doc_id: str, keep_hashes: set[str]) -> int:
+        """Flag chunks of a re-ingested document that the new version no longer produces."""
+        cur = self._conn.execute(
+            "SELECT chunk_id, content_hash FROM chunks WHERE doc_id = ? AND is_current = 1",
+            (doc_id,),
+        )
+        stale = [row["chunk_id"] for row in cur if row["content_hash"] not in keep_hashes]
+        if stale:
+            self._conn.executemany(
+                "UPDATE chunks SET is_current = 0, retired_at = datetime('now') "
+                "WHERE chunk_id = ? AND is_current = 1",
+                [(chunk_id,) for chunk_id in stale],
+            )
+            self._conn.commit()
+            self._dense_cache = None
+            self._bm25_cache = None
+        return len(stale)
+
+    def retire_document(self, doc_id: str) -> int:
+        """Soft-delete one document and its chunks; returns the number of chunks retired."""
+        cur = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM chunks WHERE doc_id = ? AND is_current = 1", (doc_id,)
+        )
+        retired = int(cur.fetchone()["n"])
+        self._conn.execute(
+            "UPDATE documents SET is_current = 0, retired_at = datetime('now') WHERE doc_id = ?",
+            (doc_id,),
+        )
+        self._conn.execute(
+            "UPDATE chunks SET is_current = 0, retired_at = datetime('now') "
+            "WHERE doc_id = ? AND is_current = 1",
+            (doc_id,),
+        )
+        self._conn.commit()
+        self._dense_cache = None
+        self._bm25_cache = None
+        return retired
+
+    def reconcile_documents(self, set_id: str, live_doc_ids: set[str]) -> dict[str, int]:
+        """Retire documents in `set_id` whose source disappeared from the corpus.
+
+        Returns `{doc_id: chunks_retired}` so the ingest report can say *how much* vanished,
+        not just that something did.
+        """
+        cur = self._conn.execute(
+            "SELECT doc_id FROM documents WHERE set_id = ? AND is_current = 1", (set_id,)
+        )
+        orphaned = sorted(row["doc_id"] for row in cur if row["doc_id"] not in live_doc_ids)
+        return {doc_id: self.retire_document(doc_id) for doc_id in orphaned}
+
     def existing_hashes(self, doc_id: str) -> set[str]:
-        cur = self._conn.execute("SELECT content_hash FROM chunks WHERE doc_id = ?", (doc_id,))
+        cur = self._conn.execute(
+            "SELECT content_hash FROM chunks WHERE doc_id = ? AND is_current = 1", (doc_id,)
+        )
         return {row["content_hash"] for row in cur}
 
     def counts(self) -> dict[str, int]:
-        docs = self._conn.execute("SELECT COUNT(*) AS n FROM documents").fetchone()["n"]
-        chunks = self._conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"]
-        return {"documents": docs, "chunks": chunks}
+        """Current rows are what retrieval sees; retired rows are reported separately."""
+        docs = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM documents WHERE is_current = 1"
+        ).fetchone()["n"]
+        chunks = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM chunks WHERE is_current = 1"
+        ).fetchone()["n"]
+        docs_retired = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM documents WHERE is_current = 0"
+        ).fetchone()["n"]
+        chunks_retired = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM chunks WHERE is_current = 0"
+        ).fetchone()["n"]
+        return {
+            "documents": docs,
+            "chunks": chunks,
+            "documents_retired": docs_retired,
+            "chunks_retired": chunks_retired,
+        }
 
     def set_index_meta(self, meta: dict[str, object]) -> None:
         self._conn.executemany(
@@ -196,7 +288,9 @@ class SqliteStore:
     def _load_dense(self) -> tuple[np.ndarray, list[str]]:
         n = self.counts()["chunks"]
         if self._dense_cache is None or self._dense_cache[0] != n:
-            cur = self._conn.execute("SELECT chunk_id, embedding FROM chunks ORDER BY chunk_id")
+            cur = self._conn.execute(
+                "SELECT chunk_id, embedding FROM chunks WHERE is_current = 1 ORDER BY chunk_id"
+            )
             ids: list[str] = []
             vecs: list[np.ndarray] = []
             for row in cur:
@@ -210,7 +304,8 @@ class SqliteStore:
         n = self.counts()["chunks"]
         if self._bm25_cache is None or self._bm25_cache[0] != n:
             cur = self._conn.execute(
-                "SELECT chunk_id, text, section_path FROM chunks ORDER BY chunk_id"
+                "SELECT chunk_id, text, section_path FROM chunks WHERE is_current = 1 "
+                "ORDER BY chunk_id"
             )
             ids: list[str] = []
             corpus: list[list[str]] = []
@@ -229,7 +324,7 @@ class SqliteStore:
         sql = (
             "SELECT c.chunk_id, c.doc_id, c.text, c.section_path, d.title, d.source_path, d.url "
             "FROM chunks c JOIN documents d ON d.doc_id = c.doc_id "
-            f"WHERE c.chunk_id IN ({placeholders})"
+            f"WHERE c.chunk_id IN ({placeholders}) AND c.is_current = 1"
         )
         info = {row["chunk_id"]: row for row in self._conn.execute(sql, ids)}
         hits: list[SearchHit] = []
