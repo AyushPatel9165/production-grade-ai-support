@@ -1,0 +1,1173 @@
+{
+  "split": "test",
+  "dataset": "retrieval_v0.3.jsonl",
+  "created_at": "2026-12-22T18:34:22.040535+00:00",
+  "retrieve_depth": 10,
+  "expansion": {
+    "method": "pseudo-relevance feedback (RM3-lite) + reciprocal rank fusion",
+    "feedback_docs": 3,
+    "terms_added": 6,
+    "rrf_k": 60,
+    "llm_calls": 0
+  },
+  "provenance": {
+    "config_hash": "4164c788c3885702",
+    "git_sha": null,
+    "git_dirty": null,
+    "dataset": null,
+    "model": "gemini-3.1-flash-lite",
+    "provider": "openai",
+    "prompt_version": "answer_v1",
+    "chunker_version": "1",
+    "embedding": "fastembed:BAAI/bge-small-en-v1.5",
+    "seed": 42
+  },
+  "baseline": {
+    "arm": "baseline",
+    "n_questions": 39,
+    "recall@5": 1.0,
+    "recall@5_ci95": [
+      1.0,
+      1.0
+    ],
+    "mrr@5": 0.8598,
+    "ndcg@5": 0.8497,
+    "recall@10": 1.0,
+    "recall@10_ci95": [
+      1.0,
+      1.0
+    ],
+    "mrr@10": 0.8598,
+    "ndcg@10": 0.8549,
+    "latency_p50_ms": 40.0,
+    "latency_p95_ms": 54.0
+  },
+  "expanded": {
+    "arm": "expanded",
+    "n_questions": 39,
+    "recall@5": 1.0,
+    "recall@5_ci95": [
+      1.0,
+      1.0
+    ],
+    "mrr@5": 0.8919,
+    "ndcg@5": 0.8738,
+    "recall@10": 1.0,
+    "recall@10_ci95": [
+      1.0,
+      1.0
+    ],
+    "mrr@10": 0.8919,
+    "ndcg@10": 0.8738,
+    "latency_p50_ms": 44.0,
+    "latency_p95_ms": 54.1
+  },
+  "delta": {
+    "recall@5": 0.0,
+    "mrr@5": 0.0321,
+    "ndcg@5": 0.0241,
+    "recall@10": 0.0,
+    "mrr@10": 0.0321,
+    "ndcg@10": 0.0189
+  },
+  "verdict_on_dev": null,
+  "per_question": [
+    {
+      "id": "q101",
+      "question": "How do I upload a file from an HTML form using UploadFile?",
+      "expansion_terms": [
+        "bytes",
+        "files",
+        "parameters",
+        "declare",
+        "like",
+        "memory"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q102",
+      "question": "How do I render HTML pages with Jinja2 templates?",
+      "expansion_terms": [
+        "item",
+        "request",
+        "starlette",
+        "template",
+        "context",
+        "fastapi"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q103",
+      "question": "How can I add OpenTelemetry tracing to my application?",
+      "expansion_terms": [
+        "true",
+        "telemetry",
+        "metrics",
+        "logs",
+        "service",
+        "fastapi"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q104",
+      "question": "How do I reject requests whose body is too large?",
+      "expansion_terms": [
+        "limit",
+        "app",
+        "request",
+        "fastapi",
+        "middleware",
+        "before"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q105",
+      "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+      "expansion_terms": [
+        "api",
+        "openapi",
+        "path",
+        "server",
+        "would",
+        "prefix"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q106",
+      "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+      "expansion_terms": [
+        "fastapi",
+        "models",
+        "migration",
+        "support",
+        "versions",
+        "119"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q107",
+      "question": "Can I add a GraphQL endpoint using Strawberry?",
+      "expansion_terms": [
+        "fastapi",
+        "starlette",
+        "asgi",
+        "docs",
+        "about",
+        "annotations"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q108",
+      "question": "How do I measure how long each request takes using middleware?",
+      "expansion_terms": [
+        "response",
+        "path",
+        "app",
+        "function",
+        "operation",
+        "any"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q109",
+      "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+      "expansion_terms": [
+        "container",
+        "have",
+        "also",
+        "command",
+        "load",
+        "main"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.25,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.25,
+        "ndcg@10": 0.63093
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      }
+    },
+    {
+      "id": "q110",
+      "question": "How do I implement server-sent events for a streaming endpoint?",
+      "expansion_terms": [
+        "data",
+        "stream",
+        "sse",
+        "client",
+        "event",
+        "like"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.87722,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.87722
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q111",
+      "question": "How do I declare nested request body models containing lists of submodels?",
+      "expansion_terms": [
+        "list",
+        "has",
+        "name",
+        "baz",
+        "body_nested_models",
+        "com"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q112",
+      "question": "How do I declare a path parameter and give it a type?",
+      "expansion_terms": [
+        "contain",
+        "declared",
+        "docs_src",
+        "function",
+        "inside",
+        "still"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q113",
+      "question": "What does an Optional type annotation mean for a query parameter?",
+      "expansion_terms": [
+        "none",
+        "default",
+        "python",
+        "str",
+        "annotated",
+        "value"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.38685,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.38685
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.38685,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.38685
+      }
+    },
+    {
+      "id": "q114",
+      "question": "What are the main features of this framework compared with Flask?",
+      "expansion_terms": [
+        "code",
+        "fastapi",
+        "based",
+        "easy",
+        "editor",
+        "fast"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.70392,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.70392
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.76536,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.76536
+      }
+    },
+    {
+      "id": "q402",
+      "question": "What is the cleanest way to stop exposing the interactive documentation in production?",
+      "expansion_terms": [
+        "api",
+        "swagger",
+        "docs",
+        "more",
+        "security",
+        "where"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.33333,
+        "ndcg@5": 0.5,
+        "recall@10": 1.0,
+        "mrr@10": 0.33333,
+        "ndcg@10": 0.5
+      }
+    },
+    {
+      "id": "q404",
+      "question": "How do I break my routes into several modules instead of one giant file?",
+      "expansion_terms": [
+        "app",
+        "items",
+        "routers",
+        "python",
+        "users",
+        "path"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q406",
+      "question": "How can an endpoint return an image file instead of JSON?",
+      "expansion_terms": [
+        "data",
+        "form",
+        "response",
+        "http",
+        "client",
+        "fastapi"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q408",
+      "question": "How do I attach a dependency to a group of endpoints without repeating it everywhere?",
+      "expansion_terms": [
+        "function",
+        "fastapi",
+        "path",
+        "operation",
+        "parameter",
+        "override"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q410",
+      "question": "How do I prevent internal fields such as a password hash from appearing in the JSON output?",
+      "expansion_terms": [
+        "same",
+        "like",
+        "but",
+        "user",
+        "username",
+        "another"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.25,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.25,
+        "ndcg@10": 0.63093
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      }
+    },
+    {
+      "id": "q412",
+      "question": "How can I reuse the same validation logic for a numeric id in the URL?",
+      "expansion_terms": [
+        "pydantic",
+        "custom",
+        "str",
+        "data",
+        "docs_src",
+        "get"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.2,
+        "ndcg@5": 0.43068,
+        "recall@10": 1.0,
+        "mrr@10": 0.2,
+        "ndcg@10": 0.43068
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.2,
+        "ndcg@5": 0.38685,
+        "recall@10": 1.0,
+        "mrr@10": 0.2,
+        "ndcg@10": 0.38685
+      }
+    },
+    {
+      "id": "q414",
+      "question": "How do I write a unit test that calls an endpoint without starting a real server?",
+      "expansion_terms": [
+        "testclient",
+        "httpx",
+        "pass",
+        "tests",
+        "data",
+        "json"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q416",
+      "question": "How can I run the dev server so it reloads automatically while I edit files?",
+      "expansion_terms": [
+        "fastapi",
+        "code",
+        "info",
+        "command",
+        "entrypoint",
+        "file"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.33333,
+        "ndcg@5": 0.5,
+        "recall@10": 1.0,
+        "mrr@10": 0.33333,
+        "ndcg@10": 0.5
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.25,
+        "ndcg@5": 0.43068,
+        "recall@10": 1.0,
+        "mrr@10": 0.25,
+        "ndcg@10": 0.43068
+      }
+    },
+    {
+      "id": "q418",
+      "question": "Is it possible to run an async function and a blocking library call in the same app safely?",
+      "expansion_terms": [
+        "def",
+        "operation",
+        "await",
+        "file",
+        "path",
+        "block"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q420",
+      "question": "How can I send events to the browser progressively on one long-lived connection?",
+      "expansion_terms": [
+        "8080",
+        "backend",
+        "http",
+        "have",
+        "header",
+        "localhost"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q422",
+      "question": "How can I expose a GraphQL endpoint next to my REST routes?",
+      "expansion_terms": [
+        "starlette",
+        "about",
+        "also",
+        "asgi",
+        "based",
+        "case"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q424",
+      "question": "How can I put a limit on how large a request body my API accepts?",
+      "expansion_terms": [
+        "app",
+        "bytes",
+        "fastapi",
+        "mib",
+        "middleware",
+        "path"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q426",
+      "question": "Where do the interactive documentation URLs come from and can I change them?",
+      "expansion_terms": [
+        "redoc",
+        "api",
+        "set",
+        "swagger",
+        "disable",
+        "served"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q428",
+      "question": "What is the difference between a declared response type and the data I actually return?",
+      "expansion_terms": [
+        "function",
+        "response_model",
+        "model",
+        "pydantic",
+        "but",
+        "get"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q502",
+      "question": "How do I test endpoints that depend on a SQLAlchemy session?",
+      "expansion_terms": [
+        "data",
+        "pass",
+        "json",
+        "parameter",
+        "request",
+        "database"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.61315
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.61315
+      }
+    },
+    {
+      "id": "q504",
+      "question": "After logging in with a bearer token, how does the Authorize button in the docs work?",
+      "expansion_terms": [
+        "have",
+        "authorization",
+        "but",
+        "password",
+        "see",
+        "already"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q506",
+      "question": "How do I share one dependency object across routers in separate files?",
+      "expansion_terms": [
+        "app",
+        "items",
+        "import",
+        "users",
+        "file",
+        "python"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.61315
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.61315
+      }
+    },
+    {
+      "id": "q508",
+      "question": "How do I give the docs a custom title while keeping them disabled in production?",
+      "expansion_terms": [
+        "api",
+        "add",
+        "more",
+        "configurations",
+        "cors",
+        "have"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.81753
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.87722,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.87722
+      }
+    },
+    {
+      "id": "q510",
+      "question": "How do I override a dependency in tests when the dependency opens a database connection?",
+      "expansion_terms": [
+        "used",
+        "function",
+        "original",
+        "value",
+        "during",
+        "fastapi"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.61315
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.61315,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 0.61315
+      }
+    },
+    {
+      "id": "q602",
+      "question": "What are the steps to build a CRUD endpoint backed by a relational database?",
+      "expansion_terms": [
+        "fastapi",
+        "heropublic",
+        "model",
+        "sql",
+        "sqlmodel",
+        "example"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q604",
+      "question": "What do I do end to end to add password login with JWT tokens?",
+      "expansion_terms": [
+        "pyjwt",
+        "actually",
+        "application",
+        "install",
+        "secure",
+        "set"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q606",
+      "question": "What is the sequence for loading configuration from environment variables at startup?",
+      "expansion_terms": [
+        "application",
+        "read",
+        "settings",
+        "variable",
+        "config",
+        "credentials"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q608",
+      "question": "What are the steps to stream a large file to the client instead of buffering it?",
+      "expansion_terms": [
+        "async",
+        "could",
+        "blocking",
+        "like",
+        "function",
+        "memory"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    },
+    {
+      "id": "q610",
+      "question": "How do I generate a ready-made full stack project skeleton instead of starting from scratch?",
+      "expansion_terms": [
+        "docker",
+        "frontend",
+        "based",
+        "database",
+        "deployment",
+        "fastapi"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.63093,
+        "recall@10": 1.0,
+        "mrr@10": 0.5,
+        "ndcg@10": 0.63093
+      }
+    },
+    {
+      "id": "q612",
+      "question": "How do I add custom logic to the way routes are matched and requests are handled?",
+      "expansion_terms": [
+        "request",
+        "body",
+        "gziprequest",
+        "function",
+        "receive",
+        "create"
+      ],
+      "baseline": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      },
+      "expanded": {
+        "recall@5": 1.0,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@10": 1.0,
+        "mrr@10": 1.0,
+        "ndcg@10": 1.0
+      }
+    }
+  ],
+  "caveats": [
+    "dev decides whether the flag goes on; test is a confirmation, not a knob",
+    "39 answerable questions: a ~1-point difference is inside the interval",
+    "only the hybrid arm is measured; expansion x reranker is untested"
+  ]
+}

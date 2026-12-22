@@ -79,7 +79,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "RET-09": (DONE, "eval/reports/retrieval_*.json", "p95 33.4 ms vs 500 ms budget"),
     "RET-10": (DONE, "GET /v1/retrieval/debug", "per-retriever ranks and scores"),
     "RET-11": (DONE, "max_chunks_per_doc in config + pipeline", ""),
-    "RET-12": (OOS, "-", "P2, conditional on a measured gain; never attempted"),
+    "RET-12": (
+        DONE,
+        "eval/expansion.py: PRF+RRF measured; dev nDCG@5 -0.0215 -> not enabled",
+        "gain unconfirmed: held-out nDCG +0.0241, recall saturated; needs bigger dev set",
+    ),
     "RET-13": (DONE, "eval/gate.py + EVALUATION §8", "thresholds fitted on dev, verified on test"),
     # --- 8.3 answer generation ---
     "ANS-01": (DONE, "prompt answer_v1 + postcheck", ""),

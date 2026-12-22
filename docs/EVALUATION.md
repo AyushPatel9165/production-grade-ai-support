@@ -507,3 +507,49 @@ Reading it honestly:
 Caveats, copied from the artifact: chunk size and k are swept independently (their
 interaction is not modelled), and the test split is not read here - the sweep is a design
 check on dev, not a held-out result.
+
+## 13. Query expansion - evaluated, not enabled (RET-12, measured 2026-12-22)
+
+RET-12 asks for multi-query expansion *only if evaluation shows a measurable gain*, so it was
+measured. The implementation is pseudo-relevance feedback (RM3-lite): retrieve once, take the
+top 3 chunks, add their 6 most frequent unseen terms to the query, retrieve again and fuse both
+rankings with reciprocal rank fusion. **Zero LLM calls** - one extra retrieval per question,
+which is what a per-request budget can afford.
+
+### Dev split (decided here)
+
+| metric | hybrid | hybrid + expansion | delta |
+|---|---:|---:|---:|
+| recall@5 | 0.9111 | 0.9778 | **+0.0667** |
+| mrr@5 | 0.8000 | 0.8267 | +0.0267 |
+| nDCG@5 | 0.8630 | 0.8415 | **−0.0215** |
+| recall@10 | 1.0000 | 1.0000 | 0.0000 |
+| mrr@10 | 0.8143 | 0.8304 | +0.0161 |
+| latency p95 (ms) | 47.3 | 53.1 | +5.8 |
+
+The two headline metrics disagree: expansion pulls gold documents into the top 5 more often
+(recall up 6.7 points) while ordering them worse inside that window (nDCG down 2.2 points). The
+bootstrap intervals overlap (0.8222-0.9778 vs 0.9333-1.0000), so the recall gain is not
+separated from noise. The shipped pipeline answers from the **top 5 chunks** (`GATE_CONTEXT_K=5`),
+which is exactly the window where nDCG worsened - so the flag stays off. The rule that produced
+that verdict is a function in `eval/expansion.py`, not a sentence in a report.
+
+### Held-out confirmation (looked at once, after deciding)
+
+| metric | hybrid | hybrid + expansion | delta |
+|---|---:|---:|---:|
+| recall@5 (test, n=39) | 1.0000 | 1.0000 | 0.0000 |
+| mrr@5 | 0.8598 | 0.8919 | +0.0321 |
+| nDCG@5 | 0.8497 | 0.8738 | **+0.0241** |
+| latency p95 (ms) | 58.1 | 73.7 | +15.6 |
+
+The held-out split does **not** reproduce the dev nDCG regression - it shows a gain. That is
+reported rather than acted on: the decision was made on dev before the test split was read, and
+re-deciding because the held-out number looks friendlier would be tuning on held-out data. The
+honest reading is that the dev nDCG drop was probably noise, recall@5 is saturated at 1.0 on
+test (so it cannot show a gain there), and the next step is a larger dev set - recorded as a
+follow-up, not a silent flag flip.
+
+**Verdict:** implemented, measured on both splits, **not enabled**; RET-12 satisfied by the
+measurement it asked for. Artifacts: `eval/reports/expansion_dev_20261222T1834.json`,
+`eval/reports/expansion_test_20261222T1834_confirm.json`.

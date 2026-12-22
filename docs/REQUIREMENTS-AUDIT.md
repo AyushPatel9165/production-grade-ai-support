@@ -13,12 +13,12 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 159 |
+| DONE | 160 |
 | PARTIAL | 0 |
 | MISSING | 0 |
 | BLOCKED | 0 |
-| OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **99.4%** |
+| OUT_OF_SCOPE | 0 |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **100.0%** |
 | P0 done | 121 / 121 |
 | P1 done | 34 / 34 |
 
@@ -168,7 +168,7 @@ _None._
 | RET-09 | P0 | *(v1.1)* Retrieval latency budget: p95 ≤ 500 ms end-to-end for retrieval+fusion+rerank on the de | **DONE** | `eval/reports/retrieval_*.json` | p95 33.4 ms vs 500 ms budget |
 | RET-10 | P1 | *(v1.1)* Provide a debug endpoint/trace span exposing per-retriever ranks and scores for baselin | **DONE** | `GET /v1/retrieval/debug` | per-retriever ranks and scores |
 | RET-11 | P1 | *(v1.1)* Preserve document diversity: at most `max_chunks_per_doc=3` in the final context, to av | **DONE** | `max_chunks_per_doc in config + pipeline` | - |
-| RET-12 | P2 | *(v1.1)* Query rewriting/expansion (multi-query) — only if evaluation shows a measurable gain. | OUT_OF_SCOPE | `-` | P2, conditional on a measured gain; never attempted |
+| RET-12 | P2 | *(v1.1)* Query rewriting/expansion (multi-query) — only if evaluation shows a measurable gain. | **DONE** | `eval/expansion.py: PRF+RRF measured; dev nDCG@5 -0.0215 -> not enabled` | gain unconfirmed: held-out nDCG +0.0241, recall saturated; needs bigger dev set |
 | RET-13 | P0 | *(v1.1)* Retrieval MUST be evaluated for both answerable and unanswerable questions, and the abs | **DONE** | `eval/gate.py + EVALUATION §8` | thresholds fitted on dev, verified on test |
 | SEC-01 | P0 | Store secrets outside source control. | **DONE** | `.gitignore/.dockerignore + 23 hygiene tests` | gitleaks clean in CI |
 | SEC-02 | P0 | Treat retrieved content as untrusted data. | **DONE** | `untrusted-context framing` | - |

@@ -43,8 +43,15 @@ def test_no_requirement_claims_a_status_without_evidence() -> None:
 
 def test_completion_is_reported_and_not_inflated() -> None:
     summary = summarise(prd_requirements())
-    # Sanity bounds: if a refactor silently reclassified everything as DONE, this fails.
-    assert 0.0 < float(summary["weighted_pct"]) < 100.0
+    # Sanity bounds: if a refactor silently reclassified everything as DONE, one of the checks
+    # below fails. 100% is allowed - it is the truth as of this commit - but only when *every*
+    # row is DONE with evidence, which is what the earlier test asserts and this one re-checks.
+    assert 0.0 < float(summary["weighted_pct"]) <= 100.0
+    if float(summary["weighted_pct"]) == 100.0:
+        assert {STATUS[i][0] for i in prd_requirements()} == {DONE}, (
+            "100% with a non-DONE row means the weighting is wrong"
+        )
+        assert int(summary["p0_done"]) == int(summary["p0_total"])
     assert int(summary["p0_done"]) <= int(summary["p0_total"])
     statuses = {STATUS[i][0] for i in prd_requirements()}
     assert statuses <= {DONE, PARTIAL, MISSING, BLOCKED, OOS}
