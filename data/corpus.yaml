@@ -1,0 +1,83 @@
+# Corpus manifest - consumed by scripts/fetch/fastapi_docs.py and app.ingest
+#
+# Rules: pinned ref, permissive licence, deterministic fetch (see data/SOURCES.md).
+# `path` is relative to docs/en/docs in the fastapi repo.
+
+set_id: fastapi-docs-en
+title: FastAPI documentation
+origin_url: https://github.com/fastapi/fastapi
+ref: master
+base_url: https://fastapi.tiangolo.com/
+licence: MIT
+licence_url: https://github.com/fastapi/fastapi/blob/master/LICENSE
+committed: false          # fetched locally into data/raw/, git-ignored
+notes: >
+  Curated subset (not the whole docs tree) chosen for support-style questions:
+  procedures, configuration, errors, security, testing and deployment. Kept at
+  a size where evaluation labels can be verified by hand.
+
+docs:
+  # --- getting started / concepts ---
+  - path: index.md
+  - path: features.md
+  - path: async.md
+  - path: python-types.md
+  - path: environment-variables.md
+  - path: virtual-environments.md
+  - path: project-generation.md
+
+  # --- tutorial core ---
+  - path: tutorial/first-steps.md
+  - path: tutorial/path-params.md
+  - path: tutorial/query-params.md
+  - path: tutorial/query-params-str-validations.md
+  - path: tutorial/body.md
+  - path: tutorial/body-nested-models.md
+  - path: tutorial/response-model.md
+  - path: tutorial/response-status-code.md
+  - path: tutorial/handling-errors.md
+  - path: tutorial/dependencies/index.md
+  - path: tutorial/security/index.md
+  - path: tutorial/security/first-steps.md
+  - path: tutorial/security/oauth2-jwt.md
+  - path: tutorial/sql-databases.md
+  - path: tutorial/bigger-applications.md
+  - path: tutorial/middleware.md
+  - path: tutorial/cors.md
+  - path: tutorial/static-files.md
+  - path: tutorial/background-tasks.md
+  - path: tutorial/testing.md
+  - path: tutorial/debugging.md
+  - path: tutorial/request-files.md
+  - path: tutorial/path-operation-configuration.md
+  - path: tutorial/server-sent-events.md
+  - path: tutorial/metadata.md
+
+  # --- how-to ---
+  - path: how-to/general.md
+  - path: how-to/testing-database.md
+  - path: how-to/migrate-from-pydantic-v1-to-pydantic-v2.md
+  - path: how-to/conditional-openapi.md
+  - path: how-to/custom-request-and-route.md
+  - path: how-to/extending-openapi.md
+  - path: how-to/graphql.md
+
+  # --- advanced ---
+  - path: advanced/settings.md
+  - path: advanced/lifespan.md
+  - path: advanced/testing-dependencies.md
+  - path: advanced/additional-status-codes.md
+  - path: advanced/behind-a-proxy.md
+  - path: advanced/custom-response.md
+  - path: advanced/templates.md
+  - path: advanced/middleware.md
+  - path: advanced/stream-data.md
+  - path: advanced/response-headers.md
+  - path: advanced/request-body-limits.md
+  - path: advanced/sub-applications.md
+  - path: advanced/dataclasses.md
+  - path: advanced/opentelemetry.md
+
+  # --- deployment ---
+  - path: deployment/concepts.md
+  - path: deployment/docker.md

@@ -1,0 +1,178 @@
+"""Deterministic, idempotent ingestion (KB-07, KB-14, KB-15).
+
+Contract: running ingestion twice over an unchanged corpus must add zero chunks
+the second time, and must produce byte-identical chunk ids and hashes. That is
+the property the re-index test asserts, because without it no evaluation number
+is reproducible.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import yaml
+
+from app.core.chunking import ChunkParams, chunk_document
+from app.core.text import doc_title, strip_markdown_scaffolding
+from app.embed.base import Embedder
+from app.store.base import ChunkRecord, DocRecord, Store
+
+_EMBED_BATCH = 32
+_SKIP_FILES = {"manifest.json", "LICENSE"}
+
+
+@dataclass
+class DocReport:
+    doc_id: str
+    chunks: int
+    added: int
+    skipped: int
+    tokens: int
+
+
+@dataclass
+class IngestReport:
+    set_id: str
+    docs_seen: int = 0
+    docs_indexed: int = 0
+    chunks_total: int = 0
+    chunks_added: int = 0
+    chunks_skipped: int = 0
+    tokens_total: int = 0
+    duration_ms: float = 0.0
+    embed_model: str = ""
+    chunker_version: int = 1
+    params: dict[str, object] = field(default_factory=dict)
+    per_doc: list[DocReport] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+def _doc_id(set_id: str, rel: str) -> str:
+    return f"{set_id}/{rel}"
+
+
+def _doc_url(base_url: str, rel: str) -> str:
+    stem = rel[:-3] if rel.endswith(".md") else rel
+    if stem.endswith("/index"):
+        stem = stem[: -len("/index")]
+    if stem == "index":
+        stem = ""
+    return base_url.rstrip("/") + "/" + stem.strip("/") + ("/" if stem else "")
+
+
+def discover_documents(data_dir: Path, set_id: str) -> list[Path]:
+    root = data_dir / set_id
+    if not root.exists():
+        raise FileNotFoundError(
+            f"corpus not found at {root}. Run: python scripts/fetch/fastapi_docs.py"
+        )
+    return sorted(p for p in root.rglob("*.md") if p.name not in _SKIP_FILES and p.is_file())
+
+
+def ingest_corpus(
+    settings,
+    store: Store,
+    embedder: Embedder,
+    reset: bool = False,
+) -> IngestReport:
+    started = time.perf_counter()
+    params = ChunkParams.from_settings(settings)
+    set_id = str(settings.corpus_set_id)
+    data_dir = Path(settings.data_dir)
+    base_url = ""
+    corpus_file = Path("data/corpus.yaml")
+    if corpus_file.is_file():
+        base_url = str(yaml.safe_load(corpus_file.read_text(encoding="utf-8")).get("base_url", ""))
+
+    if reset:
+        store.reset()
+
+    report = IngestReport(
+        set_id=set_id,
+        embed_model=embedder.name,
+        chunker_version=params.chunker_version,
+        params=asdict(params),
+    )
+
+    paths = discover_documents(data_dir, set_id)
+    report.docs_seen = len(paths)
+
+    for path in paths:
+        rel = path.relative_to(data_dir / set_id).as_posix()
+        doc_id = _doc_id(set_id, rel)
+        raw = path.read_text(encoding="utf-8")
+        cleaned = strip_markdown_scaffolding(raw)
+        title = doc_title(raw, path.stem)
+
+        store.upsert_document(
+            DocRecord(
+                doc_id=doc_id,
+                set_id=set_id,
+                title=title,
+                source_path=rel,
+                url=_doc_url(base_url, rel),
+                doc_version=hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16],
+                content_hash=hashlib.sha256(cleaned.encode("utf-8")).hexdigest(),
+            )
+        )
+
+        drafts = chunk_document(doc_id, cleaned, params)
+        known = store.existing_hashes(doc_id)
+        fresh = [d for d in drafts if d.content_hash not in known]
+
+        added = 0
+        for start in range(0, len(fresh), _EMBED_BATCH):
+            batch = fresh[start : start + _EMBED_BATCH]
+            vectors = embedder.embed([d.embed_input for d in batch])
+            records = [
+                ChunkRecord(
+                    chunk_id=d.chunk_id,
+                    doc_id=d.doc_id,
+                    ordinal=d.ordinal,
+                    text=d.text,
+                    section_path=d.section_path,
+                    heading=d.heading,
+                    char_start=d.char_start,
+                    char_end=d.char_end,
+                    token_count=d.token_count,
+                    content_hash=d.content_hash,
+                    embedding_model=embedder.name,
+                    chunker_version=params.chunker_version,
+                )
+                for d in batch
+            ]
+            added += store.upsert_chunks(records, vectors)
+
+        tokens = sum(d.token_count for d in drafts)
+        report.docs_indexed += 1
+        report.chunks_total += len(drafts)
+        report.chunks_added += added
+        report.chunks_skipped += len(drafts) - added
+        report.tokens_total += tokens
+        report.per_doc.append(
+            DocReport(
+                doc_id=doc_id,
+                chunks=len(drafts),
+                added=added,
+                skipped=len(drafts) - added,
+                tokens=tokens,
+            )
+        )
+
+    store.set_index_meta(
+        {
+            "set_id": set_id,
+            "chunk_params": asdict(params),
+            "embedding_model": embedder.name,
+            "embedding_dim": embedder.dim,
+            "store_backend": store.backend,
+            "index_version": int(settings.index_version),
+        }
+    )
+    report.duration_ms = round((time.perf_counter() - started) * 1000, 3)
+    return report

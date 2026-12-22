@@ -39,6 +39,7 @@ dev = [
   "ruff>=0.5,<1.0",
   "mypy>=1.10,<2.0",
   "types-requests",
+  "types-PyYAML",
   "pip-audit>=2.7,<3.0",
 ]
 load = ["locust>=2.29,<3.0"]
@@ -74,7 +75,11 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S105", "S106"]   # dummy credentials in tests
+"tests/*" = ["S105", "S106"]              # dummy credentials in tests
+"app/store/pg_store.py" = ["S608"]        # SQL is static; values are bound params
+"app/store/sqlite_store.py" = ["S608"]    # placeholder-only SQL, ids are bound params
+"scripts/fetch/*.py" = ["S603", "S607"]   # fixed argv (git), never user input
+"eval/run.py" = ["S607"]                  # fixed argv (git rev-parse)
 
 [tool.ruff.format]
 quote-style = "double"
@@ -95,7 +100,7 @@ disallow_untyped_defs = true
 warn_return_any = true
 
 [[tool.mypy.overrides]]
-module = ["rank_bm25.*", "tiktoken.*"]
+module = ["rank_bm25.*", "tiktoken.*", "yaml.*", "psycopg.*", "fastembed.*"]
 ignore_missing_imports = true
 
 # --------------------------------------------------------------------------

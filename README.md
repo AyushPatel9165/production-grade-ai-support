@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** early development — Phase 0 (foundation). No quality metrics are published yet, and none will be until they come from a committed evaluation artifact.
+**Status:** Phase 1 complete — ingestion + hybrid retrieval + evaluation harness are working and measured (retrieval only). Grounded chat, citations, tools and abstention arrive in Phase 2. No metric is published here without a committed artifact behind it.
 
 - 📄 [Product requirements](docs/PRD.md) — scope, requirement IDs, acceptance criteria
 - 🏗 [Architecture](docs/ARCHITECTURE.md) — components, data flow, ADRs
@@ -57,28 +57,55 @@ Filled **only** from committed artifacts in `eval/reports/`. Until a run exists,
 
 | Metric | Baseline (dense only) | Final (hybrid + rerank + gate) |
 |---|---:|---:|
-| Recall@5 | not yet measured | not yet measured |
-| MRR@5 | not yet measured | not yet measured |
+| Recall@5 (dev, n=22) | 0.950 | **1.000** |
+| MRR@5 (dev, n=22) | **0.875** | 0.850 |
+| nDCG@5 (dev, n=22) | **0.878** | 0.864 |
+| Retieval p95 (dev) | **27.8 ms** | 35.0 ms |
 | Faithfulness | not yet measured | not yet measured |
 | Citation precision | not yet measured | not yet measured |
 | Abstention accuracy | not yet measured | not yet measured |
-| p95 latency | not yet measured | not yet measured |
-| Cost per query | not yet measured | not yet measured |
+| Cost per query | $0 (local embeddings) | $0 |
+
+Held-out test split (n=16): Recall@5 1.000 for both; MRR@5 0.964 dense vs 0.893 hybrid — within the bootstrap CI, i.e. **no significant difference**.
+
+**Cross-encoder reranking was measured and is currently disabled by default**: dev MRR@5 −4.6 pts, test +1.8 pts, at +0.5–0.65 s p95. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#4-what-the-numbers-actually-say). Shipping it as "the improvement" would have been an unearned claim.
+
+| Metric | Baseline `E0` dense | `E1` hybrid | `E2` hybrid + rerank |
+|---|---:|---:|---:|
+| Recall@5 (dev) | 0.950 | 1.000 | 1.000 |
+| MRR@5 (dev) | 0.875 | 0.850 | 0.804 |
+| rerank latency p95 | — | — | 671 ms |
 
 ## Quickstart
 
-Requires Docker. Phase 1 adds the API and ingestion commands referenced below.
+Works without Docker, without an API key and without a GPU — the default config uses a local embedding model and the SQLite dev backend.
 
 ```bash
-cp .env.example .env          # then fill in keys (or keep LLM_PROVIDER=mock)
-make up                       # postgres (pgvector) + redis
-make install                  # python deps into .venv
-make migrate                  # create schema
-make ingest                   # chunk + embed the corpus
-make dev                      # run the API on :8000
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+make install                                        # package + dev tools + fastembed
+cp .env.example .env                                # defaults are fine
+make fetch                                          # 55 pinned docs -> data/raw/
+make ingest                                         # 662 chunks, ~2 min on 2 vCPU, $0
+make eval                                           # E0 vs E1 vs E2 retrieval metrics
+make serve                                          # API on :8000
 ```
 
-`LLM_PROVIDER=mock` runs the whole pipeline, the test suite and the eval harness **without any API key** — retrieval metrics are real, generation is scripted and labelled as such.
+```bash
+curl "localhost:8000/readyz"
+curl "localhost:8000/v1/retrieval/debug?q=how+do+I+rotate+an+API+key&mode=hybrid&debug=true"
+```
+
+Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Docker Compose, then `STORE_BACKEND=postgres make ingest`. Both backends implement the same [`Store`](app/store/base.py) protocol.
+
+## What works today
+
+- Heading-aware ingestion with content-hash dedupe; re-running it adds **0** chunks and takes ~0.2 s (deterministic re-index, `KB-07`)
+- Dense (pgvector/numpy) + BM25 + RRF hybrid retrieval, per-retriever debug output
+- Cross-encoder reranking, measured and off by default (see above)
+- Versioned evaluation harness with bootstrap confidence intervals
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`; 47 tests; ruff + mypy + CI
+
+**Not built yet (Phase 2+):** answer generation, citations, abstention gate, ticket tools, `/v1/chat`. They are absent rather than stubbed, so nothing can return an ungrounded answer.
 
 ## Repository layout
 
@@ -104,7 +131,9 @@ tests/          unit · integration · contract · e2e · safety
 Written down as they are found, not after the fact (PRD §26, §28).
 
 - English-first corpus; non-English questions are answered with an explicit coverage note or abstained (`I18N-02`), not silently degraded.
-- Evaluation labels are currently single-annotator; judge agreement is reported next to every judge-based metric (PRD §14.3).
+- Evaluation labels are currently single-annotator; judge agreement will be reported next to every judge-based metric (PRD §14.3).
+- The retrieval dataset is provisional (38 questions, v0.1) and too easy to detect small improvements — expansion to 110 harder questions is a Phase 3 deliverable.
+- Reranking is implemented but unproven: on the current dev/test splits it does not beat plain hybrid, and it is 20× slower than the entire retrieval step.
 - Ticket tools are mocks against a local table — no real helpdesk integration (PRD §3.3).
 - Nothing is published about quality, latency or cost until Phase 3 measurements exist.
 

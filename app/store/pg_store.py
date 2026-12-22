@@ -1,0 +1,217 @@
+"""Postgres + pgvector backend (production path, D1/D2 in PRD section 7.4).
+
+Dense search uses an HNSW cosine index; lexical search uses Postgres full-text
+ranking (`ts_rank_cd`) over a generated `tsvector`. All statements are static SQL
+with bound parameters - no string interpolation of user values.
+
+Integration tests for this backend are marked `integration` and skip when no
+database is reachable (see tests/integration/test_pg_store.py).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+
+import numpy as np
+
+from app.store.base import ChunkRecord, DocRecord, SearchHit
+
+_DDL = """
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS documents (
+    doc_id       TEXT PRIMARY KEY,
+    set_id       TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    source_path  TEXT NOT NULL,
+    url          TEXT NOT NULL DEFAULT '',
+    doc_version  TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL,
+    ingested_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS chunks (
+    chunk_id        TEXT PRIMARY KEY,
+    doc_id          TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+    ordinal         INTEGER NOT NULL,
+    text            TEXT NOT NULL,
+    section_path    TEXT NOT NULL DEFAULT '',
+    heading         TEXT NOT NULL DEFAULT '',
+    char_start      INTEGER NOT NULL DEFAULT 0,
+    char_end        INTEGER NOT NULL DEFAULT 0,
+    token_count     INTEGER NOT NULL DEFAULT 0,
+    content_hash    TEXT NOT NULL,
+    embedding_model TEXT NOT NULL,
+    chunker_version INTEGER NOT NULL DEFAULT 1,
+    embedding       vector({dim}) NOT NULL,
+    tsv             tsvector GENERATED ALWAYS AS (
+                        to_tsvector('english', section_path || ' ' || text)
+                    ) STORED,
+    UNIQUE (doc_id, content_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
+CREATE INDEX IF NOT EXISTS idx_chunks_embedding ON chunks
+    USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS idx_chunks_tsv ON chunks USING gin (tsv);
+CREATE TABLE IF NOT EXISTS index_meta (
+    key   TEXT PRIMARY KEY,
+    value JSONB NOT NULL
+);
+"""
+
+_COLS = "c.chunk_id, c.doc_id, c.text, c.section_path, d.title, d.source_path, d.url"
+
+
+def _as_float(value: object) -> float:
+    """psycopg returns numerics as Decimal/float depending on the expression."""
+    return float(str(value))
+
+
+def _vec_literal(vector: np.ndarray) -> str:
+    return "[" + ",".join(f"{float(x):.7f}" for x in vector) + "]"
+
+
+class PgStore:
+    backend = "postgres"
+
+    def __init__(self, dsn: str, dim: int) -> None:
+        import psycopg  # imported lazily so sqlite-only environments stay light
+
+        if not 8 <= dim <= 8192:
+            raise ValueError(f"unreasonable embedding dimension: {dim}")
+        self.dsn = dsn
+        self.dim = dim
+        self._conn = psycopg.connect(dsn, autocommit=True)
+        with self._conn.cursor() as cur:
+            cur.execute(_DDL.format(dim=int(dim)))
+
+    def reset(self) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute("TRUNCATE chunks, documents, index_meta")
+
+    def upsert_document(self, doc: DocRecord) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO documents (doc_id, set_id, title, source_path, url,
+                       doc_version, content_hash)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s)
+                   ON CONFLICT (doc_id) DO UPDATE SET
+                     title=EXCLUDED.title, source_path=EXCLUDED.source_path,
+                     url=EXCLUDED.url, doc_version=EXCLUDED.doc_version,
+                     content_hash=EXCLUDED.content_hash""",
+                (
+                    doc.doc_id,
+                    doc.set_id,
+                    doc.title,
+                    doc.source_path,
+                    doc.url,
+                    doc.doc_version,
+                    doc.content_hash,
+                ),
+            )
+
+    def upsert_chunks(self, chunks: Sequence[ChunkRecord], vectors: np.ndarray) -> int:
+        if not chunks:
+            return 0
+        rows = [
+            (
+                c.chunk_id,
+                c.doc_id,
+                c.ordinal,
+                c.text,
+                c.section_path,
+                c.heading,
+                c.char_start,
+                c.char_end,
+                c.token_count,
+                c.content_hash,
+                c.embedding_model,
+                c.chunker_version,
+                _vec_literal(v),
+            )
+            for c, v in zip(chunks, vectors, strict=True)
+        ]
+        with self._conn.cursor() as cur:
+            cur.executemany(
+                """INSERT INTO chunks (chunk_id, doc_id, ordinal, text, section_path,
+                       heading, char_start, char_end, token_count, content_hash,
+                       embedding_model, chunker_version, embedding)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::vector)
+                   ON CONFLICT (chunk_id) DO UPDATE SET
+                     text=EXCLUDED.text, section_path=EXCLUDED.section_path,
+                     heading=EXCLUDED.heading, token_count=EXCLUDED.token_count,
+                     content_hash=EXCLUDED.content_hash, embedding=EXCLUDED.embedding""",
+                rows,
+            )
+        return len(rows)
+
+    def existing_hashes(self, doc_id: str) -> set[str]:
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT content_hash FROM chunks WHERE doc_id = %s", (doc_id,))
+            return {r[0] for r in cur.fetchall()}
+
+    def counts(self) -> dict[str, int]:
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT (SELECT count(*) FROM documents), (SELECT count(*) FROM chunks)")
+            docs, chunks = cur.fetchone()  # type: ignore[misc]
+        return {"documents": int(docs), "chunks": int(chunks)}
+
+    def set_index_meta(self, meta: dict[str, object]) -> None:
+        with self._conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO index_meta (key, value) VALUES (%s, %s::jsonb) "
+                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                [(k, json.dumps(v)) for k, v in meta.items()],
+            )
+
+    def get_index_meta(self) -> dict[str, object]:
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT key, value FROM index_meta")
+            return {k: json.loads(v) if isinstance(v, str) else v for k, v in cur.fetchall()}
+
+    def dense_search(self, vector: np.ndarray, top_k: int, model: str) -> list[SearchHit]:
+        lit = _vec_literal(vector)
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"""SELECT {_COLS}, 1 - (c.embedding <=> %s::vector) AS score
+                    FROM chunks c JOIN documents d ON d.doc_id = c.doc_id
+                    WHERE c.embedding_model = %s
+                    ORDER BY c.embedding <=> %s::vector
+                    LIMIT %s""",
+                (lit, model, lit, top_k),
+            )
+            rows = cur.fetchall()
+        return self._to_hits(rows, "dense")
+
+    def keyword_search(self, query: str, top_k: int) -> list[SearchHit]:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"""SELECT {_COLS}, ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) AS score
+                    FROM chunks c JOIN documents d ON d.doc_id = c.doc_id
+                    WHERE c.tsv @@ plainto_tsquery('english', %s)
+                    ORDER BY score DESC
+                    LIMIT %s""",
+                (query, query, top_k),
+            )
+            rows = cur.fetchall()
+        return self._to_hits(rows, "bm25")
+
+    @staticmethod
+    def _to_hits(rows: Sequence[Sequence[object]], retriever: str) -> list[SearchHit]:
+        return [
+            SearchHit(
+                chunk_id=str(r[0]),
+                doc_id=str(r[1]),
+                text=str(r[2]),
+                section_path=str(r[3]),
+                title=str(r[4]),
+                source_path=str(r[5]),
+                url=str(r[6]),
+                score=_as_float(r[7]),
+                rank=i,
+                retriever=retriever,
+            )
+            for i, r in enumerate(rows, start=1)
+        ]
+
+    def close(self) -> None:
+        self._conn.close()

@@ -1,0 +1,256 @@
+"""SQLite backend: dev/test store with numpy dense search and rank-bm25.
+
+Deliberately simple and explicit - the point is that retrieval logic can be
+exercised and evaluated without Postgres. Published numbers are produced with
+this backend *and* re-checked against Postgres once the integration job runs.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from collections.abc import Sequence
+from pathlib import Path
+
+import numpy as np
+from rank_bm25 import BM25Okapi
+
+from app.store.base import ChunkRecord, DocRecord, SearchHit
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS documents (
+    doc_id       TEXT PRIMARY KEY,
+    set_id       TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    source_path  TEXT NOT NULL,
+    url          TEXT NOT NULL DEFAULT '',
+    doc_version  TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL,
+    ingested_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS chunks (
+    chunk_id        TEXT PRIMARY KEY,
+    doc_id          TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+    ordinal         INTEGER NOT NULL,
+    text            TEXT NOT NULL,
+    section_path    TEXT NOT NULL DEFAULT '',
+    heading         TEXT NOT NULL DEFAULT '',
+    char_start      INTEGER NOT NULL DEFAULT 0,
+    char_end        INTEGER NOT NULL DEFAULT 0,
+    token_count     INTEGER NOT NULL DEFAULT 0,
+    content_hash    TEXT NOT NULL,
+    embedding_model TEXT NOT NULL,
+    chunker_version INTEGER NOT NULL DEFAULT 1,
+    embedding       BLOB NOT NULL,
+    UNIQUE (doc_id, content_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
+CREATE TABLE IF NOT EXISTS index_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+_TOKEN = re.compile(r"[a-z0-9_]+")
+
+
+def tokenize(text: str) -> list[str]:
+    return _TOKEN.findall(text.lower())
+
+
+class SqliteStore:
+    backend = "sqlite"
+
+    def __init__(self, path: Path | str) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA foreign_keys=ON")
+        self._conn.executescript(_SCHEMA)
+        self._conn.commit()
+        self._dense_cache: tuple[int, np.ndarray, list[str]] | None = None
+        self._bm25_cache: tuple[int, BM25Okapi, list[str]] | None = None
+
+    # ------------------------------------------------------------------ write
+    def reset(self) -> None:
+        self._conn.executescript(
+            "DELETE FROM chunks; DELETE FROM documents; DELETE FROM index_meta;"
+        )
+        self._conn.commit()
+        self._dense_cache = None
+        self._bm25_cache = None
+
+    def upsert_document(self, doc: DocRecord) -> None:
+        self._conn.execute(
+            """INSERT INTO documents
+                   (doc_id, set_id, title, source_path, url, doc_version, content_hash)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(doc_id) DO UPDATE SET
+                 title=excluded.title, source_path=excluded.source_path,
+                 url=excluded.url, doc_version=excluded.doc_version,
+                 content_hash=excluded.content_hash""",
+            (
+                doc.doc_id,
+                doc.set_id,
+                doc.title,
+                doc.source_path,
+                doc.url,
+                doc.doc_version,
+                doc.content_hash,
+            ),
+        )
+        self._conn.commit()
+
+    def upsert_chunks(self, chunks: Sequence[ChunkRecord], vectors: np.ndarray) -> int:
+        if not chunks:
+            return 0
+        if len(chunks) != len(vectors):
+            raise ValueError("chunks and vectors length mismatch")
+        rows = [
+            (
+                c.chunk_id,
+                c.doc_id,
+                c.ordinal,
+                c.text,
+                c.section_path,
+                c.heading,
+                c.char_start,
+                c.char_end,
+                c.token_count,
+                c.content_hash,
+                c.embedding_model,
+                c.chunker_version,
+                np.asarray(v, dtype=np.float32).tobytes(),
+            )
+            for c, v in zip(chunks, vectors, strict=True)
+        ]
+        self._conn.executemany(
+            """INSERT INTO chunks (chunk_id, doc_id, ordinal, text, section_path, heading,
+                   char_start, char_end, token_count, content_hash, embedding_model,
+                   chunker_version, embedding)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(chunk_id) DO UPDATE SET
+                 text=excluded.text, section_path=excluded.section_path,
+                 heading=excluded.heading, token_count=excluded.token_count,
+                 content_hash=excluded.content_hash, embedding=excluded.embedding""",
+            rows,
+        )
+        self._conn.commit()
+        self._dense_cache = None
+        self._bm25_cache = None
+        return len(rows)
+
+    def existing_hashes(self, doc_id: str) -> set[str]:
+        cur = self._conn.execute("SELECT content_hash FROM chunks WHERE doc_id = ?", (doc_id,))
+        return {row["content_hash"] for row in cur}
+
+    def counts(self) -> dict[str, int]:
+        docs = self._conn.execute("SELECT COUNT(*) AS n FROM documents").fetchone()["n"]
+        chunks = self._conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"]
+        return {"documents": docs, "chunks": chunks}
+
+    def set_index_meta(self, meta: dict[str, object]) -> None:
+        self._conn.executemany(
+            "INSERT INTO index_meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            [(k, json.dumps(v)) for k, v in meta.items()],
+        )
+        self._conn.commit()
+
+    def get_index_meta(self) -> dict[str, object]:
+        return {
+            row["key"]: json.loads(row["value"])
+            for row in self._conn.execute("SELECT key, value FROM index_meta")
+        }
+
+    # ------------------------------------------------------------------- read
+    def _load_dense(self) -> tuple[np.ndarray, list[str]]:
+        n = self.counts()["chunks"]
+        if self._dense_cache is None or self._dense_cache[0] != n:
+            cur = self._conn.execute("SELECT chunk_id, embedding FROM chunks ORDER BY chunk_id")
+            ids: list[str] = []
+            vecs: list[np.ndarray] = []
+            for row in cur:
+                ids.append(row["chunk_id"])
+                vecs.append(np.frombuffer(row["embedding"], dtype=np.float32))
+            mat = np.vstack(vecs) if vecs else np.zeros((0, 1), dtype=np.float32)
+            self._dense_cache = (n, mat, ids)
+        return self._dense_cache[1], self._dense_cache[2]
+
+    def _load_bm25(self) -> tuple[BM25Okapi, list[str]]:
+        n = self.counts()["chunks"]
+        if self._bm25_cache is None or self._bm25_cache[0] != n:
+            cur = self._conn.execute(
+                "SELECT chunk_id, text, section_path FROM chunks ORDER BY chunk_id"
+            )
+            ids: list[str] = []
+            corpus: list[list[str]] = []
+            for row in cur:
+                ids.append(row["chunk_id"])
+                corpus.append(tokenize(f"{row['section_path']} {row['text']}"))
+            self._bm25_cache = (n, BM25Okapi(corpus) if corpus else None, ids)  # type: ignore[arg-type]
+        return self._bm25_cache[1], self._bm25_cache[2]  # type: ignore[return-value]
+
+    def _hydrate(self, rows: dict[str, float], retriever: str, top_k: int) -> list[SearchHit]:
+        """Attach document metadata to ranked chunk ids, preserving rank order."""
+        if not rows:
+            return []
+        ids = list(rows)[:top_k]
+        placeholders = ",".join("?" * len(ids))
+        sql = (
+            "SELECT c.chunk_id, c.doc_id, c.text, c.section_path, d.title, d.source_path, d.url "
+            "FROM chunks c JOIN documents d ON d.doc_id = c.doc_id "
+            f"WHERE c.chunk_id IN ({placeholders})"
+        )
+        info = {row["chunk_id"]: row for row in self._conn.execute(sql, ids)}
+        hits: list[SearchHit] = []
+        for rank, cid in enumerate(ids, start=1):
+            row = info.get(cid)
+            if row is None:
+                continue
+            hits.append(
+                SearchHit(
+                    chunk_id=cid,
+                    doc_id=row["doc_id"],
+                    score=float(rows[cid]),
+                    rank=rank,
+                    retriever=retriever,
+                    text=row["text"],
+                    title=row["title"],
+                    section_path=row["section_path"],
+                    source_path=row["source_path"],
+                    url=row["url"],
+                )
+            )
+        return hits
+
+    def dense_search(self, vector: np.ndarray, top_k: int, model: str) -> list[SearchHit]:
+        mat, ids = self._load_dense()
+        if mat.size == 0:
+            return []
+        query = np.asarray(vector, dtype=np.float32)
+        if query.shape[0] != mat.shape[1]:
+            raise ValueError(
+                f"embedding dimension mismatch: query={query.shape[0]} index={mat.shape[1]}. "
+                "The index was built with a different EMBEDDING_MODEL - re-ingest."
+            )
+        scores = mat @ query
+        order = np.argsort(-scores)[:top_k]
+        return self._hydrate(
+            {ids[i]: float(scores[i]) for i in order if scores[i] > -1.0}, "dense", top_k
+        )
+
+    def keyword_search(self, query: str, top_k: int) -> list[SearchHit]:
+        bm25, ids = self._load_bm25()
+        if bm25 is None:
+            return []
+        scores = bm25.get_scores(tokenize(query))
+        order = np.argsort(-np.asarray(scores))[:top_k]
+        ranked = {ids[i]: float(scores[i]) for i in order if scores[i] > 0.0}
+        return self._hydrate(ranked, "bm25", top_k)
+
+    def close(self) -> None:
+        self._conn.close()
