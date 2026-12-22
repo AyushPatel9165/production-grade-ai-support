@@ -13,14 +13,14 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 138 |
+| DONE | 139 |
 | PARTIAL | 18 |
-| MISSING | 2 |
+| MISSING | 1 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **91.9%** |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **92.5%** |
 | P0 done | 114 / 121 |
-| P1 done | 23 / 34 |
+| P1 done | 24 / 34 |
 
 ## Open P0 items
 
@@ -154,11 +154,11 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | OBS-03 | P0 | Trace retrieval, generation, and tool execution. | PARTIAL | `per-stage latency in the response` | no spans in the log stream |
 | OBS-04 | P0 | Record model, token, latency, and error metadata. | **DONE** | `model, tokens, latency, error in usage` | - |
 | OBS-05 | P0 | Avoid logging secrets and unnecessary personal information. | **DONE** | `tests/test_secrets_hygiene.py` | boot log has no key material |
-| OBS-06 | P1 | Provide an operational dashboard. | **MISSING** | `-` | no dashboard |
+| OBS-06 | P1 | Provide an operational dashboard. | **DONE** | `/dashboard page + GET /v1/ops/summary (admin scope), tests/test_dashboard.py` | process-local counters; no history/retention yet |
 | OBS-07 | P0 | *(v1.1)* Logs are JSON lines with a fixed field schema (§15.2); one log line per request plus on | **DONE** | `fixed schema: ts, level, event, logger, request_id` | tests/test_observability.py |
 | OBS-08 | P0 | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage latency, absten | PARTIAL | `requests, latency, abstentions by reason` | no retrieval-stage or tool counters |
 | OBS-09 | P1 | *(v1.1)* `/metrics` Prometheus endpoint; Langfuse tracing optional via adapter (never required t | **DONE** | `GET /metrics (Prometheus text)` | process-local, no scrape config |
-| OBS-10 | P0 | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable sampling for suc | **DONE** | `LOG_SAMPLER + LOG_SAMPLE_RATE, errors and abstentions never sampled, tests/test_log_sampling.py` | - |
+| OBS-10 | P0 | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable sampling for suc | **DONE** | `LOG_SAMPLER + LOG_SAMPLE_RATE; errors and abstentions always kept; tests/test_log_sampling.py` | - |
 | OD-01 | P0 | Exact corpus: which 25–60 docs and licence confirmation | **DONE** | `data/corpus.yaml` | FastAPI docs subset, MIT |
 | OD-02 | P1 | Hosted vs local embeddings for the final reported numbers | **DONE** | `local bge-small for reported numbers` | - |
 | OD-03 | P3 | Second-annotator availability for judge calibration | PARTIAL | `single annotator` | no second annotator for judge calibration |

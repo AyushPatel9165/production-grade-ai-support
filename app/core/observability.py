@@ -108,6 +108,28 @@ class Metrics:
             self._counters.clear()
             self._latency.clear()
 
+    def snapshot(self) -> dict[str, float]:
+        """The same numbers as `render()`, as a dict, for the dashboard (OBS-06).
+
+        Deliberately derived from one place: a dashboard that re-implements the metric names
+        drifts from /metrics, and then two screens in the same system disagree.
+        """
+        values: dict[str, float] = {}
+        with self._lock:
+            counters = dict(self._counters)
+            latency = dict(self._latency)
+        for (name, labels), value in counters.items():
+            label_text = ""
+            if labels:
+                label_text = "{" + ",".join(f'{k}="{v}"' for k, v in labels) + "}"
+            values[f"{name}{label_text}"] = value
+        for name, (count, total) in latency.items():
+            values[f"{name}_count"] = float(count)
+            values[f"{name}_ms_sum"] = round(total, 3)
+            if count:
+                values[f"{name}_ms_avg"] = round(total / count, 3)
+        return values
+
     def render(self) -> str:
         lines: list[str] = []
         with self._lock:

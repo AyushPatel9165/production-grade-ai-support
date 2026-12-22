@@ -23,7 +23,7 @@ Paths below are the **shipped** layout; the PRD's planned names are noted where 
 | Transport | `app/api/main.py` | routes, request/response schemas, error envelope, request IDs | `API-01…14`, §17 |
 | Transport | `app/api/security.py` | hashed API keys + scopes, sliding-window rate limits | `API-07`, `API-08`, `SEC-12` |
 | Transport | `app/api/schemas.py` | pydantic models for `/v1/chat`, citations, tickets, errors | `API-12` |
-| Presentation | `app/api/static/` | the three pages (`/`, `/chat`, `/explorer`) + `base.css` + `app.js`; no build step, no CDN | `UI-01…07` |
+| Presentation | `app/api/static/` | the four pages (`/`, `/chat`, `/explorer`, `/dashboard`) + `base.css` + `app.js`; no build step, no CDN | `UI-01…07`, `OBS-06` |
 | Orchestration | `app/services/chat.py` | turn state machine: retrieve → gate → generate → tool → confirm → post-check | §7.2 |
 | Orchestration | `app/services/sessions.py` | per-session history, owner check, 10-turn cap | `CHAT-09` |
 | Orchestration | `app/services/confirmations.py` | single-use `cfm_` tokens bound to principal + session + tool + args, TTL | `ACT-11` |
@@ -47,7 +47,7 @@ Dependency rule: `api → services → core → (interfaces)` and `adapters` imp
 The browser layer is deliberately boring: three HTML files, one stylesheet, one script, zero
 dependencies. Reasons and consequences:
 
-- **One process, one deploy.** `StaticFiles` mounts `/assets`; `/`, `/chat` and `/explorer` are
+- **One process, one deploy.** `StaticFiles` mounts `/assets`; `/`, `/chat`, `/explorer` and `/dashboard` are
   `FileResponse` routes on the same FastAPI app. No separate static host, no CORS, no build
   artifact to keep in sync with the API.
 - **The console re-uses the real contract.** It parses the same `meta → citations → delta* → done`
@@ -200,6 +200,7 @@ Full table with rejected alternatives: PRD §7.4. Summary:
 | Overview | `/` | `GET /readyz`, `GET /healthz` | live index counts, measured retrieval + gate tables, abstention reason codes |
 | Console | `/chat` | `POST /v1/chat/stream` (default), `POST /v1/chat`, `GET /v1/tickets/{id}`, `POST /v1/feedback` | streamed answer, citation chips → drawer with the quoted chunk, gate telemetry, abstention card, confirm-then-execute card, thumbs feedback bound to the answer's `request_id` |
 | Retrieval lab | `/explorer` | `GET /v1/retrieval/debug`, `GET /readyz`, `GET /healthz` | per-hit dense/BM25 ranks, fused score, chunk + doc ids, `rrf_k` params |
+| Ops dashboard | `/dashboard` | `GET /v1/ops/summary` (admin scope), `GET /metrics` | readiness, request count, abstention rate by reason, feedback split, index + retired counts, log-sampling rate, pricing status |
 
 Machine-readable service map moved to `GET /v1`; `/` is the human page.
 

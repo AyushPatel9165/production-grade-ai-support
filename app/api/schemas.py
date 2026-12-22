@@ -57,6 +57,25 @@ class ChatResponseBody(BaseModel):
     redactions: list[str] = []
 
 
+class OpsSummaryOut(BaseModel):
+    """One JSON document for the operator dashboard (OBS-06).
+
+    The dashboard is a *view*: every number here is produced elsewhere (counters, store,
+    settings) and re-used, never recomputed, so the page cannot disagree with /metrics.
+    """
+
+    environment: str
+    version: str
+    store_backend: str
+    model: str
+    index: dict[str, int]
+    readiness: dict[str, object]
+    metrics: dict[str, float]
+    feedback: dict[str, int]
+    sampling: dict[str, object]
+    pricing: dict[str, str]
+
+
 class FeedbackBody(BaseModel):
     """Answer feedback (CHAT-05, PRD §8.5).
 

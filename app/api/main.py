@@ -28,6 +28,7 @@ from app.api.schemas import (
     ErrorBody,
     FeedbackBody,
     FeedbackOut,
+    OpsSummaryOut,
     TicketOut,
     ToolCallOut,
 )
@@ -243,6 +244,11 @@ def chat_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "chat.html", media_type="text/html")
 
 
+@app.get("/dashboard", include_in_schema=False)
+def dashboard() -> FileResponse:
+    return FileResponse(STATIC_DIR / "dashboard.html", media_type="text/html")
+
+
 @app.get("/explorer", include_in_schema=False)
 def explorer_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "explorer.html", media_type="text/html")
@@ -305,6 +311,32 @@ def readyz() -> ReadyOut:
         embedding_model=str(settings.embedding_model),
         llm_provider=str(settings.llm_provider),
         detail=None if ready else "index is empty - run `pgais ingest`",
+    )
+
+
+@app.get("/v1/ops/summary", response_model=OpsSummaryOut, tags=["ops"])
+def ops_summary(principal: Annotated[Principal, Depends(require_scope("admin"))]) -> OpsSummaryOut:
+    """Everything the dashboard paints, in one call (OBS-06).
+
+    Admin scope, not `chat`: the index size, the abstention reasons and the feedback counts
+    are operational data and must not be readable with a customer key.
+    """
+    stack = _stack(app)
+    store = stack["store"]
+    settings = stack["settings"]
+    counts = store.counts()
+    ready = {"status": "ready" if counts["chunks"] > 0 else "not_ready", **counts}
+    return OpsSummaryOut(
+        environment=str(settings.app_env),
+        version=str(settings.app_version),
+        store_backend=store.backend,
+        model=str(settings.llm_model),
+        index=counts,
+        readiness=ready,
+        metrics=METRICS.snapshot(),
+        feedback=store.feedback_summary(),
+        sampling=LOG_SAMPLER.describe(),
+        pricing={"status": "unpriced", "note": "no published rate for this model"},
     )
 
 

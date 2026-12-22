@@ -273,6 +273,7 @@
       "<a href='/' class='" + (active === "home" ? "active" : "") + "'>Overview</a>" +
       "<a href='/chat' class='" + (active === "chat" ? "active" : "") + "'>Console</a>" +
       "<a href='/explorer' class='" + (active === "explorer" ? "active" : "") + "'>Retrieval</a>" +
+      "<a href='/dashboard' class='" + (active === "dashboard" ? "active" : "") + "'>Ops</a>" +
       "<a href='/docs'>API</a>" +
       "</nav>" +
       "<div class='nav-aside'><span class='badge' id='nav-status'>checking…</span></div>" +

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations — Production-Grade AI Support</title>
+<link rel="stylesheet" href="/assets/base.css">
+<style>
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-top:18px}
+  @media (max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .tile{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 16px}
+  .tile .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .tile .v{font-size:24px;font-weight:650;margin-top:6px;letter-spacing:-.02em}
+  .tile .s{font-size:11.5px;color:var(--faint);margin-top:4px}
+  .tile.bad .v{color:var(--red)}
+  .tile.good .v{color:var(--accent)}
+  .panelbox{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:16px 18px;margin-top:14px}
+  .panelbox h2{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin:0 0 12px}
+  .kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-family:var(--mono);font-size:11.8px}
+  .kv span:nth-child(odd){color:var(--faint)}
+  .kv span:nth-child(even){color:var(--dim);text-align:right;overflow-wrap:anywhere}
+  .bar{height:6px;border-radius:3px;background:#16202b;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#38bdf8)}
+  .bar.down i{background:linear-gradient(90deg,#f87171,#fb923c)}
+  table.mini{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px}
+  table.mini td{padding:4px 0;border-bottom:1px solid #141c26;color:var(--dim)}
+  table.mini td:last-child{text-align:right;color:var(--faint)}
+  code.inline{font-family:var(--mono);font-size:11.5px;color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="nav" data-nav></header>
+
+<div class="wrap" style="padding-top:26px">
+  <div class="row gap-12 wrapflex">
+    <div>
+      <div class="eyebrow">Operations</div>
+      <h1 style="font-size:26px;letter-spacing:-.02em">Is it working, and how would we know?</h1>
+      <p class="muted small mt-8" style="max-width:70ch">
+        Every number on this page is read from <code class="inline">GET /v1/ops/summary</code>,
+        which reports the same counters as <code class="inline">/metrics</code>. Nothing is
+        recomputed here, so the two screens cannot disagree.
+      </p>
+    </div>
+    <div style="margin-left:auto" class="row gap-8">
+      <button class="btn small ghost" id="refresh">Refresh</button>
+      <span class="badge" id="stamp">loading…</span>
+    </div>
+  </div>
+
+  <div id="error" class="panelbox" style="display:none;border-color:#3a1f22">
+    <strong style="color:var(--red)">Could not load the summary.</strong>
+    <p class="small muted mt-8" id="error-text"></p>
+    <p class="small muted mt-8">
+      This page needs an <strong>admin</strong>-scoped key: paste one with the key button in the
+      header. Operational data is not readable with a customer key.
+    </p>
+  </div>
+
+  <div class="grid" id="tiles"></div>
+
+  <div class="row gap-12 wrapflex" style="align-items:flex-start">
+    <div class="panelbox" style="flex:1;min-width:280px">
+      <h2>Index</h2>
+      <div class="kv" id="index"></div>
+    </div>
+    <div class="panelbox" style="flex:1;min-width:280px">
+      <h2>Answer health</h2>
+      <div class="kv" id="health"></div>
+    </div>
+    <div class="panelbox" style="flex:1;min-width:280px">
+      <h2>Feedback</h2>
+      <div id="feedback"></div>
+    </div>
+  </div>
+
+  <div class="panelbox">
+    <h2>Sampling and pricing — what this page cannot tell you</h2>
+    <div class="kv" id="caveats"></div>
+  </div>
+
+  <div class="panelbox">
+    <h2>Raw counters (first 24)</h2>
+    <table class="mini" id="raw"></table>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  const tiles = document.getElementById("tiles");
+  const err = document.getElementById("error");
+  const stamp = document.getElementById("stamp");
+
+  function tile(k, v, s, cls) {
+    return PG.el("div", { class: "tile " + (cls || "") }, [
+      PG.el("div", { class: "k", text: k }),
+      PG.el("div", { class: "v", text: String(v) }),
+      PG.el("div", { class: "s", text: s || "" })
+    ]);
+  }
+
+  function kv(host, pairs) {
+    host.innerHTML = "";
+    pairs.forEach(function (p) {
+      host.appendChild(PG.el("span", { text: p[0] }));
+      host.appendChild(PG.el("span", { text: String(p[1]) }));
+    });
+  }
+
+  function metric(metrics, prefix) {
+    // sum every label combination of a counter family, e.g. http_requests_total{...}
+    let total = 0;
+    Object.keys(metrics).forEach(function (k) {
+      if (k.indexOf(prefix) === 0) total += metrics[k];
+    });
+    return total;
+  }
+
+  function paint(data) {
+    const m = data.metrics || {};
+    const requests = metric(m, "http_requests_total");
+    const abstentions = metric(m, "abstentions_total");
+    const sensitive = metric(m, "sensitive_intents_total");
+    const feedback = data.feedback || {};
+    const ready = (data.readiness || {}).status === "ready";
+
+    tiles.innerHTML = "";
+    tiles.appendChild(
+      tile("Readiness", ready ? "ready" : "not ready",
+        ready ? "serving from " + (data.index || {}).chunks + " chunks" : "index is empty — run ingest",
+        ready ? "good" : "bad")
+    );
+    tiles.appendChild(tile("Requests", requests, "since process start", ""));
+    tiles.appendChild(
+      tile("Abstention rate",
+        requests ? PG.pct(abstentions / requests) : "—",
+        abstentions + " abstentions / " + requests + " requests",
+        requests && abstentions / requests > 0.6 ? "bad" : "")
+    );
+    tiles.appendChild(
+      tile("Feedback", feedback.total || 0,
+        (feedback.up || 0) + " up · " + (feedback.down || 0) + " down", "")
+    );
+
+    kv(document.getElementById("index"), [
+      ["documents", (data.index || {}).documents],
+      ["chunks", (data.index || {}).chunks],
+      ["retired documents", (data.index || {}).documents_retired],
+      ["retired chunks", (data.index || {}).chunks_retired],
+      ["backend", data.store_backend],
+      ["embedding model", (data.readiness || {}).embedding_model || "—"],
+      ["generator", data.model]
+    ]);
+
+    const avg = m["http_request_ms_avg"];
+    kv(document.getElementById("health"), [
+      ["env", data.environment],
+      ["version", data.version],
+      ["abstentions", abstentions],
+      ["high-risk routed to a human", sensitive],
+      ["avg request latency", avg ? PG.ms(avg) : "—"],
+      ["redactions", metric(m, "redactions_total")],
+      ["errors (5xx)", metric(m, "http_requests_total{route")]
+    ]);
+
+    const fb = document.getElementById("feedback");
+    fb.innerHTML = "";
+    const total = feedback.total || 0;
+    [["up", "yes"], ["down", "no"], ["neutral", "neutral"]].forEach(function (pair) {
+      const n = feedback[pair[0]] || 0;
+      fb.appendChild(PG.el("div", { class: "kv", style: "margin-bottom:2px" }, [
+        PG.el("span", { text: pair[1] }),
+        PG.el("span", { text: n + (total ? " (" + PG.pct(n / total) + ")" : "") })
+      ]));
+      const bar = PG.el("div", { class: "bar" + (pair[0] === "down" ? " down" : "") }, []);
+      const fill = PG.el("i", {});
+      fill.style.width = (total ? (n / total) * 100 : 0) + "%";
+      bar.appendChild(fill);
+      fb.appendChild(bar);
+    });
+    if (!total) {
+      fb.appendChild(PG.el("p", { class: "small muted mt-8",
+        text: "No feedback yet. The thumbs row under each answer writes here." }));
+    }
+
+    const sampling = data.sampling || {};
+    kv(document.getElementById("caveats"), [
+      ["log sampling rate", sampling.rate],
+      ["always retained", (sampling.always || []).join(", ")],
+      ["cost", (data.pricing || {}).status + " — " + (data.pricing || {}).note],
+      ["counters vs logs", "counters are exact for every request; logs are sampled"]
+    ]);
+
+    const raw = document.getElementById("raw");
+    raw.innerHTML = "";
+    Object.keys(m).sort().slice(0, 24).forEach(function (k) {
+      const tr = PG.el("tr", {}, [
+        PG.el("td", { text: k }),
+        PG.el("td", { text: PG.num(m[k], 3) })
+      ]);
+      raw.appendChild(tr);
+    });
+  }
+
+  function load() {
+    err.style.display = "none";
+    stamp.textContent = "loading…";
+    PG.request("/v1/ops/summary")
+      .then(function (data) {
+        paint(data);
+        stamp.className = "badge good";
+        stamp.textContent = "updated " + new Date().toLocaleTimeString();
+      })
+      .catch(function (e) {
+        stamp.className = "badge bad";
+        stamp.textContent = e.status ? "HTTP " + e.status : "error";
+        err.style.display = "block";
+        document.getElementById("error-text").textContent =
+          (e.code || "ERROR") + ": " + (e.message || "request failed");
+      });
+  }
+
+  document.getElementById("refresh").addEventListener("click", load);
+  load();
+  setInterval(load, 15000);
+})();
+</script>
+</body>
+</html>

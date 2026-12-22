@@ -167,7 +167,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "OBS-03": (PARTIAL, "per-stage latency in the response", "no spans in the log stream"),
     "OBS-04": (DONE, "model, tokens, latency, error in usage", ""),
     "OBS-05": (DONE, "tests/test_secrets_hygiene.py", "boot log has no key material"),
-    "OBS-06": (MISSING, "-", "no dashboard"),
+    "OBS-06": (
+        DONE,
+        "/dashboard page + GET /v1/ops/summary (admin scope), tests/test_dashboard.py",
+        "process-local counters; no history/retention yet",
+    ),
     "OBS-07": (
         DONE,
         "fixed schema: ts, level, event, logger, request_id",
@@ -181,7 +185,8 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "OBS-09": (DONE, "GET /metrics (Prometheus text)", "process-local, no scrape config"),
     "OBS-10": (
         DONE,
-        "LOG_SAMPLER + LOG_SAMPLE_RATE, errors and abstentions never sampled, tests/test_log_sampling.py",
+        "LOG_SAMPLER + LOG_SAMPLE_RATE; errors and abstentions always kept; "
+        "tests/test_log_sampling.py",
         "",
     ),
     # --- 8.9 safety & security ---
