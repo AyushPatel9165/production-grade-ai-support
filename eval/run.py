@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run retrieval evaluation")
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
     parser.add_argument("--modes", nargs="+", default=list(MODES), choices=list(MODES))
-    parser.add_argument("--dataset", default="retrieval_v0.1.jsonl")
+    parser.add_argument("--dataset", default="retrieval_v0.2.jsonl")
     parser.add_argument("--tag", default="", help="suffix for the artifact name")
     parser.add_argument(
         "--force-rerank",

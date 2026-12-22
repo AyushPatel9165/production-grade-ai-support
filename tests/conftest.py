@@ -78,3 +78,23 @@ def store(settings: Settings):
     ingest_corpus(settings, store, HashEmbedder(settings.embedding_dim), reset=True)
     yield store
     store.close()
+
+
+@pytest.fixture()
+def chat(settings: Settings, store):
+    """ChatService wired to the fixture index with the deterministic mock LLM."""
+    from app.core.gate import GroundingGate
+    from app.embed.base import HashEmbedder
+    from app.llm.mock import MockLLM
+    from app.retrieval import Retriever
+    from app.services.chat import ChatService
+
+    retriever = Retriever(settings, store, HashEmbedder(settings.embedding_dim))
+    gate = GroundingGate(
+        relevance_min=-1.0,
+        top1_min=-1.0,
+        margin_min=0.0,
+        coverage_min=0.0,
+        scorer=None,
+    )
+    return ChatService(settings, store, retriever, MockLLM(), gate, canary="CANARY-TEST-CANARY")

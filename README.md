@@ -4,7 +4,13 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 1 complete — ingestion + hybrid retrieval + evaluation harness are working and measured (retrieval only). Grounded chat, citations, tools and abstention arrive in Phase 2. No metric is published here without a committed artifact behind it.
+**Status:** Phase 2 complete — `POST /v1/chat` returns answers grounded in the knowledge base with inline citations, abstains with a reason code when the evidence is weak, and can act through three confirmation-gated mock tools. Auth, rate limits and tests ship with it. No metric is published here without a committed artifact behind it.
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | ingestion · hybrid retrieval · retrieval eval harness | ✅ measured (§Evaluation) |
+| 2 | grounded answers · citations · abstention gate · tools · auth · rate limits | ✅ measured (§Evaluation) |
+| 3 | streaming (SSE) · LLM-judge faithfulness · 110-question set · UI | ⏳ next |
 
 - 📄 [Product requirements](docs/PRD.md) — scope, requirement IDs, acceptance criteria
 - 🏗 [Architecture](docs/ARCHITECTURE.md) — components, data flow, ADRs
@@ -55,18 +61,21 @@ Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Filled **only** from committed artifacts in `eval/reports/`. Until a run exists, values stay `not yet measured` — estimates are not published.
 
-| Metric | Baseline (dense only) | Final (hybrid + rerank + gate) |
+| Metric | Baseline (`E0` dense) | Final (`E1` hybrid + gate) |
 |---|---:|---:|
 | Recall@5 (dev, n=22) | 0.950 | **1.000** |
 | MRR@5 (dev, n=22) | **0.875** | 0.850 |
 | nDCG@5 (dev, n=22) | **0.878** | 0.864 |
-| Retieval p95 (dev) | **27.8 ms** | 35.0 ms |
-| Faithfulness | not yet measured | not yet measured |
-| Citation precision | not yet measured | not yet measured |
-| Abstention accuracy | not yet measured | not yet measured |
-| Cost per query | $0 (local embeddings) | $0 |
+| Retrieval p95 (dev) | **27.8 ms** | 28.0 ms |
+| Abstention recall (test, n=11 unanswerable) | — | **1.000** |
+| Answer recall (test, n=14 answerable) | — | **0.929** |
+| Citation precision (test) | — | 0.731 |
+| Answers with ≥ 1 gold citation (test) | — | 0.846 |
+| End-to-end p95 incl. gate + post-check (test) | — | **591 ms** (mock generator) |
+| Faithfulness with a real model | not yet measured | not yet measured |
+| Cost per query | $0 (local embeddings) | $0 (mock) |
 
-Held-out test split (n=16): Recall@5 1.000 for both; MRR@5 0.964 dense vs 0.893 hybrid — within the bootstrap CI, i.e. **no significant difference**.
+Held-out test split (n=16 retrieval / n=25 answering): Recall@5 1.000 for both modes; retrieval MRR@5 0.964 dense vs 0.893 hybrid — within the bootstrap CI, i.e. **no significant difference**. On the answering split the gate abstained on **all 11** unanswerable questions and answered 13 of 14 answerable ones; the generator was `mock` (extractive), so claim-level faithfulness is 1.0 *by construction* and is **not** claimed as a model result — see [docs/EVALUATION.md §9](docs/EVALUATION.md).
 
 **Cross-encoder reranking was measured and is currently disabled by default**: dev MRR@5 −4.6 pts, test +1.8 pts, at +0.5–0.65 s p95. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#4-what-the-numbers-actually-say). Shipping it as "the improvement" would have been an unearned claim.
 
@@ -92,8 +101,45 @@ make serve                                          # API on :8000
 
 ```bash
 curl "localhost:8000/readyz"
-curl "localhost:8000/v1/retrieval/debug?q=how+do+I+rotate+an+API+key&mode=hybrid&debug=true"
+curl "localhost:8000/v1/retrieval/debug?q=how+do+I+add+CORS&mode=hybrid&debug=true"
+
+# grounded answer with citations
+curl -s localhost:8000/v1/chat -H 'content-type: application/json' \
+  -d '{"message":"How do I allow cross-origin requests from my frontend?"}' | jq
+
+# abstention: out-of-domain question, structured reason code, no guessing
+curl -s localhost:8000/v1/chat -H 'content-type: application/json' \
+  -d '{"message":"How do I rotate my Stripe API key?"}' | jq '.abstained, .abstain_reason'
 ```
+
+No shell needed either:
+
+```bash
+make chat Q="How do I send a 201 status code when a new resource is created?"
+```
+
+### Chat contract
+
+```jsonc
+{
+  "answer": "…allow_methods… [1] … [2]",      // inline [n] markers, 1 = best evidence
+  "citations": [{"n": 1, "title": "...", "section_path": "...", "url": "...", "quote": "..."}],
+  "abstained": false,
+  "abstain_reason": null,                      // NO_RESULTS | LOW_SCORE | LOW_MARGIN |
+                                               // LOW_COVERAGE | UNSUPPORTED_CLAIMS |
+                                               // SAFETY | UPSTREAM_FAILURE
+  "confidence": {"level": "high", "top1_relevance": 6.51, "margin": 1.83, "coverage": 1.0},
+  "tool_call": {"state": "pending_confirmation", "tool": "create_support_ticket",
+                "confirmation_token": "cfm_…", "expires_in": 300},
+  "postcheck": {"passed": true, "citation_recall": 1.0, "unsupported_ratio": 0.0},
+  "degraded": false, "usage": {"tokens_in": 1120, "tokens_out": 89, "cost_usd": 0.0}
+}
+```
+
+State-changing tools never run on the model's word alone: the response carries a single-use
+`confirmation_token` bound to the caller + session, and the ticket is created only when the
+client posts it back (`{"confirmation_token": "cfm_…"}`). `customer_id` is taken from the API key,
+never from the model, and a ticket belonging to another key is refused with `FORBIDDEN`.
 
 Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Docker Compose, then `STORE_BACKEND=postgres make ingest`. Both backends implement the same [`Store`](app/store/base.py) protocol.
 
@@ -103,27 +149,34 @@ Production-shaped storage: `make up` starts Postgres+pgvector and Redis via Dock
 - Dense (pgvector/numpy) + BM25 + RRF hybrid retrieval, per-retriever debug output
 - Cross-encoder reranking, measured and off by default (see above)
 - Versioned evaluation harness with bootstrap confidence intervals
-- `/healthz`, `/readyz`, `/v1/retrieval/debug`; 47 tests; ruff + mypy + CI
+- **`POST /v1/chat`**: grounded answers with inline citations, abstention with reason codes, per-turn gate/confidence/postcheck telemetry
+- **Prompt-injection defence** in depth: delimited untrusted context, a canary token the model must never repeat, post-checks that drop unresolved citations, flag invented ticket IDs and secret-like strings
+- **Three mock tools** (`create_support_ticket`, `get_ticket_status`, `escalate_ticket`) behind a strict allowlist, pydantic schemas with `extra="forbid"`, server-assigned IDs, idempotency keys and a single-use confirmation token (TTL 300 s)
+- **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
+- `/healthz`, `/readyz`, `/v1/retrieval/debug`, `/v1/tickets/{id}`; **99 tests**; ruff + ruff format + mypy + CI
 
-**Not built yet (Phase 2+):** answer generation, citations, abstention gate, ticket tools, `/v1/chat`. They are absent rather than stubbed, so nothing can return an ungrounded answer.
+**Not built yet (Phase 3):** streaming (SSE), LLM-judge faithfulness, the 110-question dataset, a UI. They are absent rather than stubbed — `FEATURE_STREAMING=false` is reported honestly instead of pretending to stream.
 
 ## Repository layout
 
 ```
 app/
-  api/          HTTP layer: routes, auth, rate limiting, error envelope
-  core/         domain: chunking, retrieval, fusion, gate, prompts, post-checks
-  adapters/     Postgres/pgvector, LLM providers, reranker, cache, tools
-  services/     orchestration (pipeline state machine), tickets, feedback
+  api/          HTTP layer: routes, API-key auth + scopes, rate limits, error envelope
+  core/         domain: chunking, retrieval, fusion, gate, citations, post-check, prompts, tools
+  llm/          provider adapters (mock | openai | ollama) behind one Protocol
+  embed/        embedding adapters (local ONNX | hash for tests)
+  retrieval/    dense + BM25 + RRF + reranker + pipeline
+  store/        Store protocol: SQLite (dev/CI) and Postgres+pgvector (prod)
+  services/     orchestration: sessions, confirmations, ChatService (retrieve→gate→generate→tool→post-check)
   config.py     validated settings, feature flags
 data/
   SOURCES.md    corpus provenance + licences
   raw/          fetched documents (git-ignored)
 eval/
-  datasets/     versioned questions (dev / test split)
-  reports/      committed run artifacts (JSON + Markdown)
-docs/           PRD, architecture, API, evaluation, security, runbook
-tests/          unit · integration · contract · e2e · safety
+  datasets/     versioned questions (dev / test split, v0.1 retrieval + v0.2 with negatives)
+  reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
+docs/           PRD, architecture, evaluation
+tests/          99 tests: unit · API contract · auth/limits · safety · tool contracts
 ```
 
 ## Known limitations
@@ -135,7 +188,10 @@ Written down as they are found, not after the fact (PRD §26, §28).
 - The retrieval dataset is provisional (38 questions, v0.1) and too easy to detect small improvements — expansion to 110 harder questions is a Phase 3 deliverable.
 - Reranking is implemented but unproven: on the current dev/test splits it does not beat plain hybrid, and it is 20× slower than the entire retrieval step.
 - Ticket tools are mocks against a local table — no real helpdesk integration (PRD §3.3).
-- Nothing is published about quality, latency or cost until Phase 3 measurements exist.
+- Faithfulness with a hosted model is **not** measured yet: the committed chat numbers come from the extractive `mock` provider, which makes claim-level faithfulness true by construction. They validate the pipeline, not a model.
+- Confirmation tokens, rate limits and sessions are **in-process**: correct for one instance, and the first thing to move to Redis before running more than one replica.
+- Streaming is not implemented; `FEATURE_STREAMING=false` is exposed so clients can feature-detect it.
+- Sessions are capped at 10 turns with no summarisation, so long conversations lose early context.
 
 ## Documentation
 

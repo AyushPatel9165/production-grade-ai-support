@@ -20,6 +20,71 @@ def _build_stack():
     return settings, store, embedder
 
 
+def cmd_keys(args: argparse.Namespace) -> int:
+    """Turn a plaintext key into the hash that belongs in AUTH_API_KEYS."""
+    from app.api.security import hash_key
+
+    digest = hash_key(args.key)
+    scopes = ",".join(args.scopes)
+    print(f"scopes: {scopes}")
+    print(f"sha256: {digest}")
+    print(f"AUTH_API_KEYS entry -> {scopes}:{digest}")
+    print("Never store the plaintext key anywhere; revoke it if it was ever shared.")
+    return 0
+
+
+def cmd_chat(args: argparse.Namespace) -> int:
+    """Ask one question through the full pipeline, from the terminal."""
+    from app.core.gate import GroundingGate
+    from app.llm.base import get_llm
+    from app.retrieval import Retriever
+    from app.retrieval.rerank import CrossEncoderReranker
+    from app.services.chat import ChatError, ChatService
+
+    settings, store, embedder = _build_stack()
+    retriever = Retriever(settings, store, embedder)
+    scorer = (
+        CrossEncoderReranker(str(settings.rerank_model))
+        if settings.gate_use_cross_encoder
+        else None
+    )
+    gate = GroundingGate(
+        relevance_min=settings.gate_relevance_min,
+        top1_min=settings.gate_top1_min,
+        margin_min=settings.gate_margin_min,
+        coverage_min=settings.gate_coverage_min,
+        scorer=scorer,
+    )
+    service = ChatService(
+        settings, store, retriever, get_llm(str(settings.llm_provider), settings), gate
+    )
+    try:
+        result = service.handle(
+            principal=args.principal,
+            session_id=args.session_id,
+            message=args.question,
+            confirmation_token=args.confirm,
+        )
+    except ChatError as exc:
+        print(f"[chat] {exc.code}: {exc.message}")
+        store.close()
+        return 2
+    print(f"[chat] abstained={result.abstained} reason={result.abstain_reason}")
+    print(result.answer)
+    for citation in result.citations:
+        print(f"  [{citation.n}] {citation.title} > {citation.section_path} - {citation.url}")
+    if result.tool_call:
+        print(f"[chat] pending confirmation: {result.tool_call['confirmation_token']}")
+    if result.tool_result:
+        print(f"[chat] tool -> {json.dumps(result.tool_result)}")
+    print(
+        f"[chat] gate={json.dumps(result.gate)} "
+        f"latency_ms={json.dumps(result.latency_ms)} tokens={json.dumps(result.usage)}"
+    )
+    store.close()
+    return 0
+
+
 def cmd_ingest(args: argparse.Namespace) -> int:
     from app.ingest import ingest_corpus
 
@@ -100,6 +165,18 @@ def main(argv: list[str] | None = None) -> int:
     p_search.add_argument("--top-k", type=int, default=None, dest="top_k")
     p_search.add_argument("--debug", action="store_true")
     p_search.set_defaults(func=cmd_search)
+
+    p_keys = sub.add_parser("keys", help="hash an API key for AUTH_API_KEYS")
+    p_keys.add_argument("key")
+    p_keys.add_argument("--scopes", nargs="+", default=["chat", "ticket"])
+    p_keys.set_defaults(func=cmd_keys)
+
+    p_chat = sub.add_parser("chat", help="ask one question through the full pipeline")
+    p_chat.add_argument("question")
+    p_chat.add_argument("--principal", default="cli")
+    p_chat.add_argument("--session-id", dest="session_id", default=None)
+    p_chat.add_argument("--confirm", default=None, help="confirmation token for a pending action")
+    p_chat.set_defaults(func=cmd_chat)
 
     p_serve = sub.add_parser("serve", help="run the API")
     p_serve.add_argument("--host", default="0.0.0.0")  # noqa: S104 - container preview

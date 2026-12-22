@@ -1,0 +1,89 @@
+"""Provider-agnostic LLM interface (PRD D7, §10.6).
+
+Three implementations exist so that nothing depends on a key being present:
+`mock` (deterministic, extractive), `openai` (hosted) and `ollama` (local).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from app.core.text import estimate_tokens
+
+
+@dataclass(frozen=True)
+class ContextChunk:
+    n: int
+    doc_id: str
+    title: str
+    section_path: str
+    text: str
+
+
+@dataclass(frozen=True)
+class ToolCallRequest:
+    name: str
+    arguments: dict[str, object]
+
+
+@dataclass
+class LLMRequest:
+    question: str
+    context: list[ContextChunk]
+    history: list[dict[str, str]] = field(default_factory=list)
+    tools: list[dict[str, object]] = field(default_factory=list)
+    canary: str = ""
+    tool_result: dict[str, object] | None = None
+    max_words: int = 200
+
+
+@dataclass
+class LLMResult:
+    text: str
+    tool_call: ToolCallRequest | None
+    model: str
+    tokens_in: int
+    tokens_out: int
+    cost_usd: float
+    latency_ms: float
+    finish_reason: str = "stop"
+
+
+class LLMClient(Protocol):
+    name: str
+    model: str
+
+    def generate(self, request: LLMRequest, prompt: str) -> LLMResult: ...
+
+
+def estimate_usage(
+    prompt: str, output: str, price_in: float = 0.0, price_out: float = 0.0
+) -> tuple[int, int, float]:
+    """Token/cost accounting from a price table supplied by the adapter."""
+    tokens_in = estimate_tokens(prompt)
+    tokens_out = estimate_tokens(output)
+    cost = tokens_in / 1_000_000 * price_in + tokens_out / 1_000_000 * price_out
+    return tokens_in, tokens_out, round(cost, 8)
+
+
+def get_llm(provider: str, settings: object):
+    if provider == "mock":
+        from app.llm.mock import MockLLM
+
+        return MockLLM()
+    if provider == "openai":
+        from app.llm.openai_client import OpenAILLM
+
+        return OpenAILLM(
+            api_key=str(settings.openai_api_key),  # type: ignore[attr-defined]
+            model=str(settings.llm_model),  # type: ignore[attr-defined]
+            timeout_s=int(settings.llm_timeout_s),  # type: ignore[attr-defined]
+            temperature=float(settings.llm_temperature),  # type: ignore[attr-defined]
+            max_output_tokens=int(settings.llm_max_output_tokens),  # type: ignore[attr-defined]
+        )
+    if provider == "ollama":
+        from app.llm.ollama_client import OllamaLLM
+
+        return OllamaLLM(model=str(settings.llm_model), timeout_s=int(settings.llm_timeout_s))  # type: ignore[attr-defined]
+    raise ValueError(f"unknown LLM_PROVIDER: {provider!r}")

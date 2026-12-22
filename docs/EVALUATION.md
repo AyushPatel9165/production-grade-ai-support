@@ -8,11 +8,16 @@ How retrieval quality is measured, what the current numbers are, and what is sti
 
 ## 1. Current scope
 
-Phase 1 evaluates **retrieval only** — the part of the pipeline that decides whether the right evidence is even available to answer from. Answer quality (faithfulness, citations, abstention) needs the generation path and is measured in Phase 2/3.
+Two layers are measured, both from committed artifacts:
+
+- **Retrieval** (§2–§7): does the right evidence reach the context window? Dataset v0.1, E0 vs E1 vs E2.
+- **Answering** (§8–§9): does the system answer only when the evidence supports it, and does it cite it? Gate calibration + chat-level metrics on dataset v0.2.
+
+Answer *correctness against a reference answer* with a hosted model is still open (§10).
 
 | Item | Value |
 |---|---|
-| Dataset | `eval/datasets/retrieval_v0.1.jsonl` — 38 questions (34 answerable, 4 unanswerable), v0.1 **provisional** |
+| Dataset | `eval/datasets/retrieval_v0.1.jsonl` — 38 questions (34 answerable, 4 unanswerable), v0.1 **provisional**; `retrieval_v0.2.jsonl` adds 14 out-of-domain negatives for the gate (§8) |
 | Splits | dev = 22, test = 16 (held out; no tuning on it) |
 | Corpus | 55 FastAPI documentation pages, 662 chunks, 90,440 tokens, pinned at commit `2d6a884` |
 | Relevance unit | document (`gold_doc_ids`) — a document ranks by its best-placed chunk |
@@ -102,8 +107,71 @@ See PRD §14.2. Implementation: [`eval/metrics.py`](../eval/metrics.py).
 | Embedding the corpus (662 chunks, local bge-small) | $0 — local ONNX model |
 | Query embedding | $0 |
 | One dev eval run (22 questions × 3 modes) | $0, ~40 s wall clock |
+| One chat eval run (52 questions, mock provider) | $0, ~12 s wall clock |
 | Hosted-embedding comparison (Phase 3) | to be measured with a price table in config |
 
-## 8. Not measured yet
+## 8. Abstention gate - calibration (Phase 2, measured)
 
-Answer correctness, faithfulness, citation precision/recall, abstention accuracy, tool-call accuracy, p95 end-to-end latency and cost per query are **not measured** and therefore not published anywhere. They require the generation path (Phase 2) and the LLM-judge calibration described in PRD §14.3.
+The gate decides **answer or abstain before generation**. Its thresholds are fitted, not guessed:
+
+```bash
+make eval-gate      # dev: calibrate -> test: held-out verification
+```
+
+Artifacts: [`gate_calibration_dev.md`](../eval/reports/gate_calibration_dev.md) and [`gate_calibration_test_verify.md`](../eval/reports/gate_calibration_test_verify.md).
+
+**Dataset.** `retrieval_v0.2.jsonl` = v0.1's 38 questions **+ 14 out-of-domain negatives** ("How do I enable TLS 1.3 on nginx?", "Which payment methods are supported for annual billing?" …) — 52 questions, dev 27 (7 unanswerable), test 25 (11 unanswerable). Negatives exist because "does it abstain when it should" cannot be measured on questions that all have answers.
+
+**Selection rule.** Maximise balanced accuracy (`(answer recall + abstain recall) / 2`) subject to a hard safety budget of **at most 1 wrong answer on dev**; ties break toward the cross-encoder's theoretical boundary (relevance 0). A weighted false-answer cost (`w=3`) is reported alongside.
+
+| Split | Questions | Chosen thresholds | Answer recall | Abstain recall | False answers | False abstentions | Balanced acc |
+|---|---|---:|---:|---:|---:|---:|---:|
+| dev (fitted) | 20 answerable / 7 unanswerable | `relevance_min=0.0, coverage_min=0.0, margin_min=0.0` | 0.850 | 0.857 | 1 | 3 | 0.854 |
+| test (held out) | 14 answerable / 11 unanswerable | same (applied, not re-fitted) | **0.929** | **1.000** | **0** | 1 | **0.964** |
+
+Mean top-1 cross-encoder relevance separates the classes clearly: **3.00 on answerable** vs **−5.43 on unanswerable** (dev). The margin rule (`top1 − top2`) was swept and set to 0: it caught one false positive but cost three legitimate answers (three dev questions score > 0 relevance with a small top-1/top-2 gap).
+
+**What this shows.** On the held-out split the gate answered 13 of 14 answerable questions and abstained on **all 11** unanswerable ones. With 11 negatives, one flip is 9 points, so the honest claim is "strong on this split", not "0.96 forever".
+
+## 9. Grounded answers - chat-level results (Phase 2, measured)
+
+```bash
+make eval-chat      # runs retrieval + gate + generation + post-check per question
+```
+
+Artifacts: [`chat_dev_20261222T0756.md`](../eval/reports/chat_dev_20261222T0756.md), [`chat_test_20261222T0756.md`](../eval/reports/chat_test_20261222T0756.md).
+
+| Metric | Dev (n=27) | Test (n=25, held out) |
+|---|---:|---:|
+| Answered rate on answerable | 0.850 | **0.929** |
+| Abstain rate on unanswerable | 0.857 | **1.000** |
+| False answers (confident + wrong) | 1 | **0** |
+| False abstentions (needless escalation) | 3 | 1 |
+| Citations per answer (mean) | 2.00 | 1.85 |
+| Citation precision (citations on gold docs) | 0.735 | 0.731 |
+| Answers with ≥ 1 gold citation | 1.000 | 0.846 |
+| Post-check pass rate | 1.000 | 1.000 |
+| Mean unsupported-claim ratio | 0.000 | 0.000 |
+| End-to-end latency p50 / p95 | 359 / 501 ms | 422 / 591 ms |
+
+**Read these numbers with three caveats, all recorded inside the artifacts:**
+
+1. **Provider is `mock`** (`mock-extractive-v1`). The generator copies sentences out of the retrieved chunks and cites them, so claim-level faithfulness is 1.0 *by construction*. That number describes the harness, not a model. Faithfulness for `gpt-4o-mini` requires `LLM_PROVIDER=openai` and an LLM judge (PRD §14.3); it is **not** claimed here.
+2. **Citation precision counts only gold documents.** A correct, useful citation to a page outside `gold_doc_ids` scores 0 — so 0.73 is a lower bound, not a quality verdict. The complementary metric ("≥ 1 gold citation") is 0.85–1.00.
+3. **Latency excludes network + a real model.** Retrieval + gate + post-check are included; `mock` generation is ~0.3 ms. A hosted model adds 1–3 s (PRD target: p95 ≤ 10 s).
+
+**Bugs these numbers caught** (each now pinned by a test):
+- `hl[6]` inside quoted doc text was parsed as citation `[6]`, so an answer that only had 5 sources was failed as "hallucinated source". Marker regex now requires a standalone `[n]`.
+- A citation written at the end of a sentence ("… like this. [1] So, …") was split onto the *next* sentence, so a fully cited answer measured as 50% uncited. `substantive_sentences` now re-attaches leading markers.
+- The post-check computed `unsupported_ratio > 0.2` without recording why, so an abstention had no reason code.
+- Turns answered from a **tool result** were failed for having no document citations. Post-check now requires citations only for document-grounded answers.
+
+## 10. Not measured yet
+
+| Item | Why it is still open |
+|---|---|
+| Faithfulness / answer correctness with a real model | needs `LLM_PROVIDER=openai|ollama` + LLM-judge calibration; only the harness is measured today |
+| Tool-call accuracy (right tool, right arguments) | the tool path is covered by tests (allowlist, confirmation, idempotency, cross-tenant refusal) but not by a scored dataset |
+| TTFT / streaming latency | streaming is Phase 3 (`FEATURE_STREAMING=false`) |
+| Cost per query with a hosted model | price table exists in the adapter; no hosted run yet |
+| Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |

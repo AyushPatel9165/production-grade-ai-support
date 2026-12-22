@@ -12,6 +12,7 @@ import re
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 from rank_bm25 import BM25Okapi
@@ -46,6 +47,31 @@ CREATE TABLE IF NOT EXISTS chunks (
     UNIQUE (doc_id, content_hash)
 );
 CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
+CREATE TABLE IF NOT EXISTS tickets (
+    ticket_id       TEXT PRIMARY KEY,
+    customer_id     TEXT NOT NULL,
+    session_id      TEXT NOT NULL DEFAULT '',
+    subject         TEXT NOT NULL,
+    description     TEXT NOT NULL,
+    category        TEXT NOT NULL,
+    severity        TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'open',
+    priority        TEXT NOT NULL DEFAULT 'P2',
+    idempotency_key TEXT NOT NULL UNIQUE,
+    escalation_reason TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    escalated_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_customer ON tickets(customer_id);
+CREATE TABLE IF NOT EXISTS ticket_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id  TEXT NOT NULL REFERENCES tickets(ticket_id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    payload    TEXT NOT NULL DEFAULT '{}',
+    actor      TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS index_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -251,6 +277,117 @@ class SqliteStore:
         order = np.argsort(-np.asarray(scores))[:top_k]
         ranked = {ids[i]: float(scores[i]) for i in order if scores[i] > 0.0}
         return self._hydrate(ranked, "bm25", top_k)
+
+    # ---------------------------------------------------------------- tickets
+    _PRIORITY: ClassVar[dict[str, str]] = {
+        "urgent": "P0",
+        "high": "P1",
+        "medium": "P2",
+        "low": "P3",
+    }
+
+    def _next_ticket_id(self) -> str:
+        row = self._conn.execute(
+            "SELECT ticket_id FROM tickets ORDER BY ticket_id DESC LIMIT 1"
+        ).fetchone()
+        nxt = 1 if row is None else int(str(row["ticket_id"]).split("-")[1]) + 1
+        return f"TKT-{nxt:04d}"
+
+    @staticmethod
+    def _ticket_row(row: sqlite3.Row) -> dict[str, object]:
+        keys = set(row.keys())
+        out: dict[str, object] = {
+            "ticket_id": row["ticket_id"],
+            "customer_id": row["customer_id"],
+            "session_id": row["session_id"],
+            "subject": row["subject"],
+            "description": row["description"],
+            "category": row["category"],
+            "severity": row["severity"],
+            "status": row["status"],
+            "priority": row["priority"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "escalated_at": row["escalated_at"] if "escalated_at" in keys else None,
+        }
+        return out
+
+    def create_ticket(
+        self,
+        customer_id: str,
+        session_id: str,
+        subject: str,
+        description: str,
+        category: str,
+        severity: str,
+        idempotency_key: str,
+    ) -> dict[str, object]:
+        ticket_id = self._next_ticket_id()
+        with self._conn:
+            self._conn.execute(
+                """INSERT INTO tickets (ticket_id, customer_id, session_id, subject, description,
+                       category, severity, status, priority, idempotency_key)
+                   VALUES (?,?,?,?,?,?,?,'open',?,?)""",
+                (
+                    ticket_id,
+                    customer_id,
+                    session_id,
+                    subject,
+                    description,
+                    category,
+                    severity,
+                    self._PRIORITY.get(severity, "P2"),
+                    idempotency_key,
+                ),
+            )
+            self._conn.execute(
+                "INSERT INTO ticket_events (ticket_id, event_type, payload, actor)"
+                " VALUES (?,?,?,?)",
+                (ticket_id, "created", "{}", customer_id),
+            )
+        return self.get_ticket(ticket_id) or {}
+
+    def find_ticket_by_idempotency(self, key: str) -> dict[str, object] | None:
+        row = self._conn.execute(
+            "SELECT * FROM tickets WHERE idempotency_key = ?", (key,)
+        ).fetchone()
+        return self._ticket_row(row) if row else None
+
+    def get_ticket(self, ticket_id: str) -> dict[str, object] | None:
+        row = self._conn.execute(
+            "SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,)
+        ).fetchone()
+        return self._ticket_row(row) if row else None
+
+    def escalate_ticket(
+        self, ticket_id: str, reason: str, urgency: str, actor: str
+    ) -> dict[str, object]:
+        with self._conn:
+            self._conn.execute(
+                """UPDATE tickets SET status = 'escalated', escalated_at = datetime('now'),
+                       updated_at = datetime('now'), escalation_reason = ?
+                   WHERE ticket_id = ?""",
+                (reason, ticket_id),
+            )
+            self._conn.execute(
+                "INSERT INTO ticket_events (ticket_id, event_type, payload, actor)"
+                " VALUES (?,?,?,?)",
+                (
+                    ticket_id,
+                    "escalated",
+                    json.dumps({"reason": reason, "urgency": urgency}),
+                    actor,
+                ),
+            )
+        ticket = self.get_ticket(ticket_id) or {}
+        ticket["urgency"] = urgency
+        return ticket
+
+    def list_tickets(self, customer_id: str) -> list[dict[str, object]]:
+        rows = self._conn.execute(
+            "SELECT * FROM tickets WHERE customer_id = ? ORDER BY created_at DESC", (customer_id,)
+        )
+        return [self._ticket_row(r) for r in rows]
 
     def close(self) -> None:
         self._conn.close()

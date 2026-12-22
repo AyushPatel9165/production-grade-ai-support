@@ -1,0 +1,76 @@
+"""HTTP request/response models (API-04, API-12)."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ChatRequestBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str | None = Field(default=None, max_length=4000)
+    session_id: str | None = Field(default=None, max_length=64)
+    confirmation_token: str | None = Field(default=None, max_length=128)
+
+
+class CitationOut(BaseModel):
+    n: int
+    chunk_id: str
+    doc_id: str
+    title: str
+    section_path: str
+    url: str
+    quote: str
+    score: float
+
+
+class ToolCallOut(BaseModel):
+    state: Literal["pending_confirmation"]
+    tool: str
+    args_preview: dict[str, object]
+    confirmation_token: str
+    expires_in: int
+
+
+class ChatResponseBody(BaseModel):
+    request_id: str
+    session_id: str
+    answer: str
+    citations: list[CitationOut]
+    abstained: bool
+    abstain_reason: str | None
+    confidence: dict[str, object]
+    gate: dict[str, object]
+    degraded: bool
+    degraded_reason: str | None
+    tool_call: ToolCallOut | None
+    tool_result: dict[str, object] | None
+    usage: dict[str, object]
+    latency_ms: dict[str, float]
+    postcheck: dict[str, object]
+    prompt_version: str
+    model: str
+    retrieval_mode: str
+
+
+class TicketOut(BaseModel):
+    ticket_id: str
+    customer_id: str
+    subject: str
+    description: str
+    category: str
+    severity: str
+    status: str
+    priority: str
+    created_at: str | None = None
+    updated_at: str | None = None
+    escalated_at: str | None = None
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    request_id: str
+    details: dict[str, object] = Field(default_factory=dict)

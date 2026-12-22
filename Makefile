@@ -2,7 +2,7 @@
 PY ?= python3
 PIP ?= $(PY) -m pip
 
-.PHONY: help install up down fetch ingest stats serve test lint fmt type eval eval-test check clean
+.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-chat check clean
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
@@ -28,6 +28,12 @@ stats:  ## show store counts and index metadata
 serve:  ## run the API on :8000
 	$(PY) -m app.cli serve --port 8000
 
+chat:  ## ask one question through the full pipeline: make chat Q="how do I add CORS?"
+	$(PY) -m app.cli chat "$(Q)"
+
+keys:  ## hash an API key for AUTH_API_KEYS: make keys KEY=secret SCOPES="chat ticket"
+	$(PY) -m app.cli keys "$(KEY)" --scopes $(or $(SCOPES),chat ticket)
+
 test:  ## run the test suite
 	$(PY) -m pytest -q
 
@@ -46,6 +52,14 @@ eval:  ## retrieval evaluation on the dev split
 
 eval-test:  ## retrieval evaluation on the held-out test split
 	$(PY) -m eval.run --split test --modes dense hybrid hybrid_rerank --force-rerank
+
+eval-gate:  ## calibrate the grounding gate on dev, then verify on the held-out test split
+	$(PY) -m eval.gate --split dev
+	$(PY) -m eval.gate --split test --use-dev
+
+eval-chat:  ## chat-level eval (citations, abstention, latency) on dev + test
+	$(PY) -m eval.chat_eval --split dev
+	$(PY) -m eval.chat_eval --split test
 
 check: lint type test  ## everything CI runs
 

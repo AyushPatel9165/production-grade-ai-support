@@ -34,7 +34,10 @@ def test_env_example_documents_required_settings() -> None:
         "LLM_PROVIDER",
         "DATABASE_URL",
         "EMBEDDING_MODEL",
-        "GATE_T_LOW",
+        "GATE_RELEVANCE_MIN",
+        "GATE_USE_CROSS_ENCODER",
+        "CONFIRMATION_TTL_S",
+        "PROMPT_VERSION",
         "FEATURE_TOOLS",
     ):
         assert key in env, f"missing {key} in .env.example"

@@ -7,7 +7,7 @@
 | **Product** | Production-Grade AI Support |
 | **Repository** | https://github.com/AyushPatel9165/production-grade-ai-support |
 | **Document version** | 1.1 |
-| **Status** | Draft → approved for Phase 1 |
+| **Status** | Approved — Phase 1 and Phase 2 shipped and measured (§14 numbers in `docs/EVALUATION.md`) |
 | **Owner** | Ayush Patel (author, maintainer) |
 | **Reviewers** | Self-review + 1 peer reviewer (post-MVP) |
 | **Created** | 2026-12-22 |
@@ -1007,7 +1007,7 @@ Code + tests + docs updated + no new lint/type errors + metrics still passing + 
 | `docs/PRD.md` | This document | P0 |
 | `docs/ARCHITECTURE.md` | Components, data flow, sequence diagrams, ADRs, schema, deployment topology | P0 |
 | `docs/API.md` | Endpoints, schemas, error codes, curl examples | P0 |
-| `docs/EVALUATION.md` | Dataset methodology, metrics definitions, judge calibration, threshold sweeps, failure analysis, run registry | P0 (retrieval section live) |
+| `docs/EVALUATION.md` | Dataset methodology, metrics definitions, judge calibration, threshold sweeps, failure analysis, run registry | P2 (retrieval + gate + chat sections live) |
 | `docs/SECURITY.md` | Threat model, prompt-injection defences, secrets policy, auth model | P0 |
 | `docs/RUNBOOK.md` | Deploy, rotate keys, re-index, common failures, rollback, incident checklist | P1 |
 | `docs/PERFORMANCE.md` | Latency/cost budgets, optimisations attempted with before/after | P1 |

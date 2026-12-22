@@ -1,30 +1,35 @@
-"""FastAPI app: health, readiness and the retrieval debug endpoint (API-01, API-10, RET-10).
+"""FastAPI application: retrieval debug + grounded chat + tickets (PRD §17).
 
-Phase 1 exposes retrieval only. `/v1/chat` arrives in Phase 2 together with the
-grounding gate, citations and the tool flow - it is deliberately absent rather
-than stubbed, so nothing can return an ungrounded answer.
+Phase 2 exposes `POST /v1/chat` with citations, abstention and confirmation-gated
+tools. Streaming (SSE) and feedback are left for Phase 3 so that nothing ships
+half-implemented.
 """
 
 from __future__ import annotations
 
+import logging
 import time
+import uuid
 from contextlib import asynccontextmanager
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
+from app.api.schemas import (
+    ChatRequestBody,
+    ChatResponseBody,
+    CitationOut,
+    ErrorBody,
+    TicketOut,
+    ToolCallOut,
+)
+from app.api.security import Authenticator, Principal, RateLimiter, require_scope
 from app.config import get_settings
 
-
-class CitationOut(BaseModel):
-    chunk_id: str
-    doc_id: str
-    title: str
-    section_path: str
-    url: str
-    quote: str = Field(description="verbatim chunk text (truncated)")
-    score: float
+logger = logging.getLogger(__name__)
 
 
 class RetrievalResponse(BaseModel):
@@ -52,28 +57,64 @@ class ReadyOut(BaseModel):
     documents: int
     chunks: int
     embedding_model: str
+    llm_provider: str
     detail: str | None = None
 
 
-def _state(app: FastAPI) -> dict[str, Any]:
+def _stack(app: FastAPI) -> dict[str, Any]:
     return app.state.stack  # type: ignore[no-any-return]
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from app.core.gate import GroundingGate
     from app.embed.base import get_embedder
+    from app.llm.base import get_llm
     from app.retrieval import Retriever
+    from app.retrieval.rerank import CrossEncoderReranker
+    from app.services.chat import ChatService
     from app.store import open_store
 
     settings = get_settings()
     embedder = get_embedder(str(settings.embedding_backend), settings.embedding_model)
     store = open_store(settings)
+    retriever = Retriever(settings, store, embedder)
+    # The gate uses the cross-encoder as a relevance scorer even when reranking
+    # of the result order is disabled: two different questions, one model.
+    scorer = (
+        CrossEncoderReranker(str(settings.rerank_model))
+        if settings.gate_use_cross_encoder
+        else None
+    )
+    gate = GroundingGate(
+        relevance_min=float(settings.gate_relevance_min),
+        top1_min=float(settings.gate_top1_min),
+        margin_min=float(settings.gate_margin_min),
+        coverage_min=float(settings.gate_coverage_min),
+        scorer=scorer,
+    )
+    llm = get_llm(str(settings.llm_provider), settings)
+    service = ChatService(settings, store, retriever, llm, gate)
+
     app.state.stack = {
         "settings": settings,
         "store": store,
         "embedder": embedder,
-        "retriever": Retriever(settings, store, embedder),
+        "retriever": retriever,
+        "gate": gate,
+        "llm": llm,
+        "service": service,
     }
+    app.state.auth = Authenticator(str(settings.auth_api_keys), str(settings.app_env))
+    app.state.limiter = RateLimiter()
+    logger.info(
+        "startup complete env=%s backend=%s llm=%s gate>%.2f canary=%s",
+        settings.app_env,
+        store.backend,
+        llm.name,
+        settings.gate_relevance_min,
+        "set" if service.canary else "unset",
+    )
     yield
     store.close()
 
@@ -81,29 +122,91 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="DocPilot - AI support copilot",
     version=get_settings().app_version,
-    description="Retrieval service (Phase 1). Grounded chat arrives in Phase 2.",
+    description=(
+        "Grounded support assistant: hybrid retrieval, citations, abstention and "
+        "confirmation-gated ticket tools."
+    ),
     lifespan=lifespan,
 )
 
 
+# ---------------------------------------------------------------- error shapes
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    detail: dict[str, Any] = exc.detail if isinstance(exc.detail, dict) else {}
+    body = ErrorBody(
+        code=str(detail.get("code") or _status_code(exc.status_code)),
+        message=str(detail.get("message") or exc.detail),
+        request_id=getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:12]}"),
+        details={k: v for k, v in detail.items() if k not in {"code", "message"}},
+    )
+    headers = getattr(exc, "headers", None) or {}
+    return JSONResponse(status_code=exc.status_code, content=body.model_dump(), headers=headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    body = ErrorBody(
+        code="VALIDATION_ERROR",
+        message="request failed schema validation",
+        request_id=getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:12]}"),
+        details={"errors": exc.errors()[:5]},
+    )
+    return JSONResponse(status_code=status.HTTP_400_BAD_REQUEST, content=body.model_dump())
+
+
+def _status_code(code: int) -> str:
+    return {
+        400: "VALIDATION_ERROR",
+        401: "UNAUTHENTICATED",
+        403: "FORBIDDEN",
+        404: "NOT_FOUND",
+        409: "CONFIRMATION_REQUIRED",
+        413: "PAYLOAD_TOO_LARGE",
+        429: "RATE_LIMITED",
+        500: "INTERNAL",
+        503: "DEPENDENCY_UNAVAILABLE",
+        504: "UPSTREAM_TIMEOUT",
+    }.get(code, "INTERNAL")
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    request_id = f"req_{uuid.uuid4().hex[:12]}"
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    logger.info(
+        "request route=%s status=%s latency_ms=%.1f request_id=%s",
+        request.url.path,
+        response.status_code,
+        (time.perf_counter() - started) * 1000,
+        request_id,
+    )
+    return response
+
+
+# --------------------------------------------------------------------- routes
 @app.get("/", tags=["ops"])
 def root() -> dict[str, object]:
-    """Human-friendly landing payload so the service is explorable in a browser."""
     settings = get_settings()
     return {
         "service": "DocPilot - AI support copilot",
-        "phase": "1 - retrieval only",
+        "phase": "2 - grounded chat, citations, abstention, ticket tools",
         "version": settings.app_version,
         "store_backend": settings.store_backend,
+        "llm_provider": settings.llm_provider,
         "endpoints": {
             "health": "/healthz",
             "readiness": "/readyz",
-            "retrieval_debug": (
-                "/v1/retrieval/debug?q=how+do+I+rotate+an+API+key&mode=hybrid&debug=true"
-            ),
+            "chat": "POST /v1/chat",
+            "retrieval_debug": "/v1/retrieval/debug?q=how+do+I+rotate+an+API+key&mode=hybrid",
+            "tickets": "/v1/tickets/{ticket_id}",
             "openapi": "/docs",
         },
-        "not_built_yet": "POST /v1/chat (grounded answers, citations, tools) arrives in Phase 2",
     }
 
 
@@ -115,20 +218,23 @@ def healthz() -> HealthOut:
 
 @app.get("/readyz", response_model=ReadyOut, tags=["ops"])
 def readyz() -> ReadyOut:
-    stack = _state(app)
+    stack = _stack(app)
     store = stack["store"]
     settings = stack["settings"]
     try:
-        counts = store.counts()  # type: ignore[attr-defined]
+        counts = store.counts()
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"store unavailable: {exc}") from exc
+        raise HTTPException(
+            status_code=503, detail={"code": "DEPENDENCY_UNAVAILABLE", "message": str(exc)}
+        ) from exc
     ready = counts["chunks"] > 0
     return ReadyOut(
         status="ready" if ready else "not_ready",
-        backend=store.backend,  # type: ignore[attr-defined]
+        backend=store.backend,
         documents=counts["documents"],
         chunks=counts["chunks"],
-        embedding_model=str(settings.embedding_model),  # type: ignore[attr-defined]
+        embedding_model=str(settings.embedding_model),
+        llm_provider=str(settings.llm_provider),
         detail=None if ready else "index is empty - run `docpilot ingest`",
     )
 
@@ -136,18 +242,19 @@ def readyz() -> ReadyOut:
 @app.get("/v1/retrieval/debug", response_model=RetrievalResponse, tags=["retrieval"])
 def retrieval_debug(
     q: str = Query(min_length=2, max_length=500, description="search query"),
-    mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid_rerank",
+    mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid",
     top_k: int = Query(default=5, ge=1, le=20),
     debug: bool = Query(default=True, description="include per-retriever ranks"),
 ) -> RetrievalResponse:
-    stack = _state(app)
-    if stack["store"].counts()["chunks"] == 0:  # type: ignore[attr-defined]
-        raise HTTPException(status_code=503, detail="index is empty - run `docpilot ingest`")
-
+    stack = _stack(app)
+    if stack["store"].counts()["chunks"] == 0:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "DEPENDENCY_UNAVAILABLE", "message": "index is empty - run ingest"},
+        )
     started = time.perf_counter()
     result = stack["retriever"].retrieve(q, mode=mode, top_k=top_k, include_debug=debug)
     elapsed = round((time.perf_counter() - started) * 1000, 2)
-
     return RetrievalResponse(
         query=result.query,
         mode=result.mode,
@@ -159,6 +266,7 @@ def retrieval_debug(
         params=result.params,
         results=[
             CitationOut(
+                n=i,
                 chunk_id=h.chunk_id,
                 doc_id=h.doc_id,
                 title=h.title,
@@ -167,7 +275,108 @@ def retrieval_debug(
                 quote=h.text[:400],
                 score=round(h.score, 6),
             )
-            for h in result.hits
+            for i, h in enumerate(result.hits, start=1)
         ],
         debug=result.debug or None,
     )
+
+
+def _enforce_rate_limit(
+    request: Request, principal: Principal, bucket: str, limit: int, window: int
+) -> None:
+    limiter: RateLimiter = request.app.state.limiter
+    allowed, retry_after = limiter.check(principal.key_id, bucket, limit, window)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "RATE_LIMITED",
+                "message": f"rate limit exceeded for {bucket}",
+                "retry_after_s": retry_after,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+@app.post("/v1/chat", response_model=ChatResponseBody, tags=["chat"])
+def chat(
+    request: Request,
+    body: ChatRequestBody,
+    principal: Annotated[Principal, Depends(require_scope("chat"))],
+) -> ChatResponseBody:
+    from app.services.chat import ChatError
+
+    settings = _stack(app)["settings"]
+    _enforce_rate_limit(request, principal, "chat", int(settings.rate_limit_chat_per_min), 60)
+    service = _stack(app)["service"]
+    try:
+        result = service.handle(
+            principal=principal.key_id,
+            session_id=body.session_id,
+            message=body.message,
+            confirmation_token=body.confirmation_token,
+        )
+    except ChatError as exc:
+        raise HTTPException(
+            status_code=exc.http_status, detail={"code": exc.code, "message": exc.message}
+        ) from exc
+
+    return ChatResponseBody(
+        request_id=result.request_id,
+        session_id=result.session_id,
+        answer=result.answer,
+        citations=[
+            CitationOut(
+                n=c.n,
+                chunk_id=c.chunk_id,
+                doc_id=c.doc_id,
+                title=c.title,
+                section_path=c.section_path,
+                url=c.url,
+                quote=c.quote,
+                score=c.score,
+            )
+            for c in result.citations
+        ],
+        abstained=result.abstained,
+        abstain_reason=result.abstain_reason,
+        confidence=result.confidence,
+        gate=result.gate,
+        degraded=result.degraded,
+        degraded_reason=result.degraded_reason,
+        tool_call=ToolCallOut(**result.tool_call) if result.tool_call else None,
+        tool_result=result.tool_result,
+        usage=result.usage,
+        latency_ms=result.latency_ms,
+        postcheck=result.postcheck,
+        prompt_version=result.prompt_version,
+        model=result.model,
+        retrieval_mode=result.retrieval_mode,
+    )
+
+
+@app.get("/v1/tickets/{ticket_id}", response_model=TicketOut, tags=["tickets"])
+def get_ticket(
+    ticket_id: str,
+    principal: Annotated[Principal, Depends(require_scope("ticket"))],
+) -> TicketOut:
+    stack = _stack(app)
+    ticket = stack["store"].get_ticket(ticket_id)
+    if ticket is None:
+        raise HTTPException(
+            status_code=404, detail={"code": "NOT_FOUND", "message": f"no ticket {ticket_id}"}
+        )
+    if ticket["customer_id"] != principal.key_id and not principal.has("admin"):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN", "message": "this ticket belongs to another account"},
+        )
+    return TicketOut(**ticket)  # type: ignore[arg-type]
+
+
+@app.get("/v1/tickets", response_model=list[TicketOut], tags=["tickets"])
+def list_tickets(
+    principal: Annotated[Principal, Depends(require_scope("ticket"))],
+) -> list[TicketOut]:
+    stack = _stack(app)
+    return [TicketOut(**t) for t in stack["store"].list_tickets(principal.key_id)]  # type: ignore[arg-type]

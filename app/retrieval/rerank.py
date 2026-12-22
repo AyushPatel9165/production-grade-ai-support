@@ -75,6 +75,18 @@ class CrossEncoderReranker:
                 self._error = f"{type(exc).__name__}: {exc}"
         return self._model
 
+    def score_pairs(self, query: str, texts: Sequence[str]) -> list[float]:
+        """Raw relevance scores, no reordering - used by the grounding gate."""
+        if not texts:
+            return []
+        model = self._load()
+        if model is None:
+            return []
+        try:
+            return [float(s) for s in model.rerank(query, [rerank_text(t) for t in texts])]
+        except Exception:
+            return []
+
     def rerank(self, query: str, hits: Sequence[SearchHit], top_n: int) -> RerankResult:
         if not hits:
             return RerankResult([], self.model_name)
@@ -105,6 +117,9 @@ class IdentityReranker:
     """Used when FEATURE_RERANK=false - the ablation baseline (E1 vs E2)."""
 
     model_name = "identity"
+
+    def score_pairs(self, query: str, texts: Sequence[str]) -> list[float]:
+        return []  # no relevance signal: the gate falls back to retriever scores
 
     def rerank(self, query: str, hits: Sequence[SearchHit], top_n: int) -> RerankResult:
         return RerankResult(list(hits)[:top_n], self.model_name)

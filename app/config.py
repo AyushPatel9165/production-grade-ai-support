@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # --- app ---
     app_env: Literal["dev", "test", "prod"] = "dev"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     log_level: str = "INFO"
     seed: int = 42
 
@@ -63,6 +63,38 @@ class Settings(BaseSettings):
     context_top_k: int = Field(default=5, ge=1, le=50)
     max_chunks_per_doc: int = Field(default=3, ge=1)
     max_context_chars: int = Field(default=6000, ge=500)
+
+    # --- generation / gate (Phase 2) ---
+    llm_provider: Literal["mock", "openai", "ollama"] = "mock"
+    llm_model: str = "gpt-4o-mini"
+    llm_timeout_s: int = 20
+    llm_max_retries: int = 2
+    llm_temperature: float = 0.0
+    llm_max_output_tokens: int = 350
+    openai_api_key: str = ""
+    prompt_version: str = "answer_v1"
+    retrieval_mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid"  # measured best
+    # Abstention thresholds. Calibrated on the dev split by eval/gate.py and
+    # recorded in docs/EVALUATION.md - not guessed (RET-13, ANS-11).
+    gate_relevance_min: float = 0.0
+    gate_top1_min: float = 0.0
+    gate_margin_min: float = 0.0
+    gate_coverage_min: float = 0.0
+    gate_context_k: int = Field(default=5, ge=1, le=20)
+    # Relevance scoring for the gate uses the cross-encoder. Tests and CI disable
+    # it to stay offline/fast; the gate then falls back to retriever scores and
+    # marks the decision `degraded=True`.
+    gate_use_cross_encoder: bool = True
+
+    # --- auth / limits (Phase 2) ---
+    auth_api_keys: str = ""
+    rate_limit_chat_per_min: int = Field(default=20, ge=1)
+    rate_limit_tickets_per_10min: int = Field(default=3, ge=1)
+    confirmation_ttl_s: int = Field(default=300, ge=10)
+    max_message_bytes: int = Field(default=8192, ge=256)
+    feature_tools: bool = True
+    feature_streaming: bool = False
+    canary_token: str = ""
 
     # --- reranker ---
     rerank_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"

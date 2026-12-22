@@ -1,0 +1,52 @@
+"""Local Ollama adapter: same protocol, no key, no per-query cost (§10.6)."""
+
+from __future__ import annotations
+
+import time
+
+import httpx
+
+from app.llm.base import LLMRequest, LLMResult
+from app.llm.openai_client import LLMUnavailable
+
+
+class OllamaLLM:
+    name = "ollama"
+
+    def __init__(
+        self,
+        model: str = "llama3.1",
+        timeout_s: int = 60,
+        base_url: str = "http://localhost:11434",
+    ) -> None:
+        self.model = model
+        self.timeout_s = timeout_s
+        self.base_url = base_url.rstrip("/")
+
+    def generate(self, request: LLMRequest, prompt: str) -> LLMResult:
+        started = time.perf_counter()
+        try:
+            response = httpx.post(
+                f"{self.base_url}/api/generate",
+                json={
+                    "model": self.model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": {"temperature": 0.0},
+                },
+                timeout=self.timeout_s,
+            )
+            response.raise_for_status()
+            body = response.json()
+        except Exception as exc:
+            raise LLMUnavailable(f"ollama: {exc}") from exc
+
+        return LLMResult(
+            text=body.get("response", ""),
+            tool_call=None,
+            model=self.model,
+            tokens_in=int(body.get("prompt_eval_count", 0)),
+            tokens_out=int(body.get("eval_count", 0)),
+            cost_usd=0.0,
+            latency_ms=round((time.perf_counter() - started) * 1000, 3),
+        )

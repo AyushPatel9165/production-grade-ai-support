@@ -47,7 +47,7 @@ class Dataset:
         }
 
 
-def load_dataset(name: str = "retrieval_v0.1.jsonl") -> Dataset:
+def load_dataset(name: str = "retrieval_v0.2.jsonl") -> Dataset:
     path = DATASET_DIR / name
     if not path.is_file():
         raise FileNotFoundError(f"dataset not found: {path}")

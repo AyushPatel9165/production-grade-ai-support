@@ -1,0 +1,255 @@
+{
+  "split": "test",
+  "rows": [
+    {
+      "id": "q101",
+      "question": "How do I upload a file from an HTML form using UploadFile?",
+      "answerable": true,
+      "top1": 3.888,
+      "top2": 3.293,
+      "margin": 0.595,
+      "coverage": 0.6667,
+      "hits": 5
+    },
+    {
+      "id": "q102",
+      "question": "How do I render HTML pages with Jinja2 templates?",
+      "answerable": true,
+      "top1": 7.348,
+      "top2": -3.145,
+      "margin": 10.493,
+      "coverage": 0.8,
+      "hits": 5
+    },
+    {
+      "id": "q103",
+      "question": "How can I add OpenTelemetry tracing to my application?",
+      "answerable": true,
+      "top1": 1.458,
+      "top2": 0.998,
+      "margin": 0.46,
+      "coverage": 1.0,
+      "hits": 5
+    },
+    {
+      "id": "q104",
+      "question": "How do I reject requests whose body is too large?",
+      "answerable": true,
+      "top1": 2.658,
+      "top2": 1.703,
+      "margin": 0.955,
+      "coverage": 0.8333,
+      "hits": 5
+    },
+    {
+      "id": "q105",
+      "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+      "answerable": true,
+      "top1": 0.722,
+      "top2": -0.119,
+      "margin": 0.841,
+      "coverage": 0.5455,
+      "hits": 5
+    },
+    {
+      "id": "q106",
+      "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+      "answerable": true,
+      "top1": 6.69,
+      "top2": 5.82,
+      "margin": 0.869,
+      "coverage": 0.75,
+      "hits": 5
+    },
+    {
+      "id": "q107",
+      "question": "Can I add a GraphQL endpoint using Strawberry?",
+      "answerable": true,
+      "top1": 4.371,
+      "top2": 3.652,
+      "margin": 0.719,
+      "coverage": 0.4,
+      "hits": 5
+    },
+    {
+      "id": "q108",
+      "question": "How do I measure how long each request takes using middleware?",
+      "answerable": true,
+      "top1": 2.088,
+      "top2": -0.118,
+      "margin": 2.207,
+      "coverage": 0.7143,
+      "hits": 5
+    },
+    {
+      "id": "q109",
+      "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+      "answerable": true,
+      "top1": 0.506,
+      "top2": 0.047,
+      "margin": 0.458,
+      "coverage": 0.75,
+      "hits": 5
+    },
+    {
+      "id": "q110",
+      "question": "How do I implement server-sent events for a streaming endpoint?",
+      "answerable": true,
+      "top1": 4.431,
+      "top2": 3.496,
+      "margin": 0.935,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q111",
+      "question": "How do I declare nested request body models containing lists of submodels?",
+      "answerable": true,
+      "top1": 2.052,
+      "top2": -0.903,
+      "margin": 2.954,
+      "coverage": 0.625,
+      "hits": 5
+    },
+    {
+      "id": "q112",
+      "question": "How do I declare a path parameter and give it a type?",
+      "answerable": true,
+      "top1": 8.236,
+      "top2": 6.835,
+      "margin": 1.401,
+      "coverage": 1.0,
+      "hits": 5
+    },
+    {
+      "id": "q113",
+      "question": "What does an Optional type annotation mean for a query parameter?",
+      "answerable": true,
+      "top1": 3.413,
+      "top2": 3.392,
+      "margin": 0.021,
+      "coverage": 1.0,
+      "hits": 5
+    },
+    {
+      "id": "q114",
+      "question": "What are the main features of this framework compared with Flask?",
+      "answerable": true,
+      "top1": -1.934,
+      "top2": -3.906,
+      "margin": 1.972,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q203",
+      "question": "How do I configure Redis rate limiting for login attempts?",
+      "answerable": false,
+      "top1": -11.071,
+      "top2": -11.316,
+      "margin": 0.245,
+      "coverage": 0.0,
+      "hits": 5
+    },
+    {
+      "id": "q204",
+      "question": "How do I set up horizontal pod autoscaling on Kubernetes?",
+      "answerable": false,
+      "top1": -4.008,
+      "top2": -5.706,
+      "margin": 1.698,
+      "coverage": 0.2,
+      "hits": 5
+    },
+    {
+      "id": "q306",
+      "question": "What are the rate limits for the payments API?",
+      "answerable": false,
+      "top1": -10.679,
+      "top2": -10.731,
+      "margin": 0.052,
+      "coverage": 0.25,
+      "hits": 5
+    },
+    {
+      "id": "q307",
+      "question": "How do I generate a self-signed certificate for local development?",
+      "answerable": false,
+      "top1": -7.302,
+      "top2": -9.008,
+      "margin": 1.707,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q308",
+      "question": "How do I configure audit logging for admin actions?",
+      "answerable": false,
+      "top1": -6.732,
+      "top2": -6.985,
+      "margin": 0.253,
+      "coverage": 0.4,
+      "hits": 5
+    },
+    {
+      "id": "q309",
+      "question": "How do I use Terraform to provision the load balancer?",
+      "answerable": false,
+      "top1": -1.496,
+      "top2": -2.437,
+      "margin": 0.941,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q310",
+      "question": "What is the SLA and uptime guarantee for enterprise plans?",
+      "answerable": false,
+      "top1": -11.255,
+      "top2": -11.333,
+      "margin": 0.078,
+      "coverage": 0.0,
+      "hits": 5
+    },
+    {
+      "id": "q311",
+      "question": "How do I export all customer data for a GDPR deletion request?",
+      "answerable": false,
+      "top1": -9.088,
+      "top2": -9.302,
+      "margin": 0.214,
+      "coverage": 0.4286,
+      "hits": 5
+    },
+    {
+      "id": "q312",
+      "question": "How do I set up Datadog APM tracing for the backend?",
+      "answerable": false,
+      "top1": -3.049,
+      "top2": -8.899,
+      "margin": 5.85,
+      "coverage": 0.6,
+      "hits": 5
+    },
+    {
+      "id": "q313",
+      "question": "How do I set up a GitHub Actions workflow that deploys to AWS ECS?",
+      "answerable": false,
+      "top1": -5.973,
+      "top2": -6.28,
+      "margin": 0.307,
+      "coverage": 0.1429,
+      "hits": 5
+    },
+    {
+      "id": "q314",
+      "question": "Which payment methods are supported for annual billing?",
+      "answerable": false,
+      "top1": -10.416,
+      "top2": -11.226,
+      "margin": 0.81,
+      "coverage": 0.4,
+      "hits": 5
+    }
+  ]
+}

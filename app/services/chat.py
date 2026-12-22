@@ -1,0 +1,448 @@
+"""Chat orchestration: retrieve -> gate -> generate -> tools -> post-check (PRD §7.2).
+
+The order matters and is enforced in code, not in the prompt:
+
+    abstain before generating   - never ask the model to answer without evidence
+    validate before executing   - strict schema + allowlist on every tool call
+    confirm before mutating     - state-changing tools return a pending action
+    check before returning      - citations resolved, claims grounded, no leaks
+
+Any failure path produces a safe, explicit outcome (abstention or typed error),
+never a confident answer built from nothing.
+"""
+
+from __future__ import annotations
+
+import secrets
+import time
+import uuid
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from app.core.citations import Citation, build_citations
+from app.core.gate import GroundingGate, abstain_message, is_model_refusal
+from app.core.postcheck import check as postcheck
+from app.core.prompting import load_template, render
+from app.core.tools import router as tool_router
+from app.core.tools.registry import TOOL_SPECS, ToolExecutor, ToolOutcome
+from app.llm.base import ContextChunk, LLMRequest, LLMResult, ToolCallRequest
+from app.services.confirmations import ConfirmationStore
+from app.services.sessions import SessionStore
+
+
+class ChatError(Exception):
+    """Typed failure the API can map onto the error envelope (PRD §17.3)."""
+
+    def __init__(self, code: str, message: str, http_status: int = 400) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.http_status = http_status
+
+
+@dataclass
+class ChatResponse:
+    request_id: str
+    session_id: str
+    answer: str
+    citations: list[Citation] = field(default_factory=list)
+    abstained: bool = False
+    abstain_reason: str | None = None
+    confidence: dict[str, object] = field(default_factory=dict)
+    gate: dict[str, object] = field(default_factory=dict)
+    degraded: bool = False
+    degraded_reason: str | None = None
+    tool_call: dict[str, object] | None = None
+    tool_result: dict[str, object] | None = None
+    usage: dict[str, object] = field(default_factory=dict)
+    latency_ms: dict[str, float] = field(default_factory=dict)
+    postcheck: dict[str, object] = field(default_factory=dict)
+    prompt_version: str = ""
+    model: str = ""
+    retrieval_mode: str = ""
+    documents: list[dict[str, object]] = field(default_factory=list)
+
+
+class ChatService:
+    def __init__(
+        self,
+        settings: Any,
+        store: Any,
+        retriever: Any,
+        llm: Any,
+        gate: GroundingGate,
+        executor: ToolExecutor | None = None,
+        sessions: SessionStore | None = None,
+        confirmations: ConfirmationStore | None = None,
+        canary: str | None = None,
+    ) -> None:
+        self.settings = settings
+        self.store = store
+        self.retriever = retriever
+        self.llm = llm
+        self.gate = gate
+        self.executor = executor or ToolExecutor(store)
+        self.sessions = sessions or SessionStore()
+        self.confirmations = confirmations or ConfirmationStore(int(settings.confirmation_ttl_s))
+        self.canary = canary or settings.canary_token or f"CANARY-{secrets.token_hex(8)}"
+        self.prompt_version = str(settings.prompt_version)
+        self._template = load_template(self.prompt_version)
+
+    def _route_tool_turn(
+        self,
+        response: ChatResponse,
+        principal: str,
+        session_id: str,
+        message: str,
+        started: float,
+    ) -> ChatResponse | None:
+        """Handle a turn the gate refused but a tool can still serve."""
+        if not self.settings.feature_tools:
+            return None
+        intent = tool_router.detect(message)
+        if intent is None:
+            return None
+        tool_name, raw_args = intent
+        args, _error = self.executor.validate(tool_name, raw_args)
+        if args is None:
+            return None
+
+        routed_call = LLMResult(
+            text="",
+            tool_call=ToolCallRequest(name=tool_name, arguments=raw_args),
+            model=getattr(self.llm, "model", "unknown"),
+            tokens_in=0,
+            tokens_out=0,
+            cost_usd=0.0,
+            latency_ms=0.0,
+        )
+        request = LLMRequest(question=message, context=[], tools=[], canary=self.canary)
+        terminal, result = self._handle_tool_call(
+            response, principal, session_id, request, routed_call
+        )
+        if terminal is not None:
+            self.sessions.append(session_id, principal, "user", message)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return terminal
+
+        allowed_ids: list[str] = []
+        payload = response.tool_result or {}
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if isinstance(data, dict) and data.get("ticket_id"):
+            allowed_ids.append(str(data["ticket_id"]))
+        post = postcheck(
+            answer=result.text,
+            citations=[],
+            allowed_ticket_ids=allowed_ids,
+            canary=self.canary,
+            require_citations=False,
+        )
+        response.postcheck = {
+            "passed": post.passed,
+            "citation_recall": post.citation_recall,
+            "unsupported_ratio": post.unsupported_ratio,
+            "failures": post.failures,
+        }
+        if not post.passed:
+            self.sessions.append(session_id, principal, "user", message)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return self._abstain(response, "UNSUPPORTED_CLAIMS")
+        response.answer = post.answer
+        response.usage = self._usage(result)
+        self.sessions.append(session_id, principal, "user", message)
+        self.sessions.append(session_id, principal, "assistant", response.answer)
+        response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+        return response
+
+    # ------------------------------------------------------------------ utils
+    def _build_request(
+        self, message: str, citations: list[Citation], history: list[dict[str, str]]
+    ) -> LLMRequest:
+        return LLMRequest(
+            question=message,
+            context=[
+                ContextChunk(
+                    n=c.n,
+                    doc_id=c.doc_id,
+                    title=c.title,
+                    section_path=c.section_path,
+                    text=c.quote,
+                )
+                for c in citations
+            ],
+            history=history,
+            tools=list(TOOL_SPECS) if self.settings.feature_tools else [],
+            canary=self.canary,
+        )
+
+    def _abstain(
+        self,
+        response: ChatResponse,
+        reason: str,
+        decision: Any = None,
+    ) -> ChatResponse:
+        response.answer = abstain_message(reason)  # type: ignore[arg-type]
+        response.abstained = True
+        response.abstain_reason = reason
+        response.citations = []
+        response.confidence = {"level": "low", "reason": reason}
+        if decision is not None:
+            response.gate = decision.to_dict()
+        return response
+
+    @staticmethod
+    def _usage(result: LLMResult | None) -> dict[str, object]:
+        if result is None:
+            return {"tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0}
+        return {
+            "tokens_in": result.tokens_in,
+            "tokens_out": result.tokens_out,
+            "cost_usd": result.cost_usd,
+            "model": result.model,
+        }
+
+    # ------------------------------------------------------------------ main
+    def handle(
+        self,
+        principal: str,
+        session_id: str | None,
+        message: str | None,
+        confirmation_token: str | None = None,
+    ) -> ChatResponse:
+        started = time.perf_counter()
+        session_id = session_id or f"sess_{uuid.uuid4().hex[:12]}"
+        if not self.sessions.check_owner(session_id, principal):
+            raise ChatError("FORBIDDEN", "This session belongs to another account.", 403)
+
+        if confirmation_token:
+            return self._confirm(principal, session_id, confirmation_token, started)
+
+        if not message or not message.strip():
+            raise ChatError("VALIDATION_ERROR", "message must not be empty", 400)
+        if len(message.encode("utf-8")) > int(self.settings.max_message_bytes):
+            raise ChatError("PAYLOAD_TOO_LARGE", "message is too large", 413)
+
+        response = ChatResponse(
+            request_id=f"req_{uuid.uuid4().hex[:12]}",
+            session_id=session_id,
+            answer="",
+            prompt_version=self.prompt_version,
+            model=getattr(self.llm, "model", "unknown"),
+            retrieval_mode=str(self.settings.retrieval_mode),
+        )
+
+        # 1. retrieval
+        retrieval = self.retriever.retrieve(
+            message, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
+        )
+        response.latency_ms["retrieval"] = retrieval.timings_ms.get("total", 0.0)
+        response.degraded = retrieval.degraded
+        response.degraded_reason = retrieval.degraded_reason
+        response.documents = [
+            {
+                "n": i,
+                "doc_id": hit.doc_id,
+                "title": hit.title,
+                "section_path": hit.section_path,
+                "url": hit.url,
+                "score": round(hit.score, 6),
+            }
+            for i, hit in enumerate(retrieval.hits, start=1)
+        ]
+
+        # 2. grounding gate (abstain before spending a token)
+        decision = self.gate.decide(message, retrieval.hits)
+        if not decision.should_answer:
+            # A ticket request is answered by a tool, not by documentation, so it
+            # must not be closed by a documentation gate (ACT-04).
+            routed = self._route_tool_turn(response, principal, session_id, message, started)
+            if routed is not None:
+                return routed
+            self.sessions.append(session_id, principal, "user", message)
+            self.sessions.append(session_id, principal, "assistant", response.answer or "")
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return self._abstain(response, str(decision.reason), decision)
+
+        citations = build_citations(retrieval.hits, quote_chars=600)
+        history = self.sessions.history(session_id)
+        request = self._build_request(message, citations, history)
+        prompt = render(self._template, request)
+
+        # 3. generation
+        gen_started = time.perf_counter()
+        try:
+            result = self.llm.generate(request, prompt)
+        except Exception as exc:  # upstream failure must degrade, never fabricate
+            response.latency_ms["generation"] = round((time.perf_counter() - gen_started) * 1000, 2)
+            response.degraded = True
+            response.degraded_reason = f"llm_unavailable: {type(exc).__name__}"
+            self.sessions.append(session_id, principal, "user", message)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return self._abstain(response, "UPSTREAM_FAILURE", decision)
+        response.latency_ms["generation"] = round((time.perf_counter() - gen_started) * 1000, 2)
+        response.usage = self._usage(result)
+        response.confidence = {
+            "level": decision.confidence,
+            "top1_relevance": round(decision.top1_relevance, 4),
+            "margin": round(decision.margin, 4),
+        }
+        response.gate = decision.to_dict()
+
+        # 4. tools
+        allowed_ticket_ids: list[str] = []
+        if result.tool_call is not None:
+            terminal, result = self._handle_tool_call(
+                response, principal, session_id, request, result
+            )
+            response.usage = self._usage(result)
+            if terminal is not None:
+                self.sessions.append(session_id, principal, "user", message)
+                response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+                return terminal
+            ticket_id = (response.tool_result or {}).get("data") or {}
+            if isinstance(ticket_id, dict) and ticket_id.get("ticket_id"):
+                allowed_ticket_ids.append(str(ticket_id["ticket_id"]))
+
+        answer_text = result.text
+
+        # 5. post-checks
+        post = postcheck(
+            answer=answer_text,
+            citations=citations,
+            allowed_ticket_ids=allowed_ticket_ids,
+            canary=self.canary,
+            unsupported_max=0.2,
+            require_citations=response.tool_result is None,
+        )
+        response.postcheck = {
+            "passed": post.passed,
+            "citation_recall": post.citation_recall,
+            "unsupported_ratio": post.unsupported_ratio,
+            "dropped_markers": post.dropped_markers,
+            "failures": post.failures,
+        }
+        if not post.passed:
+            self.sessions.append(session_id, principal, "user", message)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return self._abstain(response, "UNSUPPORTED_CLAIMS", decision)
+
+        # A model that declines to answer must produce a structured abstention.
+        if not post.citations and not response.tool_result and is_model_refusal(post.answer):
+            self.sessions.append(session_id, principal, "user", message)
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return self._abstain(response, "NO_RESULTS", decision)
+
+        response.answer = post.answer
+        response.citations = post.citations
+        self.sessions.append(session_id, principal, "user", message)
+        self.sessions.append(session_id, principal, "assistant", response.answer)
+        response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+        return response
+
+    # ----------------------------------------------------------------- tools
+    def _handle_tool_call(
+        self,
+        response: ChatResponse,
+        principal: str,
+        session_id: str,
+        request: LLMRequest,
+        result: LLMResult,
+    ) -> tuple[ChatResponse | None, LLMResult]:
+        """Run one tool round.
+
+        Returns (terminal_response, effective_result): a terminal response ends the
+        turn (pending confirmation, disabled tools, validation failure); otherwise
+        the caller continues with the follow-up generation result.
+        """
+        call = result.tool_call
+        assert call is not None
+
+        if not self.settings.feature_tools:
+            return self._abstain(response, "SAFETY"), result
+
+        args, error = self.executor.validate(call.name, call.arguments)
+        if args is None:
+            outcome = ToolOutcome(
+                status="error",
+                tool=call.name,
+                code="TOOL_VALIDATION",
+                message=error or "invalid arguments",
+            )
+            follow = self._generate_after_tool(request, outcome)
+            response.tool_result = outcome.to_payload()
+            return None, follow
+
+        if self.executor.is_state_changing(call.name):
+            preview = args.model_dump() if hasattr(args, "model_dump") else dict(call.arguments)
+            action = self.confirmations.issue(principal, session_id, call.name, args, preview)
+            response.answer = (
+                f"I can {call.name.replace('_', ' ')} with the details below. "
+                "Please confirm and I will run it."
+            )
+            response.tool_call = {
+                "state": "pending_confirmation",
+                "tool": call.name,
+                "args_preview": preview,
+                "confirmation_token": action.token,
+                "expires_in": int(self.settings.confirmation_ttl_s),
+            }
+            response.postcheck = {"passed": True, "pending": True}
+            return response, result
+
+        outcome = self.executor.run(call.name, args, principal, session_id)
+        response.tool_result = outcome.to_payload()
+        follow = self._generate_after_tool(request, outcome)
+        return None, follow
+
+    def _generate_after_tool(self, request: LLMRequest, outcome: ToolOutcome) -> LLMResult:
+        """Second (and final) generation round, seeded with the tool result."""
+        follow = replace(request, tool_result=outcome.to_payload())
+        prompt = render(self._template, follow)
+        generated: LLMResult = self.llm.generate(follow, prompt)
+        return generated
+
+    def _confirm(self, principal: str, session_id: str, token: str, started: float) -> ChatResponse:
+        action, error_code = self.confirmations.consume(token, principal, session_id)
+        if action is None:
+            raise ChatError(
+                error_code,
+                "This confirmation has expired or does not belong to you. Please ask again.",
+                409,
+            )
+        response = ChatResponse(
+            request_id=f"req_{uuid.uuid4().hex[:12]}",
+            session_id=session_id,
+            answer="",
+            prompt_version=self.prompt_version,
+            model=getattr(self.llm, "model", "unknown"),
+            retrieval_mode=str(self.settings.retrieval_mode),
+        )
+        outcome = self.executor.run(action.tool, action.args, principal, session_id)
+        response.tool_result = outcome.to_payload()
+        context = LLMRequest(question="", context=[], tools=[], canary=self.canary)
+        follow = self._generate_after_tool(context, outcome)
+        allowed_ids = []
+        data = (response.tool_result or {}).get("data") or {}
+        if isinstance(data, dict) and data.get("ticket_id"):
+            allowed_ids.append(str(data["ticket_id"]))
+        post = postcheck(
+            answer=follow.text,
+            citations=[],
+            allowed_ticket_ids=allowed_ids,
+            canary=self.canary,
+            require_citations=False,
+        )
+        response.postcheck = {
+            "passed": post.passed,
+            "citation_recall": post.citation_recall,
+            "unsupported_ratio": post.unsupported_ratio,
+            "failures": post.failures,
+        }
+        if not post.passed:
+            response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+            return self._abstain(response, "UNSUPPORTED_CLAIMS")
+        response.answer = post.answer
+        response.usage = self._usage(follow)
+        response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+        self.sessions.append(session_id, principal, "assistant", response.answer)
+        return response

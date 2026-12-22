@@ -39,13 +39,30 @@ def test_readyz_reports_not_ready_on_empty_index(client: TestClient) -> None:
 def test_retrieval_endpoint_refuses_empty_index(client: TestClient) -> None:
     response = client.get("/v1/retrieval/debug", params={"q": "how do I rotate a key"})
     assert response.status_code == 503
-    assert "ingest" in response.json()["detail"]
+    body = response.json()
+    assert body["code"] == "DEPENDENCY_UNAVAILABLE"
+    assert "ingest" in body["message"]
+    assert body["request_id"].startswith("req_")
 
 
-def test_retrieval_validates_query_length(client: TestClient) -> None:
-    assert client.get("/v1/retrieval/debug", params={"q": "x"}).status_code == 422
+def test_request_id_header_is_returned(client: TestClient) -> None:
+    response = client.get("/healthz")
+    assert response.headers["X-Request-ID"].startswith("req_")
+
+
+def test_validation_errors_use_the_error_envelope(client: TestClient) -> None:
+    response = client.get("/v1/retrieval/debug", params={"q": "x"})
+    assert response.status_code == 400
+    assert response.json()["code"] == "VALIDATION_ERROR"
 
 
 def test_retrieval_rejects_unknown_mode(client: TestClient) -> None:
     response = client.get("/v1/retrieval/debug", params={"q": "hello there", "mode": "magic"})
-    assert response.status_code == 422
+    assert response.status_code == 400
+    assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_chat_requires_a_message(client: TestClient) -> None:
+    response = client.post("/v1/chat", json={})
+    assert response.status_code == 503 or response.status_code == 400
+    assert set(response.json()) >= {"code", "message", "request_id"}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from typing import ClassVar
 
 import numpy as np
 
@@ -52,6 +53,31 @@ CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding ON chunks
     USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_chunks_tsv ON chunks USING gin (tsv);
+CREATE TABLE IF NOT EXISTS tickets (
+    ticket_id         TEXT PRIMARY KEY,
+    customer_id       TEXT NOT NULL,
+    session_id        TEXT NOT NULL DEFAULT '',
+    subject           TEXT NOT NULL,
+    description       TEXT NOT NULL,
+    category          TEXT NOT NULL,
+    severity          TEXT NOT NULL,
+    status            TEXT NOT NULL DEFAULT 'open',
+    priority          TEXT NOT NULL DEFAULT 'P2',
+    idempotency_key   TEXT NOT NULL UNIQUE,
+    escalation_reason TEXT NOT NULL DEFAULT '',
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    escalated_at      TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_customer ON tickets(customer_id);
+CREATE TABLE IF NOT EXISTS ticket_events (
+    id         BIGSERIAL PRIMARY KEY,
+    ticket_id  TEXT NOT NULL REFERENCES tickets(ticket_id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    payload    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    actor      TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS index_meta (
     key   TEXT PRIMARY KEY,
     value JSONB NOT NULL
@@ -212,6 +238,120 @@ class PgStore:
             )
             for i, r in enumerate(rows, start=1)
         ]
+
+    # ---------------------------------------------------------------- tickets
+    _PRIORITY: ClassVar[dict[str, str]] = {
+        "urgent": "P0",
+        "high": "P1",
+        "medium": "P2",
+        "low": "P3",
+    }
+    _TICKET_COLS = (
+        "ticket_id, customer_id, session_id, subject, description, category, severity, "
+        "status, priority, created_at::text, updated_at::text, escalated_at::text"
+    )
+
+    def _next_ticket_id(self) -> str:
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT ticket_id FROM tickets ORDER BY ticket_id DESC LIMIT 1")
+            row = cur.fetchone()
+        nxt = 1 if row is None else int(str(row[0]).split("-")[1]) + 1
+        return f"TKT-{nxt:04d}"
+
+    @staticmethod
+    def _ticket_dict(row: Sequence[object]) -> dict[str, object]:
+        return {
+            "ticket_id": row[0],
+            "customer_id": row[1],
+            "session_id": row[2],
+            "subject": row[3],
+            "description": row[4],
+            "category": row[5],
+            "severity": row[6],
+            "status": row[7],
+            "priority": row[8],
+            "created_at": row[9],
+            "updated_at": row[10],
+            "escalated_at": row[11],
+        }
+
+    def create_ticket(
+        self,
+        customer_id: str,
+        session_id: str,
+        subject: str,
+        description: str,
+        category: str,
+        severity: str,
+        idempotency_key: str,
+    ) -> dict[str, object]:
+        ticket_id = self._next_ticket_id()
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO tickets (ticket_id, customer_id, session_id, subject, description,
+                       category, severity, status, priority, idempotency_key)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,'open',%s,%s)""",
+                (
+                    ticket_id,
+                    customer_id,
+                    session_id,
+                    subject,
+                    description,
+                    category,
+                    severity,
+                    self._PRIORITY.get(severity, "P2"),
+                    idempotency_key,
+                ),
+            )
+            cur.execute(
+                "INSERT INTO ticket_events (ticket_id, event_type, actor) VALUES (%s,'created',%s)",
+                (ticket_id, customer_id),
+            )
+        return self.get_ticket(ticket_id) or {}
+
+    def _find(self, where: str, value: str) -> dict[str, object] | None:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT {self._TICKET_COLS} FROM tickets WHERE {where} = %s LIMIT 1",
+                (value,),
+            )
+            row = cur.fetchone()
+        return self._ticket_dict(row) if row else None
+
+    def find_ticket_by_idempotency(self, key: str) -> dict[str, object] | None:
+        return self._find("idempotency_key", key)
+
+    def get_ticket(self, ticket_id: str) -> dict[str, object] | None:
+        return self._find("ticket_id", ticket_id)
+
+    def escalate_ticket(
+        self, ticket_id: str, reason: str, urgency: str, actor: str
+    ) -> dict[str, object]:
+        import json
+
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """UPDATE tickets SET status = 'escalated', escalated_at = now(),
+                       updated_at = now(), escalation_reason = %s WHERE ticket_id = %s""",
+                (reason, ticket_id),
+            )
+            cur.execute(
+                "INSERT INTO ticket_events (ticket_id, event_type, payload, actor)"
+                " VALUES (%s,'escalated',%s::jsonb,%s)",
+                (ticket_id, json.dumps({"reason": reason, "urgency": urgency}), actor),
+            )
+        ticket = self.get_ticket(ticket_id) or {}
+        ticket["urgency"] = urgency
+        return ticket
+
+    def list_tickets(self, customer_id: str) -> list[dict[str, object]]:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT {self._TICKET_COLS} FROM tickets WHERE customer_id = %s"
+                " ORDER BY created_at DESC",
+                (customer_id,),
+            )
+            return [self._ticket_dict(r) for r in cur.fetchall()]
 
     def close(self) -> None:
         self._conn.close()
