@@ -49,6 +49,9 @@ class LLMResult:
     cost_usd: float
     latency_ms: float
     finish_reason: str = "stop"
+    # False when the model has no entry in the price table. Reporting 0.0 for an
+    # unpriced model would be a fabricated zero, so the flag travels with the number.
+    priced: bool = True
 
 
 class LLMClient(Protocol):
@@ -96,6 +99,7 @@ def get_llm(provider: str, settings: object):
             timeout_s=int(settings.llm_timeout_s),  # type: ignore[attr-defined]
             temperature=float(settings.llm_temperature),  # type: ignore[attr-defined]
             max_output_tokens=int(settings.llm_max_output_tokens),  # type: ignore[attr-defined]
+            base_url=str(settings.openai_base_url),  # type: ignore[attr-defined]
         )
     if provider == "ollama":
         from app.llm.ollama_client import OllamaLLM

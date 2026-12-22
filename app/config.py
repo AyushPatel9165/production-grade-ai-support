@@ -7,6 +7,7 @@ time.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -17,7 +18,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
+        # APP_ENV_FILE exists so tests can point at a file that does not exist:
+        # a developer's `.env` must never be able to change a test outcome.
+        env_file=os.environ.get("APP_ENV_FILE", ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
     )
 
     # --- app ---
@@ -72,6 +78,9 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     llm_max_output_tokens: int = 350
     openai_api_key: str = ""
+    # Any OpenAI-compatible endpoint: OpenAI itself, Azure, Gemini's compat layer,
+    # vLLM or LiteLLM. Measured numbers are only comparable per (base_url, model).
+    openai_base_url: str = "https://api.openai.com/v1"
     prompt_version: str = "answer_v1"
     retrieval_mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid"  # measured best
     # Abstention thresholds. Calibrated on the dev split by eval/gate.py and

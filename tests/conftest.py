@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+# Point the settings loader at a file that does not exist. Creating a real `.env`
+# (which every developer does) used to be able to switch feature flags under the
+# test suite - streaming went 200 -> 404 purely because `.env.example` still said
+# FEATURE_STREAMING=false.
+os.environ["APP_ENV_FILE"] = str(Path(__file__).resolve().parent / ".env-not-loaded")
 
 from app.config import Settings
 from app.ingest import ingest_corpus

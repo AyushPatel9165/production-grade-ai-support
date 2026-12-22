@@ -456,6 +456,7 @@ class ChatService:
             "tokens_in": result.tokens_in,
             "tokens_out": result.tokens_out,
             "cost_usd": result.cost_usd,
+            "cost_priced": result.priced,
             "model": result.model,
         }
 
