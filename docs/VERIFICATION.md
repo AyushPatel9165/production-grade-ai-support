@@ -1,0 +1,118 @@
+# Independent verification — 2026-12-22
+
+The acceptance question was *"is anything actually wrong, or is it all done?"* This document is
+the answer, and it is written from a **fresh clone of `513af07`**, not from the working tree and
+not from CI's word: every claim below was reproduced locally, most of it by driving a running
+server over HTTP.
+
+Method, in one line: `git clone` → `pip install -e ".[dev]"` → full suite → boot uvicorn with
+`LLM_PROVIDER=mock` on a copied `data/index/support.db` (55 documents / 662 chunks) → exercise
+every public route, including the failure paths, with real keys and real rate limits.
+
+## What reproduced
+
+| Claim | How it was checked | Result |
+|---|---|---|
+| Test suite is green | `python -m pytest` in the fresh clone | **409 passed, 6 skipped** (skips = optional `pypdf` docs extra) |
+| Lint/type gates | `ruff check`, `ruff format --check`, `mypy app` | clean, 44 files |
+| Service boots and serves | `/healthz`, `/readyz` | `ok` v0.3.0 / `ready`, 55 docs, 662 chunks, `bge-small-en-v1.5` |
+| Grounded answer with citations | `POST /v1/chat` "How do I add CORS middleware?" | answered, **2 citations**, gate top1 7.9059 / margin 0.8021, postcheck `passed=true` |
+| Abstention is real | unanswerable question | `LOW_SCORE`, no citations, no invented text |
+| Auth | request without key | `401 UNAUTHENTICATED` |
+| Idempotency | replay + body change | replay flagged, **409** on reuse with a different body |
+| Rate limit | ~17 rapid calls | **429** |
+| Streaming | `POST /v1/chat/stream` | `meta` → `citations` → `done` SSE events |
+| Tool flow | ticket request → `confirmation_token` → confirm | executed **once**, audited `pending_confirmation` → `executed_confirmed`, `GET /v1/tickets/TKT-…` returns it |
+| Audit log stores hashes | `/v1/ops/audit` | `args_stored: sha256 hash only` |
+| Observability | `/metrics` | spans with `trace_id`/`span_id`/`duration_ms`, gate and postcheck spans |
+| UI | `/`, `/chat`, `/explorer`, `/dashboard`, `/assets/*` | all 200 |
+| Secret hygiene | full-history scan for `ghp_`/`sk-`/`AIza` | only test fixtures; no `.env` or `.pem` ever tracked |
+
+## What was broken
+
+### 1. `/v1/summary` summarised the bot's own answer as the customer's complaint — fixed
+
+Found by calling the endpoint, not by reading it. `POST /v1/summary` returned:
+
+```
+question  : "In the main tutorial you read how to add Custom Middleware … [1]"
+symptoms  : ["In the main tutorial …", "[1] You will read about …", "[3]"]
+evidence  : []
+```
+
+Two separate defects:
+
+- The endpoint took `history[-1]["content"]` as the question. The last message in a session is
+  normally the **assistant's** answer, so the handoff document a human agent receives described
+  the bot's prose as the customer's problem, with a title and "symptoms" derived from it.
+- The evidence list was empty because the citation objects and the gate verdict lived only on
+  the response, and the summary is rebuilt from the session, which stores text only.
+
+Fixes: the question now comes from the last **user** turn (`app/api/main.py`); `SessionStore`
+keeps the last five turns' citation set, confidence and reason code
+(`remember_answer`/`answers`), written at the same single choke point in `ChatService.handle()`
+that already does redaction; `build_summary` accepts citation dicts as well as objects.
+
+Verified against the live server after the fix:
+
+```
+question  : "how do I add CORS middleware to my app?"
+symptoms  : ["how do I add CORS middleware to my app?"]
+confidence: high, abstain_reason: null, customer_turns: 1, assistant_turns: 1
+evidence  : [fastapi-docs-en/advanced/middleware.md, fastapi-docs-en/tutorial/middleware.md]
+```
+
+Multi-turn keeps the latest question (`"and how do I restrict it to one origin?"`, 2/2 turns),
+an abstained turn carries `LOW_SCORE`, an empty session yields an empty handoff, and an explicit
+`message` in the body still overrides the session. Pinned by `tests/test_session_invariants.py`
+(every branch of `handle()` must record the customer turn; the question is never the bot's
+prose), the three new tests in `tests/test_summary.py`, and two startup tests in
+`tests/test_readiness.py`.
+
+### 2. A margin threshold with the reranker off silences the whole service — warning added
+
+`GATE_MARGIN_MIN` is fitted against **cross-encoder** scores (a good question measured 0.80).
+With `GATE_USE_CROSS_ENCODER=false` the same threshold is compared against fused retriever
+scores around 0.03, so the service abstained on *every* question — including a textbook CORS
+question — while `/healthz` and `/readyz` both reported perfect health. That is how a healthy-
+looking deployment quietly stops answering.
+
+The configuration is legal (offline / reranker-free runs exist), so it is not refused: startup
+now logs `GATE_MARGIN_MIN=… with GATE_USE_CROSS_ENCODER=false … set GATE_MARGIN_MIN=0` and
+increments `config_warnings_total`.
+
+### 3. Not a bug: "the ticket tool never executes"
+
+An earlier pass through the API saw `tool_call.state == "pending_confirmation"` and no ticket
+after confirming. Cause was the **API key used for the probe**, which carried `chat,admin` but
+not the `ticket` scope. With a correctly scoped key the full flow works: token issued → confirm
+→ `TKT-0002` created → audited → retrievable at `/v1/tickets/TKT-0002`. Recorded here because a
+false alarm that costs an audit is worth as much documentation as a bug.
+
+Three caveats stay in place and are unchanged by this pass: a confirmation sent by a caller
+without the `ticket` scope returns 200 without executing (it does not error), the confirming
+response reports the new ticket id in `answer` with `tool_call: null` rather than echoing the
+call (the audit log is the authoritative record), and tool selection is a deterministic router
+first, model second, as measured in [EVALUATION.md §11](EVALUATION.md).
+
+## Known gaps, unchanged
+
+These are the same items the audit already reports as caveats; verification did not overturn them:
+
+- **Abstention is over-eager on unanswerable-adjacent questions**: 41% of answerable held-out
+  questions escalate. Measured, deliberate, and the headline open problem.
+- **RET-12 (query expansion) stays off**: recall@5 +0.0667 but nDCG@5 −0.0215 on dev; the
+  decision rule is code (`eval/expansion.py::decide`) and the held-out gain that contradicts it
+  is reported without being acted on (the decision predates the run).
+- **Mock provider in local smoke runs**: the local verification used `LLM_PROVIDER=mock`, so it
+  checks plumbing and grounding, not model quality. Model-quality numbers come from the hosted
+  runs recorded under `eval/reports/`.
+- **Cross-encoder reranking disabled** by default (26× latency, recall loss on held-out);
+  enabled only as the gate's relevance scorer.
+
+## Verdict
+
+The 160/160 audit holds on re-measurement. One real bug was found and fixed (`/v1/summary`
+quoting the assistant), one footgun was made visible (margin without reranker), one suspected
+bug was disproved (tool execution). Suite after the fixes: **426 passed, 2 skipped**; ruff and
+mypy clean; `scripts/audit_requirements.py --check` consistent at 160 requirements / 100.0%.

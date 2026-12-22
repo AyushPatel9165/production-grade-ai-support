@@ -571,9 +571,28 @@ class ChatService:
         each of the dozen `return response` sites - the way to make a safety control
         reliable is to give it one place to live.
         """
-        return self._redact_response(
+        response = self._redact_response(
             self._handle(principal, session_id, message, confirmation_token)
         )
+        # ANS-08: the handoff summary is assembled from the turn, so the turn's citation set and
+        # gate verdict have to outlive the response object. Recorded at the same single choke
+        # point as redaction, for the same reason.
+        self.sessions.remember_answer(
+            response.session_id,
+            question=(message or "").strip(),
+            citations=[
+                {
+                    "doc_id": citation.doc_id,
+                    "title": citation.title,
+                    "section_path": citation.section_path,
+                    "url": citation.url,
+                }
+                for citation in response.citations
+            ],
+            confidence=str(response.confidence.get("level") or ""),
+            abstain_reason=response.abstain_reason,
+        )
+        return response
 
     def _redact_response(self, response: ChatResponse) -> ChatResponse:
         result = redact(response.answer or "")

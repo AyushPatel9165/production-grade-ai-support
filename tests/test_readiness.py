@@ -74,3 +74,64 @@ def test_metrics_show_the_readiness_failure(client: TestClient) -> None:
     finally:
         store.counts = original
     assert "readiness_failures_total 1" in METRICS.render()
+
+
+def test_startup_warns_about_a_margin_without_a_reranker(tmp_path, monkeypatch, caplog) -> None:
+    """GATE_MARGIN_MIN is a cross-encoder-scale threshold; on retriever scores it silences the bot.
+
+    Measured on the real pipeline: with the reranker off, a good CORS question produced a margin
+    of 0.001 against a 0.25 threshold and the service abstained - on everything, while /healthz
+    and /readyz both looked perfect. The warning turns that into a line an operator can find.
+    """
+    import logging
+
+    from app.api.security import hash_key
+
+    monkeypatch.setenv("STORE_BACKEND", "sqlite")
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "warn.db"))
+    monkeypatch.setenv("EMBEDDING_BACKEND", "hash")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GATE_USE_CROSS_ENCODER", "false")
+    monkeypatch.setenv("GATE_MARGIN_MIN", "0.25")
+    monkeypatch.setenv("AUTH_API_KEYS", f"chat,admin:{hash_key('k')}")
+
+    from app.config import get_settings
+    from app.core.observability import METRICS
+
+    get_settings.cache_clear()
+    METRICS.reset()
+    from app.api.main import app as fresh_app
+
+    with caplog.at_level(logging.WARNING, logger="app.api.main"):
+        with TestClient(fresh_app):
+            pass
+    get_settings.cache_clear()
+
+    assert "GATE_MARGIN_MIN" in caplog.text
+    assert "GATE_USE_CROSS_ENCODER=false" in caplog.text
+    assert "config_warnings_total 1" in METRICS.render()
+
+
+def test_no_warning_when_the_reranker_is_on(tmp_path, monkeypatch, caplog) -> None:
+    import logging
+
+    from app.api.security import hash_key
+
+    monkeypatch.setenv("STORE_BACKEND", "sqlite")
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "quiet.db"))
+    monkeypatch.setenv("EMBEDDING_BACKEND", "hash")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GATE_USE_CROSS_ENCODER", "true")
+    monkeypatch.setenv("GATE_MARGIN_MIN", "0.25")
+    monkeypatch.setenv("AUTH_API_KEYS", f"chat,admin:{hash_key('k')}")
+
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    from app.api.main import app as fresh_app
+
+    with caplog.at_level(logging.WARNING, logger="app.api.main"):
+        with TestClient(fresh_app):
+            pass
+    get_settings.cache_clear()
+    assert "GATE_MARGIN_MIN" not in caplog.text

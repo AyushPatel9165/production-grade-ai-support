@@ -95,12 +95,19 @@ def build_summary(
     """
     evidence: list[dict[str, str]] = []
     for citation in citations or []:
+        # The objects may be Citation dataclasses or plain dicts (the session keeps dicts so a
+        # restart-free handoff does not depend on the API schema), so read both shapes.
+        read = (
+            citation.get
+            if isinstance(citation, dict)
+            else lambda key, c=citation: getattr(c, key, "")
+        )
         evidence.append(
             {
-                "doc_id": str(getattr(citation, "doc_id", "")),
-                "title": str(getattr(citation, "title", "")),
-                "section": str(getattr(citation, "section_path", "") or ""),
-                "url": str(getattr(citation, "url", "") or ""),
+                "doc_id": str(read("doc_id") or ""),
+                "title": str(read("title") or ""),
+                "section": str(read("section_path") or ""),
+                "url": str(read("url") or ""),
             }
         )
 

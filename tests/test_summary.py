@@ -111,3 +111,46 @@ def test_unknown_session_is_adopted_not_rejected(client: TestClient) -> None:
         headers=HEADERS,
     ).json()
     assert body["question"] == "nothing works"
+
+
+def test_summary_uses_the_customer_question_not_the_bot_answer(client: TestClient) -> None:
+    """Found by driving /v1/summary over HTTP: it summarised the assistant's own reply.
+
+    The last message in a session is normally the bot's answer, so `history[-1]` handed a human
+    agent the bot's words as the customer's complaint - symptoms and title both wrong.
+    """
+    question = "the api returns 429 after a few requests"
+    turn = client.post("/v1/chat", json={"message": question}, headers=HEADERS).json()
+    body = client.post(
+        "/v1/summary", json={"session_id": turn["session_id"]}, headers=HEADERS
+    ).json()
+    assert body["question"].lower().startswith("the api returns 429")
+    assert "middleware" not in body["question"].lower()
+    assert body["customer_turns"] == 1
+
+
+def test_summary_carries_the_evidence_the_answer_used(client: TestClient) -> None:
+    """ANS-08's point is a handoff with links, not a paraphrase of the transcript."""
+    turn = client.post(
+        "/v1/chat", json={"message": "how do I add CORS middleware"}, headers=HEADERS
+    ).json()
+    citations = turn["citations"]
+    body = client.post(
+        "/v1/summary", json={"session_id": turn["session_id"]}, headers=HEADERS
+    ).json()
+    assert len(body["evidence"]) == len(citations)
+    if citations:
+        assert body["evidence"][0]["doc_id"] == citations[0]["doc_id"]
+        assert body["evidence"][0]["url"]
+    assert body["confidence"] in {"low", "medium", "high"}
+
+
+def test_summary_survives_a_turn_with_no_citations(client: TestClient) -> None:
+    turn = client.post(
+        "/v1/chat", json={"message": "please create a ticket about 429 errors"}, headers=HEADERS
+    ).json()
+    body = client.post(
+        "/v1/summary", json={"session_id": turn["session_id"]}, headers=HEADERS
+    ).json()
+    assert body["evidence"] == []
+    assert body["title"]

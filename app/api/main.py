@@ -128,6 +128,19 @@ async def lifespan(app: FastAPI):
             "log sampling active rate=%.2f (errors and abstentions are always retained)",
             LOG_SAMPLER.rate,
         )
+    # A configuration footgun worth naming out loud: GATE_MARGIN_MIN is fitted against
+    # cross-encoder scores (0..1-ish, e.g. measured margin 0.80 on a good question). With the
+    # reranker switched off, the same threshold is applied to fused retriever scores around
+    # 0.03, so *every* question falls below it and the service abstains on everything while
+    # looking perfectly healthy. Found by driving the API over HTTP with the flag off.
+    if not settings.gate_use_cross_encoder and settings.gate_margin_min > 0:
+        logger.warning(
+            "GATE_MARGIN_MIN=%.2f with GATE_USE_CROSS_ENCODER=false: the threshold is fitted "
+            "against cross-encoder scores, so on retriever scores it abstains on everything - "
+            "set GATE_MARGIN_MIN=0 for an offline/reranker-free run",
+            settings.gate_margin_min,
+        )
+        METRICS.inc("config_warnings_total")
     app.state.auth = Authenticator(str(settings.auth_api_keys), str(settings.app_env))
     app.state.limiter = RateLimiter()
     logger.info(
@@ -720,8 +733,24 @@ def ticket_summary(
             detail={"code": "FORBIDDEN", "message": "This session belongs to another account."},
         )
     history = service.sessions.history(body.session_id)
-    question = body.message or (history[-1]["content"] if history else "")
-    summary = build_summary(history=history, question=question)
+    # The question is what the *customer* said. The last message in the history is usually the
+    # assistant's own answer, and summarising that back to a human agent described the bot's
+    # words as the customer's problem - found by driving the endpoint over HTTP, not by a test.
+    last_user = next(
+        (m["content"] for m in reversed(history) if m.get("role") == "user"),
+        "",
+    )
+    turns = service.sessions.answers(body.session_id)
+    latest = turns[-1] if turns else {}
+    with_evidence = next((turn for turn in reversed(turns) if turn.get("citations")), latest)
+    question = (body.message or last_user or latest.get("question", "")).strip()
+    summary = build_summary(
+        history=history,
+        question=question,
+        citations=with_evidence.get("citations") or [],
+        confidence=str(latest.get("confidence") or "low") or "low",
+        abstain_reason=latest.get("abstain_reason"),
+    )
     summary.steps_already_tried = [
         str(entry["event"]) for entry in store_audit(service, principal.key_id, body.session_id)
     ]
