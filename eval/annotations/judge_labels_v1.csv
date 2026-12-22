@@ -1,0 +1,41 @@
+id,claim,support
+q423-c042,"By default, `tracing` is set to `True`, which records HTTP request and WebSocket connection spans [2].",0
+q010-c020,"For further details, you can refer to Starlette's documentation on static files",0
+q503-c051,The documentation notes that you can use other middlewares in addition to `CORSMiddleware` [1].,1
+q009-c007,"When a frontend communicates with a backend in a different origin, the browser sends an `OPTIONS` request to the backend [2, 3].",1
+q009-c010,"`allow_origins`: A list of permitted origins (e.g., `['https://example.org']` or `['*']` to allow all) [1].",1
+q605-c069,"Use the following structure, adjusting paths if your application is a single file",1
+q009-c013,`allow_headers`: A list of allowed HTTP request headers [1].,1
+q427-c047,"This approach allows you to nest JSON objects arbitrarily deep [3, 4].",0
+q009-c008,"To authorize this communication, the backend must send the appropriate headers [2].",1
+q509-c065,These worker processes perform the main computations to receive requests and return responses,0
+q018-c028,"Set `openapi_url=None`, which will also disable the documentation user interfaces",1
+q005-c005,"If you do not provide a default value, the parameter will be required",0
+q009-c006,"To allow cross-origin requests, you should use `CORSMiddleware` [1].",1
+q509-c066,they each load anything you put in variables into their own RAM,0
+q018-c027,Set `redoc_url=None`,1
+q509-c064,"When running multiple worker processes, each process runs the application independently",0
+q010-c016,"The first path (e.g., `""/static""`) is the sub-path where the files will be mounted",0
+q507-c063,"If a request exceeds the limit, FastAPI returns an HTTP 413 Content Too Large response [1].",1
+q409-c036,You can use convenience variables from `fastapi.status` to avoid memorizing the numeric codes,1
+q507-c062,"This limit applies to the whole request body, including all files, form fields, and encoding bytes [1].",1
+q005-c004,it follows the same pattern as other string validations.,0
+q505-c053,"To run your application behind a proxy that strips a path prefix, you should use the `--root-path` command line option",0
+q421-c037,Try `bump-pydantic` first: This tool may allow you to complete the migration in one command if your tests pass,1
+q509-c067,"If you are using a load balancer to distribute requests among these workers, each worker process will handle its own startup tasks and memory allocation separately",0
+q010-c015,"When setting it up, you define the following parameters",0
+q423-c041,"To record request traces, you can use the `telemetry` dictionary settings [2].",0
+q503-c050,"To create your own custom middleware, use the `@app.middleware(""http"")` decorator on a function [3].",1
+q421-c038,"If `bump-pydantic` does not work, you can perform a gradual migration by upgrading to Pydantic v2 and using `pydantic.v1` models within your app",1
+q505-c055,The `root_path` is a mechanism defined by the ASGI specification that allows your application to correctly handle path prefixes added by a proxy,0
+q505-c054,"You can configure this using the following command: $ uv run fastapi run main.py --forwarded-allow-ips=""*"" --root-path /api/v1",0
+q427-c048,"When you use this structure, the system will automatically convert, validate, and document the JSON body based on the defined model [1].",1
+q018-c026,Set `docs_url=None`,1
+q605-c068,"To containerize your FastAPI application, create a `Dockerfile` in your project directory",1
+q607-c073,"To add a custom header to every response from a specific endpoint, you can return the main `Response` class directly [1].",1
+q005-c003,While the documentation specifically demonstrates `max_length`,1
+q507-c057,"These settings can be applied at the app level, on a router, in `include_router()`, or on a single path operation [4].",0
+q009-c009,`CORSMiddleware` supports the following arguments:,1
+q010-c019,"If you are hosting a frontend, it is recommended to use `app.frontend()` instead, which uses `StaticFiles` underneath but includes additional advantages like handling client-side routing",0
+q507-c061,"Additionally, you can set a `max_body_size` in bytes when creating your `FastAPI` app to limit the entire request body [5].",0
+q605-c071,Always use the exec form for the CMD instruction (as shown above) so that FastAPI can shut down gracefully and execute cleanup code in your lifespan dependencies,1

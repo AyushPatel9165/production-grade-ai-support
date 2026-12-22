@@ -276,6 +276,44 @@ is the safe direction, but it also means the true faithfulness is slightly highe
 reported. A second, independent judge model would settle it - this API key's free tier
 returns `429` for every `*-pro` model, so that run is still open (§13).
 
+### Judge calibration against human labels (measured, 2026-12-22)
+
+The spot-check above was three claims, which is an anecdote. `eval/judge_calibration.py`
+turns it into a measurement: 40 claims sampled from 28 dev answers, the judge's verdicts
+withheld, and every claim read by a human against the source text it cites.
+
+| metric | value |
+|---|---:|
+| claims labelled | 40 (18 unsupported, 22 supported) |
+| raw agreement | **0.9000** |
+| Cohen's kappa | **0.8020** |
+| unsupported-claim recall | **1.0000** (18/18) |
+| unsupported-claim precision | 0.8182 (18/22) |
+
+| | judge: unsupported | judge: supported |
+|---|---:|---:|
+| human: unsupported | 18 | 0 |
+| human: supported | 4 | 18 |
+
+What this buys, and what it does not:
+
+- **Recall on hallucinations is perfect in this sample** (18/18). That is the direction that
+  matters: a judge which misses an unsupported claim lets a false answer ship. Zero misses
+  over 18 positives is a real result and a narrow one - the 95% lower bound on 18/18 is
+  ~0.82, so "no misses observed" is the honest phrasing, not "cannot miss".
+- **All four disagreements are false alarms, and all four have the same cause**: the claim
+  cites `[2, 3]` while the response only carried two citations, so the judge correctly
+  reports "Source 3 is missing". The judge is right about the *citation*, wrong about the
+  *fact*. This is a harness artifact, and it deflates the score - the same failure mode the
+  three-claim spot-check found.
+- **Kappa 0.802 is "substantial" agreement** (Landis & Koch), which is what makes the
+  headline faithfulness numbers interpretable rather than decorative.
+
+Single annotator (this repo's author), and the same model family generates and judges. Both
+limitations are recorded in PRD §26 and in the artifact itself (`annotators` block). A second
+human annotator would let the labels themselves be checked; until then the agreement number
+is one person's reading, stated as such.
+
 ### Bugs this measurement caught (all fixed in `6ca401c`/`2cc4d1f`)
 
 | # | Bug | Why the mock could never show it |
@@ -437,3 +475,35 @@ from the response body?`, `How do I cancel a subscription and get a prorated ref
 | Second judge model (self-preference bias) | judge and generator are the same model in §10; the free tier refuses every `*-pro` model with 429 |
 | Tool accuracy on longer, multi-intent messages | §11 uses 16 one-intent cases; "open a ticket and then escalate it" is untested |
 | High-risk detection on paraphrase | §13 matches 13/13 written cases; "the money left my account twice" is not covered by the current rules |
+
+## 12. Chunk size and k ablations (measured, 2026-12-22)
+
+One configuration cannot distinguish a property of the system from a property of a knob.
+`eval/ablate.py` re-indexes the same corpus from scratch at three chunk targets and scores
+the identical 45 dev questions at three k values. Every arm gets its own database, so no arm
+can read another arm's chunks.
+
+| chunk target | chunks | recall@3 | recall@5 | recall@8 | nDCG@3 | nDCG@5 | nDCG@8 | ingest (s) | p95 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 256 | 721 | 0.8667 | 0.9111 | 1.0000 | 0.8220 | **0.8642** | **0.8677** | 114 | 58.0 |
+| 400 | 662 | 0.8667 | 0.9111 | 1.0000 | 0.8189 | 0.8630 | 0.8665 | 118 | 52.5 |
+| 1024 | 632 | 0.8667 | 0.9111 | 1.0000 | 0.8107 | 0.8548 | 0.8583 | 119 | 54.8 |
+
+Reading it honestly:
+
+- **Chunk size barely matters on this corpus.** Recall@k is *identical* across all three
+  targets at every k; only nDCG@5 moves, by 0.9 points between 256 and 1024 (0.8642 vs
+  0.8548). The corpus is 55 small technical pages, so a 256-token window rarely splits a
+  fact away from its heading. A long-form corpus would not look like this, and the report
+  says so rather than generalising.
+- **k matters more than chunk size.** Recall rises 0.8667 → 0.9111 → 1.0000 from k=3 to 8,
+  with p95 latency flat (it is a single retrieval pass; k is a slice, not extra work). The
+  production k=5 sits on the knee: k=8 buys the last 9 points of recall for context the
+  model does not need on most questions.
+- **The knob is not worth re-tuning.** Moving from 400 to 256 costs 9% more chunks, 59 more
+  embeddings and ~2 ms of p95 for +0.0012 nDCG@5 - inside noise on 45 questions. The default
+  stays at 400, and now that is a measured decision instead of a default.
+
+Caveats, copied from the artifact: chunk size and k are swept independently (their
+interaction is not modelled), and the test split is not read here - the sweep is a design
+check on dev, not a held-out result.

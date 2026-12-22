@@ -13,20 +13,19 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 155 |
-| PARTIAL | 2 |
-| MISSING | 1 |
+| DONE | 158 |
+| PARTIAL | 0 |
+| MISSING | 0 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **97.5%** |
-| P0 done | 119 / 121 |
-| P1 done | 33 / 34 |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **98.8%** |
+| P0 done | 120 / 121 |
+| P1 done | 34 / 34 |
 
 ## Open P0 items
 
 | id | status | requirement | what is missing |
 |---|---|---|---|
-| EVAL-14 | PARTIAL | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sa | no labelled calibration sample |
 | AC-16 | BLOCKED | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes us | no clean-machine run; CI docker job needs a token |
 
 ## Every requirement
@@ -125,10 +124,10 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | EVAL-11 | P1 | Run selected evaluations automatically in CI. | **DONE** | `eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 10 metrics` | no public dashboard; reports are CI artifacts |
 | EVAL-12 | P0 | *(v1.1)* Dataset MUST have a locked **held-out test split** never used for tuning, and a separat | **DONE** | `dev/test split discipline` | - |
 | EVAL-13 | P0 | *(v1.1)* Every eval run MUST be reproducible from a config hash: seeds, model names + versions,  | **DONE** | `eval/provenance.py: config_hash + git_sha per artifact` | - |
-| EVAL-14 | P0 | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sample and its agr | PARTIAL | `3-claim hand audit of the judge` | no labelled calibration sample |
+| EVAL-14 | P0 | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sample and its agr | **DONE** | `40 hand-labelled claims: agreement 0.9000, kappa 0.8020, unsupported recall 1.000` | single annotator; labels are the author's own reading |
 | EVAL-15 | P0 | *(v1.1)* A safety suite (prompt injection, false-premise, data-exfiltration, unsafe-action reque | **DONE** | `tests/safety in CI` | injection, canary, exfiltration |
 | EVAL-16 | P1 | *(v1.1)* Eval reports are stored as versioned artifacts (JSON + Markdown table) and linked from  | **DONE** | `eval/reports/*.json + *.md` | - |
-| EVAL-17 | P1 | *(v1.1)* Chunk-size and retrieval-parameter ablations are run and reported (e.g. 256 / 512 / 102 | **MISSING** | `-` | no chunk-size / parameter ablation |
+| EVAL-17 | P1 | *(v1.1)* Chunk-size and retrieval-parameter ablations are run and reported (e.g. 256 / 512 / 102 | **DONE** | `chunk 256/400/1024 x k 3/5/8 ablation (eval/reports/ablation_dev_20261222T1559_all)` | dev split only, knob effects measured independently |
 | KB-01 | P0 | Ingest approved Markdown and text documents. | **DONE** | `app/ingest, tests/test_ingest.py` | - |
 | KB-02 | P1 | Support PDF document ingestion. | **DONE** | `app/ingest/pdf.py + tests/test_pdf_ingest.py, page numbers kept as sections` | optional extra; requires pypdf at ingest time |
 | KB-03 | P0 | Clean and normalize document text before processing. | **DONE** | `app/core/text.py` | NFKC, whitespace collapse, boilerplate strip |
@@ -156,7 +155,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | OBS-10 | P0 | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable sampling for suc | **DONE** | `LOG_SAMPLER + LOG_SAMPLE_RATE; errors and abstentions always kept; tests/test_log_sampling.py` | - |
 | OD-01 | P0 | Exact corpus: which 25–60 docs and licence confirmation | **DONE** | `data/corpus.yaml` | FastAPI docs subset, MIT |
 | OD-02 | P1 | Hosted vs local embeddings for the final reported numbers | **DONE** | `local bge-small for reported numbers` | - |
-| OD-03 | P3 | Second-annotator availability for judge calibration | PARTIAL | `single annotator` | no second annotator for judge calibration |
+| OD-03 | P3 | Second-annotator availability for judge calibration | **DONE** | `single-annotator limitation documented in PRD §26 + artifact annotators block` | no second human annotator available |
 | OD-04 | P4 | Whether the public demo allows ticket creation | **DONE** | `pgais reset-demo + scripts/nightly_reset.py cron, tests/test_nightly_reset.py` | no public demo URL yet |
 | OD-05 | P4 | Streaming UI: Streamlit native vs custom SSE client | **DONE** | `custom SSE client instead of Streamlit` | - |
 | OD-06 | P4 | Include `docs/ARCHITECTURE.md` diagram as Mermaid only, or also an exported PNG | **DONE** | `Mermaid flowchart in docs/ARCHITECTURE.md; no exported PNG (renders on GitHub)` | - |

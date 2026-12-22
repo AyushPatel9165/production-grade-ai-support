@@ -17,7 +17,9 @@ Rules used here:
 
 Reports referenced: `eval/reports/retrieval_{dev,test}_20261222T0942*.json`,
 `eval/reports/chat_{dev,test}_20261222T123*.json` (baseline configuration),
-`eval/reports/tools_{dev,test}_20261222T1242.json`, `eval/reports/safety_*.json`.
+`eval/reports/tools_{dev,test}_20261222T1242.json`, `eval/reports/safety_*.json`,
+`eval/reports/judge_calibration_v1.json` (judge vs 40 blind human labels) and
+`eval/reports/ablation_dev_20261222T1559_all.json` (chunk-size / k sweep).
 The safety set is not split: it audits a policy (routing must fire, nothing may
 leak), not a fitted threshold, so there is nothing to hold out.
 
@@ -28,7 +30,7 @@ leak), not a fitted threshold, so there is nothing to hold out.
 | Recall@5 | ≥ 0.85 | 1.000 (45) | 1.000 (39) | **met** |
 | MRR@5 | ≥ 0.70 | 0.8333 (45) | 0.8739 (39) | **met** |
 | Answer correctness | ≥ 0.80 | — | — | **not measured** — the dataset carries gold *documents*, not gold answers, so no correctness scorer exists |
-| Answer faithfulness | ≥ 0.90 | 0.8750 (18 judged) | 0.9890 (13 judged) | **miss on dev**, met on test |
+| Answer faithfulness | ≥ 0.90 | 0.8750 (18 judged) | 0.9890 (13 judged) | **miss on dev**, met on test — judge itself validated: kappa 0.8020 on 40 blind human labels (`eval/reports/judge_calibration_v1.md`) |
 | Citation precision | ≥ 0.90 | 0.7407 | 0.8462 | **miss on both splits** |
 | Abstention accuracy | ≥ 0.90 | 1.000 (11 unanswerable) | 1.000 (15 unanswerable) | **met** — 0 false answers on both splits |
 | Tool-call success rate | ≥ 0.95 | 1.000 router / 0.900 model | 1.000 router / 1.000 model | **met by router** (the shipped path); model-bound arm dips on dev |
@@ -51,6 +53,40 @@ Why the two misses are structural, not cosmetic:
   citation recall is 0.856 / 0.915, so the answers are cited, just not always to the exact
   gold page. Planned improvement: multi-gold labelling in the dataset (accept any of the
   genuinely relevant pages), which requires manual labelling, not a model.
+
+### 1.1 Is the judge a measurement or an opinion?
+
+Faithfulness is the only target here measured by a model, so the model was audited against a
+human. 40 claims from 28 dev answers, verdicts withheld from the annotator, labelled blind:
+
+| Metric | Value | Reading |
+|---|---:|---|
+| Raw agreement | 0.9000 | 36 of 40 claims judged the same way twice |
+| Cohen's kappa | 0.8020 | "substantial" agreement after removing chance |
+| Recall on unsupported claims | 1.0000 (18/18) | no hallucination was waved through - the direction that matters |
+| Precision on unsupported claims | 0.8182 (18/22) | 4 false alarms, all of them "Source N is missing" |
+
+All four disagreements share one cause: a claim cites `[2, 3]` while the response carried only
+two citations, so the judge reports the missing source. That is the judge being right about the
+*citation* and wrong about the *fact*, and it deflates the faithfulness score rather than
+inflating it. 18/18 also has a 95% lower bound around 0.82 - "no misses observed" is the claim,
+not "cannot miss".
+
+### 1.2 Is recall@5 a property of the pipeline or of one knob setting?
+
+`eval/ablate.py` re-indexes the same corpus three times (256 / 400 / 1024-token targets, each
+into its own database) and scores the same 45 dev questions at k = 3, 5, 8:
+
+| chunk target | chunks | recall@3 | recall@5 | recall@8 | nDCG@5 | p95 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 256 | 721 | 0.8667 | 0.9111 | 1.0000 | 0.8642 | 58.0 |
+| 400 | 662 | 0.8667 | 0.9111 | 1.0000 | 0.8630 | 52.5 |
+| 1024 | 632 | 0.8667 | 0.9111 | 1.0000 | 0.8548 | 54.8 |
+
+Recall@k is identical across all three chunk sizes; k moves it far more (0.8667 → 1.0000 from
+k=3 to k=8). The shipped configuration (400, k=5) is on the knee. This does not mean "chunk
+size never matters" - it means it does not matter *on this corpus* of 55 short technical pages,
+and the artifact says so.
 
 ## 2. PRD §10 — non-functional requirements
 

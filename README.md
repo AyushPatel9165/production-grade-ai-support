@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 325 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 389 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -94,16 +94,30 @@ audit and the PRD disagree - an unmaintained coverage table is worse than none.
 
 | | count |
 |---|---:|
-| Done (implementation + test or eval artifact) | 139 |
-| Partial (something real, a named part missing) | 18 |
-| Missing | 1 |
+| Done (implementation + test or eval artifact) | 158 |
+| Partial (something real, a named part missing) | 0 |
+| Missing | 0 |
 | Blocked on something outside the repo | 1 |
 | Out of scope, with the reason recorded | 1 |
-| **P0 done** | **113 / 121** |
+| **P0 done** | **120 / 121** |
+| **P1 done** | **34 / 34** |
 
-Weighted completion is **92.5%**. The open items are not scattered: they are **observability
-**evaluation ablations** (`EVAL-17`) and **operational verification** (clean-machine compose
-run, Postgres-down readiness). Each row names its gap in one line.
+Weighted completion is **98.8%**. Exactly one P0 remains, and it is not a coding gap: `AC-16`
+(`docker compose up` on a clean machine in under ten minutes) needs a Docker daemon and a
+`workflow`-scoped token to run as a CI job, neither of which exists in the environment this
+repo was built in. It is marked **BLOCKED**, not done, and `make docker-smoke` is the command
+that closes it. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
+measured gain, and the ablation below is what a gain would have to beat.
+
+Two numbers from the last pass are worth stating here because they change how the others
+should be read. The LLM judge was calibrated against **40 blind human labels**: raw agreement
+**0.9000**, Cohen's kappa **0.8020**, and recall on unsupported claims **18/18** - so the
+faithfulness figures are an instrument with a measured error rate, not a black box
+(`eval/reports/judge_calibration_v1.md`). And a **chunk-size / k ablation** (256 / 400 / 1024
+tokens × k = 3 / 5 / 8, each arm re-indexing into its own database) shows recall@k identical
+across chunk sizes at 0.9111 (k=5) and 1.0000 (k=8), with nDCG@5 moving 0.9 points between the
+best and worst arm (`eval/reports/ablation_dev_20261222T1559_all.md`). The retrieval number is
+a property of the pipeline, not of one lucky knob setting.
 
 Non-functional requirements (PRD §9/§10) and the nine PRD §11 quality targets are checked
 against measured numbers in `docs/QUALITY-TARGETS.md`, including the ones we miss. The PRD's
@@ -265,10 +279,11 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
 - **Operator dashboard** (`OBS-06`): `/dashboard` paints readiness, request count, abstention rate, feedback split, index size and the sampling rate from `GET /v1/ops/summary` (admin scope) - the same counters `/metrics` exports, not a second implementation
 - **Feedback capture** (`CHAT-05`): `POST /v1/feedback` stores `-1/0/1` + a reason code against the `request_id` of a specific answer, upserts on a re-vote, redacts free text before storage, and the console shows the thumbs row under the telemetry strip
+- **Operational surface added in the last pass**: `Idempotency-Key` on `POST /v1/chat` (replay, 409 on reuse with a different body), `GET /v1/ops/audit` (every tool call with arguments stored as a sha256), `POST /v1/summary` (deterministic handoff summary, no model call), `GET|POST /v1/admin/documents` + `retire`/`restore`, and JSON-log spans (`trace_id`/`span_id`/`duration_ms`) behind `span_total`/`span_ms`
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **325 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **389 tests**; ruff + ruff format + mypy + CI
 
-**Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
+**Deliberately not built:** answer correctness (reference-answer grading) - it needs a second labelled dataset, and a judge grading its own model's answers is not evidence; multi-query expansion (`RET-12`) - conditional on a measured gain that the chunk/k ablation below does not show; a public demo URL - `AC-16` needs a Docker daemon this environment does not have.
 
 ## Repository layout
 
@@ -291,7 +306,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
-tests/          325 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          389 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration

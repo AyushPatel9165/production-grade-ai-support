@@ -1,0 +1,371 @@
+{
+  "label_version": "judge_calibration_v1",
+  "created_at": "2026-12-22T16:04:59.047604+00:00",
+  "split": "dev",
+  "dataset": "retrieval_v0.3.jsonl",
+  "generator": "openai",
+  "judge_model": "gemini-3.1-flash-lite",
+  "n_claims_pool": 75,
+  "rows": [
+    {
+      "id": "q423-c042",
+      "question_id": "q423",
+      "question": "How do I add distributed tracing to see where requests spend time?",
+      "claim": "By default, `tracing` is set to `True`, which records HTTP request and WebSocket connection spans [2].",
+      "evidence": "[2] OpenTelemetry \u2014 OpenTelemetry > Customize telemetry > Trace request operations\nBy default, request traces include spans for resolving dependencies, running your path operation function, serializing the response, and running each task in FastAPI's `BackgroundTasks`. These spans use the same provider and exporters.\n\nBackground task spans remain part of the request's trace. They run after the HTTP response span ends, so they do not increase the measured response time.\n\nTo record only the HTTP request span, set `operation_spans` to `False`:\n\n{* ../../docs_src/opentelemetry/tutorial003.py hl[3] *}",
+      "judge_supported": 0,
+      "judge_why": "Source 2 does not contain this information."
+    },
+    {
+      "id": "q010-c020",
+      "question_id": "q010",
+      "question": "How do I serve static files such as images and CSS?",
+      "claim": "For further details, you can refer to Starlette's documentation on static files",
+      "evidence": "[3] Static Files \u2014 Static Files > Details\nThe first `\"/static\"` refers to the sub-path this \"sub-application\" will be \"mounted\" on. So, any path that starts with `\"/static\"` will be handled by it.\n\nThe `directory=\"static\"` refers to the name of the directory that contains your static files.\n\nThe `name=\"static\"` gives it a name that can be used internally by **FastAPI**.\n\nAll these parameters can be different than \"`static`\", adjust them to the needs and specific details of your own application.",
+      "judge_supported": 0,
+      "judge_why": "Source 3 is about FastAPI parameters."
+    },
+    {
+      "id": "q503-c051",
+      "question_id": "q503",
+      "question": "How do I register CORS support together with my own custom middleware?",
+      "claim": "The documentation notes that you can use other middlewares in addition to `CORSMiddleware` [1].",
+      "evidence": "[1] Advanced Middleware \u2014 Advanced Middleware\nIn the main tutorial you read how to add Custom Middleware to your application.\n\nAnd then you also read how to handle CORS with the `CORSMiddleware`.\n\nIn this section we'll see how to use other middlewares.",
+      "judge_supported": 1,
+      "judge_why": "Source mentions using other middlewares."
+    },
+    {
+      "id": "q009-c007",
+      "question_id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "claim": "When a frontend communicates with a backend in a different origin, the browser sends an `OPTIONS` request to the backend [2, 3].",
+      "evidence": "[2] CORS (Cross-Origin Resource Sharing) \u2014 CORS (Cross-Origin Resource Sharing) > Steps\nSo, let's say you have a frontend running in your browser at `http://localhost:8080`, and its JavaScript is trying to communicate with a backend running at `http://localhost` (because we don't specify a port, the browser will assume the default port `80`).\n\nThen, the browser will send an HTTP `OPTIONS` request to the `:80`-backend, and if the backend sends the appropriate headers authorizing the communication from this different origin (`http://localhost:8080`) then the `:8080`-browser will let the JavaScript in the frontend send its request to the `:80`-backend.\n\nTo achieve this, the `:80`-ba",
+      "judge_supported": 0,
+      "judge_why": "Source 3 is missing."
+    },
+    {
+      "id": "q009-c010",
+      "question_id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "claim": "`allow_origins`: A list of permitted origins (e.g., `['https://example.org']` or `['*']` to allow all) [1].",
+      "evidence": "[1] CORS (Cross-Origin Resource Sharing) \u2014 CORS (Cross-Origin Resource Sharing) > Use `CORSMiddleware`\nThe following arguments are supported:\n\n* `allow_origins` - A list of origins that should be permitted to make cross-origin requests. E.g. `['https://example.org', 'https://www.example.org']`. You can use `['*']` to allow any origin.\n* `allow_origin_regex` - A regex string to match against origins that should be permitted to make cross-origin requests. e.g. `'https://.*\\.example\\.org'`.\n* `allow_methods` - A list of HTTP methods that should be allowed for cross-origin requests. Defaults to `['GET']`. You can use `['*']` to allow all standard methods.\n* `allow_headers` - A list of HTTP request ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms allow_origins usage."
+    },
+    {
+      "id": "q605-c069",
+      "question_id": "q605",
+      "question": "How do I containerise the application and run it locally with Docker?",
+      "claim": "Use the following structure, adjusting paths if your application is a single file",
+      "evidence": "[2] FastAPI in Containers - Docker \u2014 FastAPI in Containers - Docker > Build a Docker Image for FastAPI > Dockerfile\nNow in the same project directory create a file `Dockerfile` with:\n\n```{ .dockerfile .annotate }\n# (1)!\nFROM python:3.14\n\n# (2)!\nWORKDIR /code\n\n# (3)!\nCOPY ./requirements.txt /code/requirements.txt\n\n# (4)!\nRUN pip install --no-cache-dir --upgrade -r /code/requirements.txt\n\n# (5)!\nCOPY ./app /code/app\n\n# (6)!\nCMD [\"fastapi\", \"run\", \"app/main.py\", \"--port\", \"80\"]\n```\n\n1. Start from the official Python base image.\n\n2. Set the current working directory to `/code`.\n\nThis is where we'll put the `requirements.txt` file and the `app` directory.\n\n3. Copy the file with the requirements to the `/code` di",
+      "judge_supported": 0,
+      "judge_why": "Source 4 is not provided in the input."
+    },
+    {
+      "id": "q009-c013",
+      "question_id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "claim": "`allow_headers`: A list of allowed HTTP request headers [1].",
+      "evidence": "[1] CORS (Cross-Origin Resource Sharing) \u2014 CORS (Cross-Origin Resource Sharing) > Use `CORSMiddleware`\nThe following arguments are supported:\n\n* `allow_origins` - A list of origins that should be permitted to make cross-origin requests. E.g. `['https://example.org', 'https://www.example.org']`. You can use `['*']` to allow any origin.\n* `allow_origin_regex` - A regex string to match against origins that should be permitted to make cross-origin requests. e.g. `'https://.*\\.example\\.org'`.\n* `allow_methods` - A list of HTTP methods that should be allowed for cross-origin requests. Defaults to `['GET']`. You can use `['*']` to allow all standard methods.\n* `allow_headers` - A list of HTTP request ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms allow_headers usage."
+    },
+    {
+      "id": "q427-c047",
+      "question_id": "q427",
+      "question": "How do I validate that a list item inside a JSON body is itself an object?",
+      "claim": "This approach allows you to nest JSON objects arbitrarily deep [3, 4].",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Sources 3 and 4 are missing."
+    },
+    {
+      "id": "q009-c008",
+      "question_id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "claim": "To authorize this communication, the backend must send the appropriate headers [2].",
+      "evidence": "[2] CORS (Cross-Origin Resource Sharing) \u2014 CORS (Cross-Origin Resource Sharing) > Steps\nSo, let's say you have a frontend running in your browser at `http://localhost:8080`, and its JavaScript is trying to communicate with a backend running at `http://localhost` (because we don't specify a port, the browser will assume the default port `80`).\n\nThen, the browser will send an HTTP `OPTIONS` request to the `:80`-backend, and if the backend sends the appropriate headers authorizing the communication from this different origin (`http://localhost:8080`) then the `:8080`-browser will let the JavaScript in the frontend send its request to the `:80`-backend.\n\nTo achieve this, the `:80`-ba",
+      "judge_supported": 1,
+      "judge_why": "Source 2 confirms headers authorize communication."
+    },
+    {
+      "id": "q509-c065",
+      "question_id": "q509",
+      "question": "What happens to startup work when several worker processes run behind a load balancer?",
+      "claim": "These worker processes perform the main computations to receive requests and return responses",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 4 is not provided."
+    },
+    {
+      "id": "q018-c028",
+      "question_id": "q018",
+      "question": "How do I disable the automatic API documentation in production?",
+      "claim": "Set `openapi_url=None`, which will also disable the documentation user interfaces",
+      "evidence": "[2] Metadata and Docs URLs \u2014 Metadata and Docs URLs > OpenAPI URL\nBy default, the OpenAPI schema is served at `/openapi.json`.\n\nBut you can configure it with the parameter `openapi_url`.\n\nFor example, to set it to be served at `/api/v1/openapi.json`:\n\n{* ../../docs_src/metadata/tutorial002.py hl[3] *}\n\nIf you want to disable the OpenAPI schema completely you can set `openapi_url=None`, that will also disable the documentation user interfaces that use it.",
+      "judge_supported": 1,
+      "judge_why": "Source 2 explicitly states this effect."
+    },
+    {
+      "id": "q005-c005",
+      "question_id": "q005",
+      "question": "How do I require a query parameter to be at least 3 characters long?",
+      "claim": "If you do not provide a default value, the parameter will be required",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 4 does not exist."
+    },
+    {
+      "id": "q009-c006",
+      "question_id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "claim": "To allow cross-origin requests, you should use `CORSMiddleware` [1].",
+      "evidence": "[1] CORS (Cross-Origin Resource Sharing) \u2014 CORS (Cross-Origin Resource Sharing) > Use `CORSMiddleware`\nThe following arguments are supported:\n\n* `allow_origins` - A list of origins that should be permitted to make cross-origin requests. E.g. `['https://example.org', 'https://www.example.org']`. You can use `['*']` to allow any origin.\n* `allow_origin_regex` - A regex string to match against origins that should be permitted to make cross-origin requests. e.g. `'https://.*\\.example\\.org'`.\n* `allow_methods` - A list of HTTP methods that should be allowed for cross-origin requests. Defaults to `['GET']`. You can use `['*']` to allow all standard methods.\n* `allow_headers` - A list of HTTP request ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms using CORSMiddleware."
+    },
+    {
+      "id": "q509-c066",
+      "question_id": "q509",
+      "question": "What happens to startup work when several worker processes run behind a load balancer?",
+      "claim": "they each load anything you put in variables into their own RAM",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 4 is not provided."
+    },
+    {
+      "id": "q018-c027",
+      "question_id": "q018",
+      "question": "How do I disable the automatic API documentation in production?",
+      "claim": "Set `redoc_url=None`",
+      "evidence": "[3] Metadata and Docs URLs \u2014 Metadata and Docs URLs > Docs URLs\nYou can configure the two documentation user interfaces included:\n\n* **Swagger UI**: served at `/docs`.\n    * You can set its URL with the parameter `docs_url`.\n    * You can disable it by setting `docs_url=None`.\n* **ReDoc**: served at `/redoc`.\n    * You can set its URL with the parameter `redoc_url`.\n    * You can disable it by setting `redoc_url=None`.\n\nFor example, to set Swagger UI to be served at `/documentation` and disable ReDoc:\n\n{* ../../docs_src/metadata/tutorial003.py hl[3] *}",
+      "judge_supported": 1,
+      "judge_why": "Source 3 confirms this disables ReDoc."
+    },
+    {
+      "id": "q509-c064",
+      "question_id": "q509",
+      "question": "What happens to startup work when several worker processes run behind a load balancer?",
+      "claim": "When running multiple worker processes, each process runs the application independently",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 5 is not provided."
+    },
+    {
+      "id": "q010-c016",
+      "question_id": "q010",
+      "question": "How do I serve static files such as images and CSS?",
+      "claim": "The first path (e.g., `\"/static\"`) is the sub-path where the files will be mounted",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 4 does not exist."
+    },
+    {
+      "id": "q507-c063",
+      "question_id": "q507",
+      "question": "How do I restrict the size of files that clients upload?",
+      "claim": "If a request exceeds the limit, FastAPI returns an HTTP 413 Content Too Large response [1].",
+      "evidence": "[1] Request Body Limits \u2014 Request Body Limits > What counts toward the limit?\nThe limit applies to the **whole request body**. If you upload two files in the same request, both files, any form fields, and the bytes used to encode the multipart form all count toward that one limit. The URL and request headers are outside the body.\n\n**FastAPI** counts the bytes it reads, even if the client sends the body in chunks without a `Content-Length` header. If a read exceeds the limit, FastAPI stops reading and returns an HTTP **413 Content Too Large** response if the response hasn't started yet.\n\nIf your *path operation* reads the body itself, it can start running before FastAPI ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms this."
+    },
+    {
+      "id": "q409-c036",
+      "question_id": "q409",
+      "question": "What should I return so a newly created record answers with status 201?",
+      "claim": "You can use convenience variables from `fastapi.status` to avoid memorizing the numeric codes",
+      "evidence": "[3] Response Status Code \u2014 Response Status Code\nThe same way you can specify a response model, you can also declare the HTTP status code used for the response with the parameter `status_code` in any of the *path operations*:\n\n* `@app.get()`\n* `@app.post()`\n* `@app.put()`\n* `@app.delete()`\n* etc.\n\n{* ../../docs_src/response_status_code/tutorial001.py hl[6] *}\n\n/// note\n\nNotice that `status_code` is a parameter of the \"decorator\" method (`get`, `post`, etc). Not of your *path operation function*, like all the parameters and body.\n\n///\n\nThe `status_code` parameter receives a number with the HTTP status code.\n\n/// note\n\n`status_code` can altern",
+      "judge_supported": 0,
+      "judge_why": "Source 3 does not mention convenience variables."
+    },
+    {
+      "id": "q507-c062",
+      "question_id": "q507",
+      "question": "How do I restrict the size of files that clients upload?",
+      "claim": "This limit applies to the whole request body, including all files, form fields, and encoding bytes [1].",
+      "evidence": "[1] Request Body Limits \u2014 Request Body Limits > What counts toward the limit?\nThe limit applies to the **whole request body**. If you upload two files in the same request, both files, any form fields, and the bytes used to encode the multipart form all count toward that one limit. The URL and request headers are outside the body.\n\n**FastAPI** counts the bytes it reads, even if the client sends the body in chunks without a `Content-Length` header. If a read exceeds the limit, FastAPI stops reading and returns an HTTP **413 Content Too Large** response if the response hasn't started yet.\n\nIf your *path operation* reads the body itself, it can start running before FastAPI ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms this."
+    },
+    {
+      "id": "q005-c004",
+      "question_id": "q005",
+      "question": "How do I require a query parameter to be at least 3 characters long?",
+      "claim": "it follows the same pattern as other string validations.",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "No source confirms this pattern."
+    },
+    {
+      "id": "q505-c053",
+      "question_id": "q505",
+      "question": "How do I run the container behind a reverse proxy that strips a path prefix?",
+      "claim": "To run your application behind a proxy that strips a path prefix, you should use the `--root-path` command line option",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "No sources provided to verify claims."
+    },
+    {
+      "id": "q421-c037",
+      "question_id": "q421",
+      "question": "What do I need to change when moving the app to Pydantic version 2?",
+      "claim": "Try `bump-pydantic` first: This tool may allow you to complete the migration in one command if your tests pass",
+      "evidence": "[1] Migrate from Pydantic v1 to Pydantic v2 \u2014 Migrate from Pydantic v1 to Pydantic v2 > Pydantic v1 in v2 > Migrate in steps\n/// warning\n\nThe gradual migration using both Pydantic v1 and v2 models in the same app described below only works in **FastAPI 0.119.0 to 0.127.x**. It was removed in **FastAPI 0.128.0**, the latest versions require **Pydantic v2** models.\n\n///\n\n/// tip\n\nFirst try with `bump-pydantic`, if your tests pass and that works, then you're done in one command. \u2728\n\n///\n\nIf `bump-pydantic` doesn't work for your use case, you can use the support for both Pydantic v1 and v2 models in the same app to do the migration to Pydantic v2 gradually.\n\nYou could first upgrade Pydantic to use the latest version 2, a",
+      "judge_supported": 1,
+      "judge_why": "Source confirms bump-pydantic can complete migration."
+    },
+    {
+      "id": "q509-c067",
+      "question_id": "q509",
+      "question": "What happens to startup work when several worker processes run behind a load balancer?",
+      "claim": "If you are using a load balancer to distribute requests among these workers, each worker process will handle its own startup tasks and memory allocation separately",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Sources 4 and 5 are not provided."
+    },
+    {
+      "id": "q010-c015",
+      "question_id": "q010",
+      "question": "How do I serve static files such as images and CSS?",
+      "claim": "When setting it up, you define the following parameters",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 4 does not exist."
+    },
+    {
+      "id": "q423-c041",
+      "question_id": "q423",
+      "question": "How do I add distributed tracing to see where requests spend time?",
+      "claim": "To record request traces, you can use the `telemetry` dictionary settings [2].",
+      "evidence": "[2] OpenTelemetry \u2014 OpenTelemetry > Customize telemetry > Trace request operations\nBy default, request traces include spans for resolving dependencies, running your path operation function, serializing the response, and running each task in FastAPI's `BackgroundTasks`. These spans use the same provider and exporters.\n\nBackground task spans remain part of the request's trace. They run after the HTTP response span ends, so they do not increase the measured response time.\n\nTo record only the HTTP request span, set `operation_spans` to `False`:\n\n{* ../../docs_src/opentelemetry/tutorial003.py hl[3] *}",
+      "judge_supported": 0,
+      "judge_why": "Source 2 does not mention telemetry dictionary settings."
+    },
+    {
+      "id": "q503-c050",
+      "question_id": "q503",
+      "question": "How do I register CORS support together with my own custom middleware?",
+      "claim": "To create your own custom middleware, use the `@app.middleware(\"http\")` decorator on a function [3].",
+      "evidence": "[3] Middleware \u2014 Middleware > Create a middleware\nTo create a middleware you use the decorator `@app.middleware(\"http\")` on top of a function.\n\nThe middleware function receives:\n\n* The `request`.\n* A function `call_next` that will receive the `request` as a parameter.\n    * This function will pass the `request` to the corresponding *path operation*.\n    * Then it returns the `response` generated by the corresponding *path operation*.\n* You can then further modify the `response` before returning it.\n\n{* ../../docs_src/middleware/tutorial001.py hl[8:9,11,14] *}\n\n/// tip\n\nKeep in mind that custom proprietary headers can be added using the `X-` p",
+      "judge_supported": 1,
+      "judge_why": "Source explicitly states this method."
+    },
+    {
+      "id": "q421-c038",
+      "question_id": "q421",
+      "question": "What do I need to change when moving the app to Pydantic version 2?",
+      "claim": "If `bump-pydantic` does not work, you can perform a gradual migration by upgrading to Pydantic v2 and using `pydantic.v1` models within your app",
+      "evidence": "[1] Migrate from Pydantic v1 to Pydantic v2 \u2014 Migrate from Pydantic v1 to Pydantic v2 > Pydantic v1 in v2 > Migrate in steps\n/// warning\n\nThe gradual migration using both Pydantic v1 and v2 models in the same app described below only works in **FastAPI 0.119.0 to 0.127.x**. It was removed in **FastAPI 0.128.0**, the latest versions require **Pydantic v2** models.\n\n///\n\n/// tip\n\nFirst try with `bump-pydantic`, if your tests pass and that works, then you're done in one command. \u2728\n\n///\n\nIf `bump-pydantic` doesn't work for your use case, you can use the support for both Pydantic v1 and v2 models in the same app to do the migration to Pydantic v2 gradually.\n\nYou could first upgrade Pydantic to use the latest version 2, a",
+      "judge_supported": 0,
+      "judge_why": "Source 2 is missing."
+    },
+    {
+      "id": "q505-c055",
+      "question_id": "q505",
+      "question": "How do I run the container behind a reverse proxy that strips a path prefix?",
+      "claim": "The `root_path` is a mechanism defined by the ASGI specification that allows your application to correctly handle path prefixes added by a proxy",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "No sources provided to verify claims."
+    },
+    {
+      "id": "q505-c054",
+      "question_id": "q505",
+      "question": "How do I run the container behind a reverse proxy that strips a path prefix?",
+      "claim": "You can configure this using the following command: $ uv run fastapi run main.py --forwarded-allow-ips=\"*\" --root-path /api/v1",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "No sources provided to verify claims."
+    },
+    {
+      "id": "q427-c048",
+      "question_id": "q427",
+      "question": "How do I validate that a list item inside a JSON body is itself an object?",
+      "claim": "When you use this structure, the system will automatically convert, validate, and document the JSON body based on the defined model [1].",
+      "evidence": "[1] Body - Nested Models \u2014 Body - Nested Models > Attributes with lists of submodels\nYou can also use Pydantic models as subtypes of `list`, `set`, etc.:\n\n{* ../../docs_src/body_nested_models/tutorial006.py hl[18] *}\n\nThis will expect (convert, validate, document, etc.) a JSON body like:\n\n```JSON hl_lines=\"11\"\n{\n    \"name\": \"Foo\",\n    \"description\": \"The pretender\",\n    \"price\": 42.0,\n    \"tax\": 3.2,\n    \"tags\": [\n        \"rock\",\n        \"metal\",\n        \"bar\"\n    ],\n    \"images\": [\n        {\n            \"url\": \"http://example.com/baz.jpg\",\n            \"name\": \"The Foo live\"\n        },\n        {\n            \"url\": \"http://example.com/dave.jpg\",\n            \"name\": \"The Baz\"\n  ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms conversion, validation, and documentation."
+    },
+    {
+      "id": "q018-c026",
+      "question_id": "q018",
+      "question": "How do I disable the automatic API documentation in production?",
+      "claim": "Set `docs_url=None`",
+      "evidence": "[3] Metadata and Docs URLs \u2014 Metadata and Docs URLs > Docs URLs\nYou can configure the two documentation user interfaces included:\n\n* **Swagger UI**: served at `/docs`.\n    * You can set its URL with the parameter `docs_url`.\n    * You can disable it by setting `docs_url=None`.\n* **ReDoc**: served at `/redoc`.\n    * You can set its URL with the parameter `redoc_url`.\n    * You can disable it by setting `redoc_url=None`.\n\nFor example, to set Swagger UI to be served at `/documentation` and disable ReDoc:\n\n{* ../../docs_src/metadata/tutorial003.py hl[3] *}",
+      "judge_supported": 1,
+      "judge_why": "Source 3 confirms this disables Swagger UI."
+    },
+    {
+      "id": "q605-c068",
+      "question_id": "q605",
+      "question": "How do I containerise the application and run it locally with Docker?",
+      "claim": "To containerize your FastAPI application, create a `Dockerfile` in your project directory",
+      "evidence": "[2] FastAPI in Containers - Docker \u2014 FastAPI in Containers - Docker > Build a Docker Image for FastAPI > Dockerfile\nNow in the same project directory create a file `Dockerfile` with:\n\n```{ .dockerfile .annotate }\n# (1)!\nFROM python:3.14\n\n# (2)!\nWORKDIR /code\n\n# (3)!\nCOPY ./requirements.txt /code/requirements.txt\n\n# (4)!\nRUN pip install --no-cache-dir --upgrade -r /code/requirements.txt\n\n# (5)!\nCOPY ./app /code/app\n\n# (6)!\nCMD [\"fastapi\", \"run\", \"app/main.py\", \"--port\", \"80\"]\n```\n\n1. Start from the official Python base image.\n\n2. Set the current working directory to `/code`.\n\nThis is where we'll put the `requirements.txt` file and the `app` directory.\n\n3. Copy the file with the requirements to the `/code` di",
+      "judge_supported": 1,
+      "judge_why": "Source 2 confirms creating Dockerfile in directory."
+    },
+    {
+      "id": "q607-c073",
+      "question_id": "q607",
+      "question": "How do I add a custom header to every response from one endpoint?",
+      "claim": "To add a custom header to every response from a specific endpoint, you can return the main `Response` class directly [1].",
+      "evidence": "[1] Custom Response - HTML, Stream, File, others \u2014 Custom Response - HTML, Stream, File, others > Available responses > `Response`\nThe main `Response` class, all the other responses inherit from it.\n\nYou can return it directly.\n\nIt accepts the following parameters:\n\n* `content` - A `str` or `bytes`.\n* `status_code` - An `int` HTTP status code.\n* `headers` - A `dict` of strings.\n* `media_type` - A `str` giving the media type. E.g. `\"text/html\"`.\n\nFastAPI (actually Starlette) will automatically include a Content-Length header. It will also include a Content-Type header, based on the `media_type` and appending a charset for text types.\n\n{* ../../docs_src/response_directly/tutorial002.py hl[1,18] *}",
+      "judge_supported": 1,
+      "judge_why": "Source confirms Response class accepts headers parameter."
+    },
+    {
+      "id": "q005-c003",
+      "question_id": "q005",
+      "question": "How do I require a query parameter to be at least 3 characters long?",
+      "claim": "While the documentation specifically demonstrates `max_length`",
+      "evidence": "[1] Query Parameters and String Validations \u2014 Query Parameters and String Validations > Add `Query` to `Annotated` in the `q` parameter\nNow that we have this `Annotated` where we can put more information (in this case some additional validation), add `Query` inside of `Annotated`, and set the parameter `max_length` to `50`:\n\n{* ../../docs_src/query_params_str_validations/tutorial002.py hl[9] *}\n\nNotice that the default value is still `None`, so the parameter is still optional.\n\nBut now, having `Query(max_length=50)` inside of `Annotated`, we are telling FastAPI that we want it to have **additional validation** for this value, we want it to have maximum 50 characters. \ud83d\ude0e\n\n/// tip\n\nHere we are using `Query()` because this is a **\n\n[2] Query Parameters \u2014 Query Parameters > Required query parameters\nWhen you declare a default value for non-path parameters (for now, we have only seen query parameters), then it is not required.\n\nIf you don't want to add a specific value but just make it optional, set the default as `None`.\n\nBut when you want to make a query parameter required, you can just not declare any default value:\n\n{* ../../docs_src/query_params/tutorial005.py hl[6:7] *}\n\nHere the query parameter `needy` is a required query parameter of type `str`.\n\nIf you open in your browser a URL like:\n\n```\nhttp://127.0.0.1:8000/items/foo-item\n```\n\n...without adding the required parameter `needy`, ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 demonstrates max_length."
+    },
+    {
+      "id": "q507-c057",
+      "question_id": "q507",
+      "question": "How do I restrict the size of files that clients upload?",
+      "claim": "These settings can be applied at the app level, on a router, in `include_router()`, or on a single path operation [4].",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 4 is not provided."
+    },
+    {
+      "id": "q009-c009",
+      "question_id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "claim": "`CORSMiddleware` supports the following arguments:",
+      "evidence": "[1] CORS (Cross-Origin Resource Sharing) \u2014 CORS (Cross-Origin Resource Sharing) > Use `CORSMiddleware`\nThe following arguments are supported:\n\n* `allow_origins` - A list of origins that should be permitted to make cross-origin requests. E.g. `['https://example.org', 'https://www.example.org']`. You can use `['*']` to allow any origin.\n* `allow_origin_regex` - A regex string to match against origins that should be permitted to make cross-origin requests. e.g. `'https://.*\\.example\\.org'`.\n* `allow_methods` - A list of HTTP methods that should be allowed for cross-origin requests. Defaults to `['GET']`. You can use `['*']` to allow all standard methods.\n* `allow_headers` - A list of HTTP request ",
+      "judge_supported": 1,
+      "judge_why": "Source 1 lists supported arguments."
+    },
+    {
+      "id": "q010-c019",
+      "question_id": "q010",
+      "question": "How do I serve static files such as images and CSS?",
+      "claim": "If you are hosting a frontend, it is recommended to use `app.frontend()` instead, which uses `StaticFiles` underneath but includes additional advantages like handling client-side routing",
+      "evidence": "[2] Static Files \u2014 Static Files > More info\nFor more details and options check Starlette's docs about Static Files.",
+      "judge_supported": 0,
+      "judge_why": "Source 2 does not contain this information."
+    },
+    {
+      "id": "q507-c061",
+      "question_id": "q507",
+      "question": "How do I restrict the size of files that clients upload?",
+      "claim": "Additionally, you can set a `max_body_size` in bytes when creating your `FastAPI` app to limit the entire request body [5].",
+      "evidence": "(the claim cites no source)",
+      "judge_supported": 0,
+      "judge_why": "Source 5 is not provided."
+    },
+    {
+      "id": "q605-c071",
+      "question_id": "q605",
+      "question": "How do I containerise the application and run it locally with Docker?",
+      "claim": "Always use the exec form for the CMD instruction (as shown above) so that FastAPI can shut down gracefully and execute cleanup code in your lifespan dependencies",
+      "evidence": "[1] FastAPI in Containers - Docker \u2014 FastAPI in Containers - Docker > Build a Docker Image for FastAPI > Dockerfile > Use `CMD` - Exec Form\nThe `CMD` Docker instruction can be written using two forms:\n\n\u2705 **Exec** form:\n\n```Dockerfile\n# \u2705 Do this\nCMD [\"fastapi\", \"run\", \"app/main.py\", \"--port\", \"80\"]\n```\n\n\u26d4\ufe0f **Shell** form:\n\n```Dockerfile\n# \u26d4\ufe0f Don't do this\nCMD fastapi run app/main.py --port 80\n```\n\nUse the **exec** form so FastAPI can shut down gracefully and run the cleanup code in your lifespan dependencies.\n\nYou can read more about it in the Docker docs for shell and exec form.\n\nThis can be quite noticeable when using `docker compose`. See this Docker Compose FAQ section for more technical details: Why do my services take 10 sec",
+      "judge_supported": 1,
+      "judge_why": "Source 1 confirms this reasoning."
+    }
+  ]
+}

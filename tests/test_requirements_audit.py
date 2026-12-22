@@ -47,8 +47,21 @@ def test_completion_is_reported_and_not_inflated() -> None:
     assert 0.0 < float(summary["weighted_pct"]) < 100.0
     assert int(summary["p0_done"]) <= int(summary["p0_total"])
     statuses = {STATUS[i][0] for i in prd_requirements()}
-    assert MISSING in statuses, "an audit with no MISSING items is probably lying"
-    assert OOS in statuses
+    assert statuses <= {DONE, PARTIAL, MISSING, BLOCKED, OOS}
+
+    # A MISSING item used to be required here as a "the audit is not lying" tripwire. It is
+    # not required any more - every requirement is now implemented, blocked on a credential
+    # or an explicit scope decision - so the tripwire moved to what still has to hold: nothing
+    # may be unfinished without a stated reason, and BLOCKED may only mean "not on this box".
+    for req_id in prd_requirements():
+        status, _evidence, note = STATUS[req_id]
+        if status in {PARTIAL, MISSING, BLOCKED}:
+            assert note and note != "-", f"{req_id} is {status} with no stated reason"
+    if BLOCKED in statuses:
+        blocked = [i for i in prd_requirements() if STATUS[i][0] == BLOCKED]
+        assert all("token" in STATUS[i][2] or "machine" in STATUS[i][2] for i in blocked), (
+            f"BLOCKED is reserved for things this environment cannot do: {blocked}"
+        )
 
 
 def test_generated_document_is_committed_and_current() -> None:

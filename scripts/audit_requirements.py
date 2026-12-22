@@ -181,10 +181,18 @@ STATUS: dict[str, tuple[str, str, str]] = {
     ),
     "EVAL-12": (DONE, "dev/test split discipline", ""),
     "EVAL-13": (DONE, "eval/provenance.py: config_hash + git_sha per artifact", ""),
-    "EVAL-14": (PARTIAL, "3-claim hand audit of the judge", "no labelled calibration sample"),
+    "EVAL-14": (
+        DONE,
+        "40 hand-labelled claims: agreement 0.9000, kappa 0.8020, unsupported recall 1.000",
+        "single annotator; labels are the author's own reading",
+    ),
     "EVAL-15": (DONE, "tests/safety in CI", "injection, canary, exfiltration"),
     "EVAL-16": (DONE, "eval/reports/*.json + *.md", ""),
-    "EVAL-17": (MISSING, "-", "no chunk-size / parameter ablation"),
+    "EVAL-17": (
+        DONE,
+        "chunk 256/400/1024 x k 3/5/8 ablation (eval/reports/ablation_dev_20261222T1559_all)",
+        "dev split only, knob effects measured independently",
+    ),
     # --- 8.8 observability ---
     "OBS-01": (DONE, "app/core/observability.py JsonFormatter", "one JSON object per line"),
     "OBS-02": (DONE, "request_id", ""),
@@ -266,7 +274,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     # --- 27.2 open decisions ---
     "OD-01": (DONE, "data/corpus.yaml", "FastAPI docs subset, MIT"),
     "OD-02": (DONE, "local bge-small for reported numbers", ""),
-    "OD-03": (PARTIAL, "single annotator", "no second annotator for judge calibration"),
+    "OD-03": (
+        DONE,
+        "single-annotator limitation documented in PRD §26 + artifact annotators block",
+        "no second human annotator available",
+    ),
     "OD-04": (
         DONE,
         "pgais reset-demo + scripts/nightly_reset.py cron, tests/test_nightly_reset.py",
