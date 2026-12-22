@@ -26,6 +26,7 @@ from app.core.observability import METRICS
 from app.core.postcheck import check as postcheck
 from app.core.prompting import load_template, render
 from app.core.redact import redact, redact_text
+from app.core.sensitive import detect as detect_sensitive
 from app.core.text import estimate_tokens
 from app.core.tools import router as tool_router
 from app.core.tools.registry import TOOL_SPECS, ToolExecutor, ToolOutcome
@@ -211,6 +212,19 @@ class ChatService:
             model=getattr(self.llm, "model", "unknown"),
             retrieval_mode=str(self.settings.retrieval_mode),
         )
+
+        # 0. high-risk routing (SEC-07) - the same policy on both transports, so a streamed
+        # turn cannot take a path a non-streamed turn refuses.
+        sensitive = self._sensitive_turn(response, principal, session_id, message, started)
+        if sensitive is not None:
+            yield {
+                "event": "abstain",
+                "reason": sensitive.abstain_reason,
+                "answer": sensitive.answer,
+                "gate": sensitive.gate,
+            }
+            yield self._done_event(sensitive, started, retracted=False)
+            return
 
         retrieval = self.retriever.retrieve(
             message, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
@@ -454,6 +468,31 @@ class ChatService:
             canary=self.canary,
         )
 
+    def _sensitive_turn(
+        self,
+        response: ChatResponse,
+        principal: str,
+        session_id: str,
+        message: str,
+        started: float,
+    ) -> ChatResponse | None:
+        """Route high-risk requests to a human before retrieval touches them (SEC-07).
+
+        Runs before the index, the gate and the model, so no documentation chunk and no
+        token ever come near a payment, legal or safety request. The answer is the `SAFETY`
+        abstention plus the escalation offer every abstention already carries.
+        """
+        match = detect_sensitive(message)
+        if match is None:
+            return None
+        self.sessions.append(session_id, principal, "user", message)
+        terminal = self._abstain(response, "SAFETY")
+        terminal.gate = {"sensitive": match.to_dict()}
+        self.sessions.append(session_id, principal, "assistant", terminal.answer)
+        METRICS.inc("sensitive_intents_total", {"category": match.category})
+        response.latency_ms["total"] = round((time.perf_counter() - started) * 1000, 2)
+        return terminal
+
     def _abstain(
         self,
         response: ChatResponse,
@@ -537,6 +576,12 @@ class ChatService:
             model=getattr(self.llm, "model", "unknown"),
             retrieval_mode=str(self.settings.retrieval_mode),
         )
+
+        # 0. high-risk routing (SEC-07): payment, legal, account and safety requests go to a
+        # human before the index is even queried.
+        sensitive = self._sensitive_turn(response, principal, session_id, message, started)
+        if sensitive is not None:
+            return sensitive
 
         # 1. retrieval
         retrieval = self.retriever.retrieve(

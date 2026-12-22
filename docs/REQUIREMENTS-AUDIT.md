@@ -13,14 +13,14 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 132 |
-| PARTIAL | 20 |
+| DONE | 134 |
+| PARTIAL | 18 |
 | MISSING | 6 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **88.8%** |
-| P0 done | 112 / 121 |
-| P1 done | 19 / 34 |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **89.4%** |
+| P0 done | 113 / 121 |
+| P1 done | 20 / 34 |
 
 ## Open P0 items
 
@@ -30,7 +30,6 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | OBS-03 | PARTIAL | Trace retrieval, generation, and tool execution. | no spans in the log stream |
 | OBS-08 | PARTIAL | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage | no retrieval-stage or tool counters |
 | OBS-10 | MISSING | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable  | no sampling policy |
-| SEC-07 | PARTIAL | Escalate high-risk or sensitive requests. | no sensitive-intent routing |
 | SEC-12 | PARTIAL | *(v1.1)* Auth: API keys stored hashed (argon2/bcrypt), compared in constant time | not argon2/bcrypt |
 | AC-14 | PARTIAL | Health checks, structured logs, and tracing are available. | no tracing backend |
 | AC-16 | BLOCKED | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes us | no clean-machine run; CI docker job needs a token |
@@ -92,7 +91,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | ANS-11 | P0 | *(v1.1)* Abstention policy MUST be explicit and configurable (pre-generation gate on rerank scor | **DONE** | `gate config + reason codes` | - |
 | ANS-12 | P0 | *(v1.1)* Model must be instructed it cannot set ticket IDs, customer IDs, statuses, priorities,  | **DONE** | `server-side authority in registry` | - |
 | ANS-13 | P0 | *(v1.1)* Deterministic generation for evaluation: `temperature=0` (or provider equivalent) under | **DONE** | `temperature 0, eval profile` | - |
-| ANS-14 | P1 | *(v1.1)* Refuse and escalate on sensitive intents (billing disputes, account deletion, legal/sec | PARTIAL | `generic abstain + escalation CTA` | no sensitive-intent classifier |
+| ANS-14 | P1 | *(v1.1)* Refuse and escalate on sensitive intents (billing disputes, account deletion, legal/sec | **DONE** | `app/core/sensitive.py routes 6 high-risk categories to the SAFETY path` | rule-based, not a learned classifier |
 | ANS-15 | P1 | *(v1.1)* Answers SHOULD stay within a token budget (default ≤ 350 output tokens) — concise suppo | **DONE** | `llm_max_output_tokens=350` | - |
 | API-01 | P0 | Expose a health-check endpoint. | **DONE** | `/healthz` | - |
 | API-02 | P0 | Expose a chat endpoint. | **DONE** | `POST /v1/chat, /v1/chat/stream` | - |
@@ -186,9 +185,9 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | SEC-04 | P0 | Restrict tool execution to approved tools and arguments. | **DONE** | `allowlist + schemas` | - |
 | SEC-05 | P0 | Require confirmation before state-changing actions. | **DONE** | `confirmation token` | - |
 | SEC-06 | P0 | Redact or avoid logging PII where practical. | **DONE** | `no PII in logs, redaction tests` | - |
-| SEC-07 | P0 | Escalate high-risk or sensitive requests. | PARTIAL | `escalation CTA on every abstention` | no sensitive-intent routing |
+| SEC-07 | P0 | Escalate high-risk or sensitive requests. | **DONE** | `pre-retrieval routing, eval/reports/safety_*.json 13/13 escalated` | regex rules; a paraphrase can still slip past |
 | SEC-08 | P0 | Prevent system-prompt and credential disclosure. | **DONE** | `prompt/credential disclosure tests` | - |
-| SEC-09 | P1 | Add automated prompt-injection and safety tests. | **DONE** | `tests/safety` | - |
+| SEC-09 | P1 | Add automated prompt-injection and safety tests. | **DONE** | `eval/safety_eval.py (24 cases) + tests/test_sensitive.py (32 tests)` | - |
 | SEC-10 | P0 | *(v1.1)* Random canary token embedded in the system prompt; responses, logs, and traces are scan | **DONE** | `random canary per boot, scanned` | - |
 | SEC-11 | P0 | *(v1.1)* Output-side redaction of API-key-shaped strings (`sk-…`, `ghp_…`, 32+ hex) and email/ph | **DONE** | `app/core/redact.py + tests/test_redaction.py` | masked and reported |
 | SEC-12 | P0 | *(v1.1)* Auth: API keys stored hashed (argon2/bcrypt), compared in constant time, scoped (`chat` | PARTIAL | `sha256 hashes, constant-time compare, scopes` | not argon2/bcrypt |

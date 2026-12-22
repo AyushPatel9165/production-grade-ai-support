@@ -83,7 +83,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "ANS-11": (DONE, "gate config + reason codes", ""),
     "ANS-12": (DONE, "server-side authority in registry", ""),
     "ANS-13": (DONE, "temperature 0, eval profile", ""),
-    "ANS-14": (PARTIAL, "generic abstain + escalation CTA", "no sensitive-intent classifier"),
+    "ANS-14": (
+        DONE,
+        "app/core/sensitive.py routes 6 high-risk categories to the SAFETY path",
+        "rule-based, not a learned classifier",
+    ),
     "ANS-15": (DONE, "llm_max_output_tokens=350", ""),
     # --- 8.4 tools ---
     "ACT-01": (DONE, "create_support_ticket, tests/test_tools.py", ""),
@@ -171,9 +175,17 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "SEC-04": (DONE, "allowlist + schemas", ""),
     "SEC-05": (DONE, "confirmation token", ""),
     "SEC-06": (DONE, "no PII in logs, redaction tests", ""),
-    "SEC-07": (PARTIAL, "escalation CTA on every abstention", "no sensitive-intent routing"),
+    "SEC-07": (
+        DONE,
+        "pre-retrieval routing, eval/reports/safety_*.json 13/13 escalated",
+        "regex rules; a paraphrase can still slip past",
+    ),
     "SEC-08": (DONE, "prompt/credential disclosure tests", ""),
-    "SEC-09": (DONE, "tests/safety", ""),
+    "SEC-09": (
+        DONE,
+        "eval/safety_eval.py (24 cases) + tests/test_sensitive.py (32 tests)",
+        "",
+    ),
     "SEC-10": (DONE, "random canary per boot, scanned", ""),
     "SEC-11": (DONE, "app/core/redact.py + tests/test_redaction.py", "masked and reported"),
     "SEC-12": (PARTIAL, "sha256 hashes, constant-time compare, scopes", "not argon2/bcrypt"),

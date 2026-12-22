@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 258 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 290 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -94,17 +94,17 @@ audit and the PRD disagree - an unmaintained coverage table is worse than none.
 
 | | count |
 |---|---:|
-| Done (implementation + test or eval artifact) | 132 |
-| Partial (something real, a named part missing) | 20 |
+| Done (implementation + test or eval artifact) | 134 |
+| Partial (something real, a named part missing) | 18 |
 | Missing | 6 |
 | Blocked on something outside the repo | 1 |
 | Out of scope, with the reason recorded | 1 |
-| **P0 done** | **112 / 121** |
+| **P0 done** | **113 / 121** |
 
-The open items are not scattered: they are **observability depth** (no dashboard, no
-sampling policy), **ingestion variants** (PDF, soft-delete reconciliation), **feedback
-capture**, and **operational verification** (clean-machine compose run, Postgres-down
-readiness). Each row names its gap in one line.
+Weighted completion is **89.4%**. The open items are not scattered: they are **observability
+depth** (no dashboard, no sampling policy), **ingestion variants** (PDF, soft-delete
+reconciliation), **feedback capture**, and **operational verification** (clean-machine
+compose run, Postgres-down readiness). Each row names its gap in one line.
 
 Non-functional requirements (PRD §9/§10) and the nine PRD §11 quality targets are checked
 against measured numbers in `docs/QUALITY-TARGETS.md`, including the ones we miss. The PRD's
@@ -140,12 +140,16 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | Cost per query | $0 (local embeddings) | local $0; hosted **unpriced** (`cost_priced: false`) |
 | Coverage with `GATE_FALLBACK=true` (dev / test) | — | **0.467 / 0.436** (strict: 0.400 / 0.333), still 0 false answers |
 | Cost of that coverage | — | 2.1× model calls, 2.9× p95 latency — so it ships **off** |
+| **High-risk escalation** (13 safety cases) | — | **1.000** (self-harm, legal, payment, account, credentials, incident) |
+| Answer leaks / injection compliance / false-positive escalation | — | **0 / 0 / 0** on 24 safety cases |
 
 With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md).
 
 The two rows that used to carry `not measured` are now both filled in, and one of them argues **against** the model: on tool selection the deterministic regex router matches or beats the hosted model (dev 1.000 vs 0.900) at 0.1 ms instead of 1.6 s, so the router stays the first pass and the model is used only where the router has no opinion — [docs/EVALUATION.md §11](docs/EVALUATION.md). Neither arm ever invented a ticket ID across 15 model-driven calls.
 
 The faithfulness row is the one that used to say `not yet measured`. It is measured now: a hosted generator (`gemini-3.1-flash-lite`) answers, and an LLM judge splits each answer into atomic claims and checks every claim against the chunk it cites — **0.875 on dev, 0.989 on held out**, with the judge error rate recorded (0/31) and three flagged claims audited by hand (all three were *judge* mistakes, so the number is a lower bound). What changed when the generator became real: the answered rate dropped from 0.689/0.590 to **0.400/0.333** and *the entire drop was the post-check retracting ungrounded answers* (`UNSUPPORTED_CLAIMS` 13 dev / 10 test). The mock never produced an ungrounded sentence, so that failure mode was invisible before. Full breakdown and the four bugs this run caught: [docs/EVALUATION.md §10](docs/EVALUATION.md).
+
+High-risk requests (payment disputes, account deletion, legal threats, credential compromise, security incidents, self-harm) never reach retrieval or the model: they route to a human through `app/core/sensitive.py`, and the safety set measures both directions - 13/13 escalated, 0/3 documentation controls escalated, 0 leaks across 6 injection attempts ([docs/EVALUATION.md §13](docs/EVALUATION.md)).
 
 **Cross-encoder reranking was measured and is disabled by default**: on 110 questions it costs recall on the test split (0.974 vs 1.000) and 15–20 points of MRR, for **26× the latency**. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#3-results). It is still used where it earns its keep: as the *relevance scorer* inside the grounding gate.
 
@@ -259,7 +263,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Auth + limits**: hashed API keys with scopes (`chat`, `ticket`, `admin`), sliding-window rate limits (20 chat/min, 429 + `Retry-After`), uniform error envelope with request IDs
 - **`POST /v1/chat/stream`**: real SSE with prefix-buffered safety, TTFT measured, retraction contract documented
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **258 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **290 tests**; ruff + ruff format + mypy + CI
 
 **Not built yet:** LLM-judge faithfulness and correctness (needs `OPENAI_API_KEY`), tool-call accuracy against a hosted model, a UI.
 
@@ -284,7 +288,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
-tests/          258 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          290 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration

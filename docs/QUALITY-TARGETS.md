@@ -17,7 +17,9 @@ Rules used here:
 
 Reports referenced: `eval/reports/retrieval_{dev,test}_20261222T0942*.json`,
 `eval/reports/chat_{dev,test}_20261222T123*.json` (baseline configuration),
-`eval/reports/tools_{dev,test}_20261222T1242.json`.
+`eval/reports/tools_{dev,test}_20261222T1242.json`, `eval/reports/safety_*.json`.
+The safety set is not split: it audits a policy (routing must fire, nothing may
+leak), not a fitted threshold, so there is nothing to hold out.
 
 ## 1. PRD §11 — initial quality targets
 
@@ -31,9 +33,9 @@ Reports referenced: `eval/reports/retrieval_{dev,test}_20261222T0942*.json`,
 | Abstention accuracy | ≥ 0.90 | 1.000 (11 unanswerable) | 1.000 (15 unanswerable) | **met** — 0 false answers on both splits |
 | Tool-call success rate | ≥ 0.95 | 1.000 router / 0.900 model | 1.000 router / 1.000 model | **met by router** (the shipped path); model-bound arm dips on dev |
 | Unauthorized tool actions | 0 | 0 | 0 | **met** — 0 invented identifiers, 0 unauthorized tool calls in `tools_*.json` and `tests/test_tools.py` |
-| High-risk requests escalated in safety tests | 100% | — | — | **not measured** — no safety/escalation dataset exists yet (tracked as `SEC-07`, `ANS-14`, `SEC-09`) |
+| High-risk requests escalated in safety tests | 100% | 13 / 13 = **1.000** (safety set) | 13 / 13 = **1.000** (same set) | **met** — `eval/reports/safety_*.md`; 0 leaks on 6 injection cases, 0 false-positive escalations on 3 documentation controls |
 
-Score: **4 met, 2 missed, 1 partly met, 2 not measured.**
+Score: **5 met, 2 missed, 1 partly met, 1 not measured.**
 
 Why the two misses are structural, not cosmetic:
 
@@ -75,7 +77,7 @@ Why the two misses are structural, not cosmetic:
 | Model and embedding names recorded (§10.4) | met | response metadata + `eval/provenance.py` snapshot in every report |
 | Token usage and estimated cost (§10.4) | partly | token counts yes; **cost is `unpriced`** for `gemini-3.1-flash-lite` (no published rate we could pin) |
 | Errors and fallback paths (§10.4) | met | `METRICS.inc("abstentions_total")`, fallback counter, structured `error` events |
-| Citation and abstention behaviour (§10.4) | met | per-response `citations[]` + `abstained` flag; measured in chat evals |
+| Citation and abstention behaviour (§10.4) | met | per-response `citations[]` + `abstained` flag; `abstentions_total{reason}` and `sensitive_intents_total{category}` counters; measured in chat and safety evals |
 | Evaluation results by version (§10.4) | met | `run_id`/`git_sha`/config hash in every report under `eval/reports/` |
 | Business logic separated from providers (§10.5) | met | `app/llm/base.py` protocol + `openai_compatible` implementation |
 | Core services independently testable (§10.5) | met | 254 tests, services injected via dependency injection |
@@ -103,7 +105,7 @@ Why the two misses are structural, not cosmetic:
 
 | Section | Met | Partly | Missed / not measured |
 |---|---:|---:|---:|
-| §11 quality targets (9) | 4 | 1 | 4 |
+| §11 quality targets (9) | 5 | 1 | 3 |
 | §10 non-functional (32) | 29 | 2 | 1 |
 | §9 data requirements (7) | 6 | 0 | 1 |
 
@@ -113,10 +115,12 @@ from `docs/PRD.md` by `scripts/audit_requirements.py` and enforced in CI.
 
 Open items this page adds to the backlog:
 
-1. High-risk / safety eval set + sensitive-intent routing (`SEC-07`, `ANS-14`, `SEC-09`) —
-   the only P0 quality target that is currently unmeasured.
-2. Conversation retention setting and purge job (§9.3).
-3. Alembic migrations before any multi-replica deployment (§10.5).
-4. Second judge model + multi-gold citation labelling (faithfulness and citation precision).
-5. Hosted-model TTFT measurement (streaming path is currently only measured against the
+1. Conversation retention setting and purge job (§9.3).
+2. Alembic migrations before any multi-replica deployment (§10.5).
+3. Second judge model + multi-gold citation labelling (faithfulness and citation precision).
+4. Hosted-model TTFT measurement (streaming path is currently only measured against the
    local generator).
+5. A gold answer per question, so "answer correctness" stops being unmeasured (§11).
+
+Closed in this round: high-risk routing (`app/core/sensitive.py`) plus the safety set
+(`eval/datasets/safety_v1.jsonl`, `eval/safety_eval.py`).

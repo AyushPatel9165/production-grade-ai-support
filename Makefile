@@ -2,7 +2,7 @@
 PY ?= python3
 PIP ?= $(PY) -m pip
 
-.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-chat eval-chat-judge eval-chat-judge-test eval-tools eval-tools-model check clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
+.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-chat eval-chat-judge eval-chat-judge-test eval-tools eval-safety eval-tools-model check clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
@@ -70,6 +70,9 @@ eval-chat-judge-test:  ## held-out verification of the judged run - run once, lo
 eval-tools:  ## tool-choice accuracy: deterministic router only (no key needed)
 	$(PY) -m eval.tool_eval --split dev
 	$(PY) -m eval.tool_eval --split test
+
+eval-safety:  ## high-risk routing, injection resistance, false-positive control
+	$(PY) -m eval.safety_eval
 
 eval-tools-model:  ## same, plus the provider's own tool selection (needs a real key)
 	$(PY) -m eval.tool_eval --split dev --model
