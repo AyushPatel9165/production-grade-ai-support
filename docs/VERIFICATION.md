@@ -110,6 +110,14 @@ These are the same items the audit already reports as caveats; verification did 
 - **Cross-encoder reranking disabled** by default (26× latency, recall loss on held-out);
   enabled only as the gate's relevance scorer.
 
+## After the fix, on `main`
+
+Pushed as `7dd76e0` and confirmed by the same pipelines that gate every other number:
+
+- `ci` run **51148346516** (`7dd76e0`) — **success** (quality + docker + compose-smoke)
+- `eval-nightly` run **51149581251** (`7dd76e0`, dispatched to check the floors on this exact
+  tree) — **success**, all 11 gated metrics at or above floor
+
 ## Verdict
 
 The 160/160 audit holds on re-measurement. One real bug was found and fixed (`/v1/summary`
