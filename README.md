@@ -110,15 +110,23 @@ The last P0 to fall was `AC-16`, *"`docker compose up` on a clean machine reache
 in ≤ 10 minutes using only documented steps"*. It is now a CI job (`compose-smoke`) that clones
 the repo, fetches the corpus with the documented script, runs the documented `make docker-up`,
 waits for `/readyz` to report `ready`, sends one authenticated chat and requires an answer with
-citations - then fails the build above 600 s. **Measured on a clean GitHub runner: 163 seconds**
-(build, ingest of 662 chunks, Postgres+pgvector, first cited answer), CI run `51126006210`.
+citations - then fails the build above 600 s. **Measured on a clean GitHub runner: 163 s**
+(build, ingest of 662 chunks, Postgres+pgvector, first cited answer), then **133 s** on the next
+push - CI runs `51126006210` and `51129235718`, against a 600 s budget.
 
 Running that job was worth more than the tick it produced. It failed twice on defects nothing
 else could see: `docker-compose.yml` never passed `AUTH_API_KEYS` into the containers (a
 prod-shaped stack built an image that died in its own auth validator), and the Postgres backend
 could not create its schema at all - `str.format()` on a DDL containing a literal `'{}'::jsonb`
 raised `IndexError` before the first table. Both are fixed, and both are now guarded by tests
-that need no database: `tests/test_compose_config.py` and `tests/test_pg_ddl.py`. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
+that need no database: `tests/test_compose_config.py` and `tests/test_pg_ddl.py`.
+
+The nightly job earned its keep the same way. Its first three runs failed - an unfetched corpus,
+then hash embeddings (semantic-free by construction), then a gate with `GATE_MARGIN_MIN=0.25`
+and no reranker, which abstained on 100% of the dev split and would have reported a *perfect*
+abstention rate for a pipeline that answered nothing. It now runs the shipped configuration with
+real embeddings, and the floors reject a silent gate (`answered_rate_on_answerable ≥ 0.30`).
+Where a number looks good because nothing happened, the build is red. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
 measured gain, and the ablation below is what a gain would have to beat.
 
 Two numbers from the last pass are worth stating here because they change how the others
