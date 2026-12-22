@@ -3,10 +3,10 @@
   "docs_seen": 55,
   "docs_indexed": 55,
   "chunks_total": 662,
-  "chunks_added": 0,
-  "chunks_skipped": 662,
+  "chunks_added": 662,
+  "chunks_skipped": 0,
   "tokens_total": 90440,
-  "duration_ms": 231.134,
+  "duration_ms": 117149.969,
   "embed_model": "BAAI/bge-small-en-v1.5",
   "chunker_version": 1,
   "params": {
@@ -20,386 +20,386 @@
     {
       "doc_id": "fastapi-docs-en/advanced/additional-status-codes.md",
       "chunks": 3,
-      "added": 0,
-      "skipped": 3,
+      "added": 3,
+      "skipped": 0,
       "tokens": 449
     },
     {
       "doc_id": "fastapi-docs-en/advanced/behind-a-proxy.md",
       "chunks": 17,
-      "added": 0,
-      "skipped": 17,
+      "added": 17,
+      "skipped": 0,
       "tokens": 3330
     },
     {
       "doc_id": "fastapi-docs-en/advanced/custom-response.md",
       "chunks": 19,
-      "added": 0,
-      "skipped": 19,
+      "added": 19,
+      "skipped": 0,
       "tokens": 2456
     },
     {
       "doc_id": "fastapi-docs-en/advanced/dataclasses.md",
       "chunks": 6,
-      "added": 0,
-      "skipped": 6,
+      "added": 6,
+      "skipped": 0,
       "tokens": 883
     },
     {
       "doc_id": "fastapi-docs-en/advanced/lifespan.md",
       "chunks": 8,
-      "added": 0,
-      "skipped": 8,
+      "added": 8,
+      "skipped": 0,
       "tokens": 1062
     },
     {
       "doc_id": "fastapi-docs-en/advanced/middleware.md",
       "chunks": 7,
-      "added": 0,
-      "skipped": 7,
+      "added": 7,
+      "skipped": 0,
       "tokens": 870
     },
     {
       "doc_id": "fastapi-docs-en/advanced/opentelemetry.md",
       "chunks": 12,
-      "added": 0,
-      "skipped": 12,
+      "added": 12,
+      "skipped": 0,
       "tokens": 1800
     },
     {
       "doc_id": "fastapi-docs-en/advanced/request-body-limits.md",
       "chunks": 4,
-      "added": 0,
-      "skipped": 4,
+      "added": 4,
+      "skipped": 0,
       "tokens": 885
     },
     {
       "doc_id": "fastapi-docs-en/advanced/response-headers.md",
       "chunks": 3,
-      "added": 0,
-      "skipped": 3,
+      "added": 3,
+      "skipped": 0,
       "tokens": 454
     },
     {
       "doc_id": "fastapi-docs-en/advanced/settings.md",
       "chunks": 20,
-      "added": 0,
-      "skipped": 20,
+      "added": 20,
+      "skipped": 0,
       "tokens": 2603
     },
     {
       "doc_id": "fastapi-docs-en/advanced/stream-data.md",
       "chunks": 10,
-      "added": 0,
-      "skipped": 10,
+      "added": 10,
+      "skipped": 0,
       "tokens": 1218
     },
     {
       "doc_id": "fastapi-docs-en/advanced/sub-applications.md",
       "chunks": 7,
-      "added": 0,
-      "skipped": 7,
+      "added": 7,
+      "skipped": 0,
       "tokens": 558
     },
     {
       "doc_id": "fastapi-docs-en/advanced/templates.md",
       "chunks": 9,
-      "added": 0,
-      "skipped": 9,
+      "added": 9,
+      "skipped": 0,
       "tokens": 923
     },
     {
       "doc_id": "fastapi-docs-en/advanced/testing-dependencies.md",
       "chunks": 3,
-      "added": 0,
-      "skipped": 3,
+      "added": 3,
+      "skipped": 0,
       "tokens": 517
     },
     {
       "doc_id": "fastapi-docs-en/async.md",
       "chunks": 27,
-      "added": 0,
-      "skipped": 27,
+      "added": 27,
+      "skipped": 0,
       "tokens": 5373
     },
     {
       "doc_id": "fastapi-docs-en/deployment/concepts.md",
       "chunks": 29,
-      "added": 0,
-      "skipped": 29,
+      "added": 29,
+      "skipped": 0,
       "tokens": 4319
     },
     {
       "doc_id": "fastapi-docs-en/deployment/docker.md",
       "chunks": 39,
-      "added": 0,
-      "skipped": 39,
+      "added": 39,
+      "skipped": 0,
       "tokens": 6371
     },
     {
       "doc_id": "fastapi-docs-en/environment-variables.md",
       "chunks": 2,
-      "added": 0,
-      "skipped": 2,
+      "added": 2,
+      "skipped": 0,
       "tokens": 152
     },
     {
       "doc_id": "fastapi-docs-en/features.md",
       "chunks": 12,
-      "added": 0,
-      "skipped": 12,
+      "added": 12,
+      "skipped": 0,
       "tokens": 1798
     },
     {
       "doc_id": "fastapi-docs-en/how-to/conditional-openapi.md",
       "chunks": 3,
-      "added": 0,
-      "skipped": 3,
+      "added": 3,
+      "skipped": 0,
       "tokens": 520
     },
     {
       "doc_id": "fastapi-docs-en/how-to/custom-request-and-route.md",
       "chunks": 7,
-      "added": 0,
-      "skipped": 7,
+      "added": 7,
+      "skipped": 0,
       "tokens": 944
     },
     {
       "doc_id": "fastapi-docs-en/how-to/extending-openapi.md",
       "chunks": 10,
-      "added": 0,
-      "skipped": 10,
+      "added": 10,
+      "skipped": 0,
       "tokens": 801
     },
     {
       "doc_id": "fastapi-docs-en/how-to/general.md",
       "chunks": 11,
-      "added": 0,
-      "skipped": 11,
+      "added": 11,
+      "skipped": 0,
       "tokens": 377
     },
     {
       "doc_id": "fastapi-docs-en/how-to/graphql.md",
       "chunks": 5,
-      "added": 0,
-      "skipped": 5,
+      "added": 5,
+      "skipped": 0,
       "tokens": 485
     },
     {
       "doc_id": "fastapi-docs-en/how-to/migrate-from-pydantic-v1-to-pydantic-v2.md",
       "chunks": 9,
-      "added": 0,
-      "skipped": 9,
+      "added": 9,
+      "skipped": 0,
       "tokens": 1406
     },
     {
       "doc_id": "fastapi-docs-en/how-to/testing-database.md",
       "chunks": 1,
-      "added": 0,
-      "skipped": 1,
+      "added": 1,
+      "skipped": 0,
       "tokens": 49
     },
     {
       "doc_id": "fastapi-docs-en/index.md",
       "chunks": 29,
-      "added": 0,
-      "skipped": 29,
+      "added": 29,
+      "skipped": 0,
       "tokens": 3844
     },
     {
       "doc_id": "fastapi-docs-en/project-generation.md",
       "chunks": 2,
-      "added": 0,
-      "skipped": 2,
+      "added": 2,
+      "skipped": 0,
       "tokens": 349
     },
     {
       "doc_id": "fastapi-docs-en/python-types.md",
       "chunks": 18,
-      "added": 0,
-      "skipped": 18,
+      "added": 18,
+      "skipped": 0,
       "tokens": 2403
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/background-tasks.md",
       "chunks": 8,
-      "added": 0,
-      "skipped": 8,
+      "added": 8,
+      "skipped": 0,
       "tokens": 1071
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/bigger-applications.md",
       "chunks": 25,
-      "added": 0,
-      "skipped": 25,
+      "added": 25,
+      "skipped": 0,
       "tokens": 4519
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/body-nested-models.md",
       "chunks": 15,
-      "added": 0,
-      "skipped": 15,
+      "added": 15,
+      "skipped": 0,
       "tokens": 1448
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/body.md",
       "chunks": 11,
-      "added": 0,
-      "skipped": 11,
+      "added": 11,
+      "skipped": 0,
       "tokens": 1367
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/cors.md",
       "chunks": 9,
-      "added": 0,
-      "skipped": 9,
+      "added": 9,
+      "skipped": 0,
       "tokens": 1180
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/debugging.md",
       "chunks": 5,
-      "added": 0,
-      "skipped": 5,
+      "added": 5,
+      "skipped": 0,
       "tokens": 503
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/dependencies/index.md",
       "chunks": 14,
-      "added": 0,
-      "skipped": 14,
+      "added": 14,
+      "skipped": 0,
       "tokens": 2171
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/first-steps.md",
       "chunks": 26,
-      "added": 0,
-      "skipped": 26,
+      "added": 26,
+      "skipped": 0,
       "tokens": 2526
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/handling-errors.md",
       "chunks": 13,
-      "added": 0,
-      "skipped": 13,
+      "added": 13,
+      "skipped": 0,
       "tokens": 2021
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/metadata.md",
       "chunks": 11,
-      "added": 0,
-      "skipped": 11,
+      "added": 11,
+      "skipped": 0,
       "tokens": 1177
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/middleware.md",
       "chunks": 5,
-      "added": 0,
-      "skipped": 5,
+      "added": 5,
+      "skipped": 0,
       "tokens": 837
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/path-operation-configuration.md",
       "chunks": 9,
-      "added": 0,
-      "skipped": 9,
+      "added": 9,
+      "skipped": 0,
       "tokens": 765
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/path-params.md",
       "chunks": 20,
-      "added": 0,
-      "skipped": 20,
+      "added": 20,
+      "skipped": 0,
       "tokens": 1765
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/query-params-str-validations.md",
       "chunks": 25,
-      "added": 0,
-      "skipped": 25,
+      "added": 25,
+      "skipped": 0,
       "tokens": 3573
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/query-params.md",
       "chunks": 6,
-      "added": 0,
-      "skipped": 6,
+      "added": 6,
+      "skipped": 0,
       "tokens": 1097
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/request-files.md",
       "chunks": 12,
-      "added": 0,
-      "skipped": 12,
+      "added": 12,
+      "skipped": 0,
       "tokens": 1543
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/response-model.md",
       "chunks": 23,
-      "added": 0,
-      "skipped": 23,
+      "added": 23,
+      "skipped": 0,
       "tokens": 3469
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/response-status-code.md",
       "chunks": 4,
-      "added": 0,
-      "skipped": 4,
+      "added": 4,
+      "skipped": 0,
       "tokens": 851
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/security/first-steps.md",
       "chunks": 12,
-      "added": 0,
-      "skipped": 12,
+      "added": 12,
+      "skipped": 0,
       "tokens": 1973
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/security/index.md",
       "chunks": 9,
-      "added": 0,
-      "skipped": 9,
+      "added": 9,
+      "skipped": 0,
       "tokens": 1064
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/security/oauth2-jwt.md",
       "chunks": 14,
-      "added": 0,
-      "skipped": 14,
+      "added": 14,
+      "skipped": 0,
       "tokens": 2367
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/server-sent-events.md",
       "chunks": 10,
-      "added": 0,
-      "skipped": 10,
+      "added": 10,
+      "skipped": 0,
       "tokens": 948
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/sql-databases.md",
       "chunks": 27,
-      "added": 0,
-      "skipped": 27,
+      "added": 27,
+      "skipped": 0,
       "tokens": 3217
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/static-files.md",
       "chunks": 5,
-      "added": 0,
-      "skipped": 5,
+      "added": 5,
+      "skipped": 0,
       "tokens": 413
     },
     {
       "doc_id": "fastapi-docs-en/tutorial/testing.md",
       "chunks": 9,
-      "added": 0,
-      "skipped": 9,
+      "added": 9,
+      "skipped": 0,
       "tokens": 1174
     },
     {
       "doc_id": "fastapi-docs-en/virtual-environments.md",
       "chunks": 3,
-      "added": 0,
-      "skipped": 3,
+      "added": 3,
+      "skipped": 0,
       "tokens": 202
     }
   ]

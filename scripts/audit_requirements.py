@@ -310,7 +310,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
         "tracing is log-based, not an OTLP backend",
     ),
     "AC-15": (DONE, "README, ARCHITECTURE, DEPLOY, EVALUATION", ""),
-    "AC-16": (BLOCKED, "make docker-smoke", "no clean-machine run; CI docker job needs a token"),
+    "AC-16": (
+        DONE,
+        "CI compose-smoke: fresh clone -> working chat in 163 s (run 51126006210)",
+        "hash-free: real corpus + fastembed, mock generator",
+    ),
     "AC-17": (DONE, "mock profile runs suite and evals offline", ""),
     "AC-18": (DONE, "make eval / eval-chat / eval-tools", ""),
     "AC-19": (DONE, "safety suite: 0 unauthorised tools, 0 canary leaks", ""),

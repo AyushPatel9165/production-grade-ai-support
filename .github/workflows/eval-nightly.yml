@@ -57,6 +57,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      # The corpus is fetched, not committed (data/raw is git-ignored). Without this step the
+      # nightly job ingests nothing and every quality number is measured against an empty
+      # index - which is how the first scheduled run failed.
+      - name: Fetch the corpus
+        run: python scripts/fetch/fastapi_docs.py --manifest data/corpus.yaml --out data/raw
+
       - name: Ingest corpus
         run: pgais ingest --reset
 

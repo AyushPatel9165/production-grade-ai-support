@@ -13,20 +13,18 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 158 |
+| DONE | 159 |
 | PARTIAL | 0 |
 | MISSING | 0 |
-| BLOCKED | 1 |
+| BLOCKED | 0 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **98.8%** |
-| P0 done | 120 / 121 |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **99.4%** |
+| P0 done | 121 / 121 |
 | P1 done | 34 / 34 |
 
 ## Open P0 items
 
-| id | status | requirement | what is missing |
-|---|---|---|---|
-| AC-16 | BLOCKED | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes us | no clean-machine run; CI docker job needs a token |
+_None._
 
 ## Every requirement
 
@@ -47,7 +45,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | AC-13 | P0 | The application can run through a documented Docker setup. | **DONE** | `Dockerfile + compose + smoke target` | - |
 | AC-14 | P0 | Health checks, structured logs, and tracing are available. | **DONE** | `healthz/readyz + JSON logs + log-based spans (OBS-03)` | tracing is log-based, not an OTLP backend |
 | AC-15 | P0 | The repository includes setup, architecture, limitations, and deployment documentation. | **DONE** | `README, ARCHITECTURE, DEPLOY, EVALUATION` | - |
-| AC-16 | P0 | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes using only documen | BLOCKED | `make docker-smoke` | no clean-machine run; CI docker job needs a token |
+| AC-16 | P0 | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes using only documen | **DONE** | `CI compose-smoke: fresh clone -> working chat in 163 s (run 51126006210)` | hash-free: real corpus + fastembed, mock generator |
 | AC-17 | P0 | The `mock` LLM profile runs the full test suite and full eval pipeline offline (no API key requi | **DONE** | `mock profile runs suite and evals offline` | - |
 | AC-18 | P0 | A single command produces the eval report (Markdown + JSON) with baseline vs improved columns, f | **DONE** | `make eval / eval-chat / eval-tools` | - |
 | AC-19 | P0 | The safety suite reports **0** unauthorized tool executions and **0** canary leaks. | **DONE** | `safety suite: 0 unauthorised tools, 0 canary leaks` | - |

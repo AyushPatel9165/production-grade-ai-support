@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 389 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 401 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -94,22 +94,31 @@ audit and the PRD disagree - an unmaintained coverage table is worse than none.
 
 | | count |
 |---|---:|
-| Done (implementation + test or eval artifact) | 158 |
+| Done (implementation + test or eval artifact) | **159** |
 | Partial (something real, a named part missing) | 0 |
 | Missing | 0 |
-| Blocked on something outside the repo | 1 |
+| Blocked on something outside the repo | 0 |
 | Out of scope, with the reason recorded | 1 |
-| **P0 done** | **120 / 121** |
+| **P0 done** | **121 / 121** |
 | **P1 done** | **34 / 34** |
 
-Weighted completion is **98.8%**. Exactly one P0 was open at the time of writing: `AC-16`
-(`docker compose up` on a clean machine in under ten minutes). It is now a CI job
-(`compose-smoke` in `.github/workflows/ci.yml`) that fetches the corpus, runs the documented
-`make docker-up`, waits for `/readyz` to report `ready`, sends one authenticated chat, and
-fails the build above 600 s - so "under ten minutes" is measured on every push rather than
-asserted here. Writing that job immediately found a real bug: the compose file never passed
-`AUTH_API_KEYS` into the containers, so a prod-shaped `docker compose up` build a container
-that died in the auth validator. Fixed, with `tests/test_compose_config.py` guarding it. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
+Weighted completion is **99.4%**: every P0 is done, and the remaining 0.6% is one requirement
+that is `OUT_OF_SCOPE` on purpose (`RET-12`, multi-query expansion - conditional on a measured
+gain the ablation does not show).
+
+The last P0 to fall was `AC-16`, *"`docker compose up` on a clean machine reaches a working chat
+in ≤ 10 minutes using only documented steps"*. It is now a CI job (`compose-smoke`) that clones
+the repo, fetches the corpus with the documented script, runs the documented `make docker-up`,
+waits for `/readyz` to report `ready`, sends one authenticated chat and requires an answer with
+citations - then fails the build above 600 s. **Measured on a clean GitHub runner: 163 seconds**
+(build, ingest of 662 chunks, Postgres+pgvector, first cited answer), CI run `51126006210`.
+
+Running that job was worth more than the tick it produced. It failed twice on defects nothing
+else could see: `docker-compose.yml` never passed `AUTH_API_KEYS` into the containers (a
+prod-shaped stack built an image that died in its own auth validator), and the Postgres backend
+could not create its schema at all - `str.format()` on a DDL containing a literal `'{}'::jsonb`
+raised `IndexError` before the first table. Both are fixed, and both are now guarded by tests
+that need no database: `tests/test_compose_config.py` and `tests/test_pg_ddl.py`. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
 measured gain, and the ablation below is what a gain would have to beat.
 
 Two numbers from the last pass are worth stating here because they change how the others
@@ -284,7 +293,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Feedback capture** (`CHAT-05`): `POST /v1/feedback` stores `-1/0/1` + a reason code against the `request_id` of a specific answer, upserts on a re-vote, redacts free text before storage, and the console shows the thumbs row under the telemetry strip
 - **Operational surface added in the last pass**: `Idempotency-Key` on `POST /v1/chat` (replay, 409 on reuse with a different body), `GET /v1/ops/audit` (every tool call with arguments stored as a sha256), `POST /v1/summary` (deterministic handoff summary, no model call), `GET|POST /v1/admin/documents` + `retire`/`restore`, and JSON-log spans (`trace_id`/`span_id`/`duration_ms`) behind `span_total`/`span_ms`
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **389 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **401 tests**; ruff + ruff format + mypy + CI
 
 **Deliberately not built:** answer correctness (reference-answer grading) - it needs a second labelled dataset, and a judge grading its own model's answers is not evidence; multi-query expansion (`RET-12`) - conditional on a measured gain that the chunk/k ablation below does not show; a public demo URL - `AC-16` needs a Docker daemon this environment does not have.
 
@@ -309,7 +318,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, architect one-pager, screens/
-tests/          389 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          401 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration
