@@ -26,12 +26,26 @@ PAGES = {"index.html": "/", "chat.html": "/chat", "explorer.html": "/explorer"}
 ASSETS = ["base.css", "app.js"]
 
 
-@pytest.fixture(scope="module")
-def client():
+@pytest.fixture()
+def client(tmp_path, monkeypatch) -> TestClient:
+    """Same hermetic setup as the API tests: hash embedder, no model download.
+
+    Building the app with the default `fastembed` embedder is what made CI red:
+    the runtime extra is not installed in the test job, so startup raised
+    ModuleNotFoundError for anyone who ran the real app instead of a stub.
+    """
+    monkeypatch.setenv("STORE_BACKEND", "sqlite")
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "ui.db"))
+    monkeypatch.setenv("EMBEDDING_BACKEND", "hash")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    from app.config import get_settings
+
+    get_settings.cache_clear()
     from app.api.main import app
 
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app) as test_client:
+        yield test_client
+    get_settings.cache_clear()
 
 
 # --------------------------------------------------------------------- serving
