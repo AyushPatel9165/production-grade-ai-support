@@ -31,6 +31,18 @@ def _normalise_dsn(dsn: str) -> str:
     return _DSN_DRIVER.sub(r"\1://", dsn)
 
 
+def render_ddl(dim: int) -> str:
+    """Render the schema for a given embedding dimension.
+
+    Deliberately a token replace, not `str.format()`: the DDL contains a literal JSON default
+    (`'{}'::jsonb`), and `format()` reads that as positional field 0. The result was an
+    `IndexError` at startup for *every* Postgres deployment - invisible to the sqlite-backed
+    test suite and to `docker build`, and found the first time `docker compose up` actually ran
+    (AC-16). `tests/test_pg_ddl.py` now renders the DDL without a database.
+    """
+    return _DDL.replace("__DIM__", str(int(dim)))
+
+
 _DDL = """
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE IF NOT EXISTS documents (
@@ -58,7 +70,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     content_hash    TEXT NOT NULL,
     embedding_model TEXT NOT NULL,
     chunker_version INTEGER NOT NULL DEFAULT 1,
-    embedding       vector({dim}) NOT NULL,
+    embedding       vector(__DIM__) NOT NULL,
     is_current      BOOLEAN NOT NULL DEFAULT true,
     retired_at      TIMESTAMPTZ,
     tsv             tsvector GENERATED ALWAYS AS (
@@ -160,7 +172,7 @@ class PgStore:
         self.dim = dim
         self._conn = psycopg.connect(dsn, autocommit=True)
         with self._conn.cursor() as cur:
-            cur.execute(_DDL.format(dim=int(dim)))
+            cur.execute(render_ddl(dim))
             # Same reasoning as the SQLite backend: CREATE TABLE IF NOT EXISTS leaves an old
             # table alone, so the flag is added explicitly for indexes built before KB-15.
             for table in ("documents", "chunks"):
@@ -446,6 +458,8 @@ class PgStore:
                 (feedback_id, request_id, principal, rating, reason_code, free_text),
             )
             row = cur.fetchone()
+        if row is None:  # pragma: no cover - RETURNING always yields a row
+            raise RuntimeError("feedback upsert returned no row")
         return {
             "feedback_id": str(row[0]),
             "request_id": str(row[1]),

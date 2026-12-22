@@ -55,3 +55,24 @@ def test_compose_documents_the_documented_smoke_path() -> None:
     assert re.search(r"docker compose up -d app", makefile)
     env_example = Path(".env.example").read_text(encoding="utf-8")
     assert "AUTH_API_KEYS=" in env_example
+
+
+def test_the_corpus_is_bind_mounted_not_hidden_in_an_empty_volume() -> None:
+    """A named volume starts empty: the ingester saw no documents and the stack never got ready."""
+    compose = _compose()
+    for service in ("app", "ingest"):
+        mounts = compose["services"][service]["volumes"]
+        assert any("./data/raw" in mount for mount in mounts), f"{service} does not see data/raw"
+    assert "rawsrc" not in (compose.get("volumes") or {})
+
+    mounts = compose["services"]["app"]["volumes"]
+    raw = next(mount for mount in mounts if "./data/raw" in mount)
+    assert raw.endswith(":ro"), "the API has no reason to write the corpus"
+
+
+def test_make_docker_up_fetches_the_corpus_first() -> None:
+    """AC-16 is about documented steps - make has to enforce their order, not a reader."""
+    makefile = Path("Makefile").read_text(encoding="utf-8")
+    block = makefile.split("docker-up:")[1].split("\n\n")[0]
+    assert "data/raw/fastapi-docs-en" in block
+    assert "fetch" in block

@@ -81,7 +81,8 @@ eval-tools-model:  ## same, plus the provider's own tool selection (needs a real
 docker-build:  ## build the production image
 	docker build -t pgais:local .
 
-docker-up:  ## db + redis, ingest once, then the API (production-shaped)
+docker-up:  ## db + redis, ingest once, then the API (production-shaped, fetches first)
+	@test -d data/raw/fastapi-docs-en || $(MAKE) fetch
 	docker compose --profile init up -d --build
 	docker compose --profile init run --rm ingest
 	docker compose up -d app
