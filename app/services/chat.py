@@ -13,6 +13,7 @@ never a confident answer built from nothing.
 
 from __future__ import annotations
 
+import logging
 import secrets
 import time
 import uuid
@@ -505,6 +506,11 @@ class ChatService:
         # Abstentions are the metric that matters most for this product (OBS-08): the rate
         # by reason tells an operator whether the corpus, the gate or the model regressed.
         METRICS.inc("abstentions_total", {"reason": str(reason)})
+        # OBS-10: an abstention is the signal this product is judged on, so it is logged on
+        # every occurrence - log sampling must never thin these out.
+        logging.getLogger("app.services.chat").info(
+            "abstention", extra={"reason": str(reason), "session_id": response.session_id}
+        )
         response.citations = []
         response.confidence = {"level": "low", "reason": reason}
         if decision is not None:

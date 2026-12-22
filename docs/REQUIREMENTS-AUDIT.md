@@ -13,13 +13,13 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 137 |
+| DONE | 138 |
 | PARTIAL | 18 |
-| MISSING | 3 |
+| MISSING | 2 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **91.2%** |
-| P0 done | 113 / 121 |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **91.9%** |
+| P0 done | 114 / 121 |
 | P1 done | 23 / 34 |
 
 ## Open P0 items
@@ -29,7 +29,6 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | EVAL-14 | PARTIAL | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sa | no labelled calibration sample |
 | OBS-03 | PARTIAL | Trace retrieval, generation, and tool execution. | no spans in the log stream |
 | OBS-08 | PARTIAL | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage | no retrieval-stage or tool counters |
-| OBS-10 | MISSING | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable  | no sampling policy |
 | SEC-12 | PARTIAL | *(v1.1)* Auth: API keys stored hashed (argon2/bcrypt), compared in constant time | not argon2/bcrypt |
 | AC-14 | PARTIAL | Health checks, structured logs, and tracing are available. | no tracing backend |
 | AC-16 | BLOCKED | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes us | no clean-machine run; CI docker job needs a token |
@@ -159,7 +158,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | OBS-07 | P0 | *(v1.1)* Logs are JSON lines with a fixed field schema (§15.2); one log line per request plus on | **DONE** | `fixed schema: ts, level, event, logger, request_id` | tests/test_observability.py |
 | OBS-08 | P0 | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage latency, absten | PARTIAL | `requests, latency, abstentions by reason` | no retrieval-stage or tool counters |
 | OBS-09 | P1 | *(v1.1)* `/metrics` Prometheus endpoint; Langfuse tracing optional via adapter (never required t | **DONE** | `GET /metrics (Prometheus text)` | process-local, no scrape config |
-| OBS-10 | P0 | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable sampling for suc | **MISSING** | `-` | no sampling policy |
+| OBS-10 | P0 | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable sampling for suc | **DONE** | `LOG_SAMPLER + LOG_SAMPLE_RATE, errors and abstentions never sampled, tests/test_log_sampling.py` | - |
 | OD-01 | P0 | Exact corpus: which 25–60 docs and licence confirmation | **DONE** | `data/corpus.yaml` | FastAPI docs subset, MIT |
 | OD-02 | P1 | Hosted vs local embeddings for the final reported numbers | **DONE** | `local bge-small for reported numbers` | - |
 | OD-03 | P3 | Second-annotator availability for judge calibration | PARTIAL | `single annotator` | no second annotator for judge calibration |

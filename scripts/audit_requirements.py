@@ -179,7 +179,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
         "no retrieval-stage or tool counters",
     ),
     "OBS-09": (DONE, "GET /metrics (Prometheus text)", "process-local, no scrape config"),
-    "OBS-10": (MISSING, "-", "no sampling policy"),
+    "OBS-10": (
+        DONE,
+        "LOG_SAMPLER + LOG_SAMPLE_RATE, errors and abstentions never sampled, tests/test_log_sampling.py",
+        "",
+    ),
     # --- 8.9 safety & security ---
     "SEC-01": (DONE, ".gitignore/.dockerignore + 23 hygiene tests", "gitleaks clean in CI"),
     "SEC-02": (DONE, "untrusted-context framing", ""),

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "test", "prod"] = "dev"
     app_version: str = "0.3.0"
     log_level: str = "INFO"
+    # OBS-10: successful requests may be sampled; errors and abstentions never are.
+    log_sample_rate: float = Field(default=1.0, ge=0.0, le=1.0)
     seed: int = 42
 
     # --- storage ---

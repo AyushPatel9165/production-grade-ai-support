@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import sys
 import time
 from contextvars import ContextVar
@@ -125,5 +126,39 @@ class Metrics:
                 lines.append(f"{name}_ms_avg {round(total / count, 3)}")
         return "\n".join(lines) + "\n"
 
+
+class Sampler:
+    """Log sampling that never samples the interesting failures (OBS-10).
+
+    The rule from the PRD: every error and every abstention is retained, and only successful
+    traffic is thinned. Sampling is the difference between an affordable log bill and no logs
+    at all, but it is also how a rare 500 disappears from the evidence - so the decision is
+    made per-record, by outcome, and never applied to metrics (counters are always exact).
+    """
+
+    #: statuses that are always logged, whatever the rate says
+    ALWAYS = frozenset({400, 401, 403, 404, 408, 413, 422, 429, 500, 502, 503, 504})
+
+    def __init__(self, rate: float = 1.0, seed: int | None = None) -> None:
+        self.rate = min(max(float(rate), 0.0), 1.0)
+        # Log sampling is a cost decision, not a security one - a CSPRNG would only
+        # make the sampling non-reproducible in tests.
+        self._rng = random.Random(seed)  # noqa: S311
+
+    def should_log(self, status: int | None = None) -> bool:
+        if status is not None and status >= 400:
+            return True
+        if self.rate >= 1.0:
+            return True
+        if self.rate <= 0.0:
+            return False
+        return self._rng.random() < self.rate
+
+    def describe(self) -> dict[str, object]:
+        return {"rate": self.rate, "always": sorted(self.ALWAYS)}
+
+
+#: Process-wide sampler; `configure_logging` is not the owner of this policy, the app is.
+LOG_SAMPLER = Sampler()
 
 METRICS = Metrics()

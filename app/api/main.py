@@ -34,6 +34,7 @@ from app.api.schemas import (
 from app.api.security import Authenticator, Principal, RateLimiter, require_scope
 from app.config import get_settings
 from app.core.observability import (
+    LOG_SAMPLER,
     METRICS,
     REQUEST_ID,
     configure_logging,
@@ -116,6 +117,14 @@ async def lifespan(app: FastAPI):
         "llm": llm,
         "service": service,
     }
+    # OBS-10: the sampling policy is configuration, and it is announced at startup so an
+    # operator reading the logs knows whether they are seeing all of them.
+    LOG_SAMPLER.rate = float(settings.log_sample_rate)
+    if LOG_SAMPLER.rate < 1.0:
+        logger.info(
+            "log sampling active rate=%.2f (errors and abstentions are always retained)",
+            LOG_SAMPLER.rate,
+        )
     app.state.auth = Authenticator(str(settings.auth_api_keys), str(settings.app_env))
     app.state.limiter = RateLimiter()
     logger.info(
@@ -200,16 +209,19 @@ async def request_context(request: Request, call_next):
     response.headers["X-Request-ID"] = request_id
     route = request.url.path
     METRICS.inc("http_requests_total", {"route": route, "status": str(response.status_code)})
-    logger.info(
-        "http_request",
-        extra={
-            "route": route,
-            "method": request.method,
-            "status": response.status_code,
-            "latency_ms": round(elapsed_ms, 2),
-            "request_id": request_id,
-        },
-    )
+    # OBS-10: the counters above are exact for every request; only the log line is sampled,
+    # and never for a 4xx/5xx - the one request you need at 3am is the one that failed.
+    if LOG_SAMPLER.should_log(response.status_code):
+        logger.info(
+            "http_request",
+            extra={
+                "route": route,
+                "method": request.method,
+                "status": response.status_code,
+                "latency_ms": round(elapsed_ms, 2),
+                "request_id": request_id,
+            },
+        )
     return response
 
 
