@@ -88,6 +88,14 @@ def store(settings: Settings):
 
 
 @pytest.fixture()
+def retriever(settings: Settings, store):
+    from app.embed.base import HashEmbedder
+    from app.retrieval import Retriever
+
+    return Retriever(settings, store, HashEmbedder(settings.embedding_dim))
+
+
+@pytest.fixture()
 def chat(settings: Settings, store):
     """ChatService wired to the fixture index with the deterministic mock LLM."""
     from app.core.gate import GroundingGate

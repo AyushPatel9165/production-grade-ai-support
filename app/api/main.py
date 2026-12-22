@@ -17,7 +17,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -31,7 +31,13 @@ from app.api.schemas import (
 )
 from app.api.security import Authenticator, Principal, RateLimiter, require_scope
 from app.config import get_settings
+from app.core.observability import (
+    METRICS,
+    REQUEST_ID,
+    configure_logging,
+)
 
+configure_logging(get_settings().log_level)
 logger = logging.getLogger(__name__)
 
 
@@ -179,15 +185,28 @@ def _status_code(code: int) -> str:
 async def request_context(request: Request, call_next):
     request_id = f"req_{uuid.uuid4().hex[:12]}"
     request.state.request_id = request_id
+    # The id travels in a context var so a log written deep inside retrieval still belongs
+    # to this request without threading the id through every signature (OBS-02, OBS-07).
+    token = REQUEST_ID.set(request_id)
     started = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    finally:
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        METRICS.observe("http_request_ms", elapsed_ms)
+        REQUEST_ID.reset(token)
     response.headers["X-Request-ID"] = request_id
+    route = request.url.path
+    METRICS.inc("http_requests_total", {"route": route, "status": str(response.status_code)})
     logger.info(
-        "request route=%s status=%s latency_ms=%.1f request_id=%s",
-        request.url.path,
-        response.status_code,
-        (time.perf_counter() - started) * 1000,
-        request_id,
+        "http_request",
+        extra={
+            "route": route,
+            "method": request.method,
+            "status": response.status_code,
+            "latency_ms": round(elapsed_ms, 2),
+            "request_id": request_id,
+        },
     )
     return response
 
@@ -213,6 +232,12 @@ def chat_page() -> FileResponse:
 @app.get("/explorer", include_in_schema=False)
 def explorer_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "explorer.html", media_type="text/html")
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics_endpoint() -> Response:
+    """Prometheus text format (OBS-09). Process-local on purpose - see observability.py."""
+    return Response(content=METRICS.render(), media_type="text/plain; version=0.0.4")
 
 
 @app.get("/v1", tags=["ops"])
@@ -382,6 +407,7 @@ def chat(
         prompt_version=result.prompt_version,
         model=result.model,
         retrieval_mode=result.retrieval_mode,
+        redactions=result.redactions,
     )
 
 

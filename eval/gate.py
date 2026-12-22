@@ -28,6 +28,7 @@ from pathlib import Path
 
 from eval.dataset import load_dataset
 from eval.metrics import mean
+from eval.provenance import provenance
 
 REPORTS = Path("eval/reports")
 SIGNALS_DIR = REPORTS  # one signals file per split: gate_signals_<split>.json
@@ -194,6 +195,12 @@ def _write_markdown(payload: dict[str, object], path: Path) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _get_settings() -> object:
+    from app.config import get_settings
+
+    return get_settings()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Calibrate the grounding gate")
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
@@ -227,9 +234,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         rows = json.loads(signals_path.read_text(encoding="utf-8"))["rows"]
         comparison = compare_candidates(rows)
+        settings = _get_settings()
         payload = {
             "split": args.split,
             "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "provenance": provenance(settings),
             "n_questions": len(rows),
             "selection": "highest 5th percentile of bootstrap balanced accuracy on this split",
             "candidates": comparison,
@@ -299,6 +308,7 @@ def main(argv: list[str] | None = None) -> int:
         "split": args.split,
         "dataset": args.dataset,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "provenance": provenance(_get_settings()),
         "n_questions": len(rows),
         "n_answerable": sum(1 for r in rows if r["answerable"]),
         "n_unanswerable": sum(1 for r in rows if not r["answerable"]),

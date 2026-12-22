@@ -25,6 +25,7 @@ from pathlib import Path
 from eval.dataset import load_dataset
 from eval.judge import JUDGE_PROMPT_VERSION
 from eval.metrics import mean, percentile
+from eval.provenance import provenance
 
 REPORTS = Path("eval/reports")
 
@@ -228,6 +229,7 @@ def run_split(
         "split": split,
         "dataset": dataset_name,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "provenance": provenance(settings, dataset=dataset_name),
         "provider": llm.name,
         "model": llm.model,
         "prompt_version": settings.prompt_version,

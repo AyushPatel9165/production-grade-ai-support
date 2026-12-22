@@ -22,8 +22,10 @@ from typing import Any
 
 from app.core.citations import Citation, build_citations
 from app.core.gate import GroundingGate, abstain_message, is_model_refusal
+from app.core.observability import METRICS
 from app.core.postcheck import check as postcheck
 from app.core.prompting import load_template, render
+from app.core.redact import redact, redact_text
 from app.core.text import estimate_tokens
 from app.core.tools import router as tool_router
 from app.core.tools.registry import TOOL_SPECS, ToolExecutor, ToolOutcome
@@ -63,6 +65,9 @@ class ChatResponse:
     model: str = ""
     retrieval_mode: str = ""
     documents: list[dict[str, object]] = field(default_factory=list)
+    # Which credential-shaped patterns were masked on the way out (SEC-11). Empty = nothing
+    # was masked, which is the normal case and is reported explicitly so a client can tell.
+    redactions: list[str] = field(default_factory=list)
 
 
 class ChatService:
@@ -246,7 +251,7 @@ class ChatService:
                         yield {"event": "tool_result", "tool_result": terminal.tool_result}
                     yield {
                         "event": "delta",
-                        "text": terminal.answer,
+                        "text": redact_text(terminal.answer),
                     }
                     yield self._done_event(terminal, started, retracted=False)
                     return
@@ -301,7 +306,7 @@ class ChatService:
             for delta in self.llm.stream(request, prompt):
                 chunks.append(delta)
                 if flushed:
-                    yield {"event": "delta", "text": delta}
+                    yield {"event": "delta", "text": redact_text(delta)}
                     continue
                 held.append(delta)
                 window = "".join(held)
@@ -310,7 +315,7 @@ class ChatService:
                 if ttft_ms is None:
                     ttft_ms = round((time.perf_counter() - started) * 1000, 2)
                 flushed = True
-                yield {"event": "delta", "text": window}
+                yield {"event": "delta", "text": redact_text(window)}
                 held = []
         except Exception as exc:  # upstream failure degrades, never fabricates
             response.degraded = True
@@ -380,11 +385,13 @@ class ChatService:
         ttft_ms: float | None = None,
     ) -> dict[str, object]:
         """Final event: the authoritative text, regardless of what was streamed."""
+        safe = self._redact_response(response)
         return {
             "event": "done",
-            "request_id": response.request_id,
-            "session_id": response.session_id,
-            "answer": response.answer,
+            "request_id": safe.request_id,
+            "session_id": safe.session_id,
+            "answer": safe.answer,
+            "redactions": safe.redactions,
             "abstained": response.abstained,
             "abstain_reason": response.abstain_reason,
             "citations": [
@@ -456,6 +463,9 @@ class ChatService:
         response.answer = abstain_message(reason)  # type: ignore[arg-type]
         response.abstained = True
         response.abstain_reason = reason
+        # Abstentions are the metric that matters most for this product (OBS-08): the rate
+        # by reason tells an operator whether the corpus, the gate or the model regressed.
+        METRICS.inc("abstentions_total", {"reason": str(reason)})
         response.citations = []
         response.confidence = {"level": "low", "reason": reason}
         if decision is not None:
@@ -476,6 +486,30 @@ class ChatService:
 
     # ------------------------------------------------------------------ main
     def handle(
+        self,
+        principal: str,
+        session_id: str | None,
+        message: str | None,
+        confirmation_token: str | None = None,
+    ) -> ChatResponse:
+        """Every non-streaming turn leaves through here, so redaction cannot be forgotten.
+
+        Output-side redaction (SEC-11) is applied at the single choke point rather than at
+        each of the dozen `return response` sites - the way to make a safety control
+        reliable is to give it one place to live.
+        """
+        return self._redact_response(
+            self._handle(principal, session_id, message, confirmation_token)
+        )
+
+    def _redact_response(self, response: ChatResponse) -> ChatResponse:
+        result = redact(response.answer or "")
+        if result.changed:
+            response.answer = result.text
+            response.redactions = result.kinds
+        return response
+
+    def _handle(
         self,
         principal: str,
         session_id: str | None,

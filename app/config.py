@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     rerank_top_n: int = Field(default=10, ge=1, le=200)
     context_top_k: int = Field(default=5, ge=1, le=50)
     max_chunks_per_doc: int = Field(default=3, ge=1)
+    # Per-process retrieval cache (RET-07). The key carries the index signature, so an
+    # ingest invalidates it instead of serving chunks from a document that no longer exists.
+    retrieval_cache: bool = True
+    retrieval_cache_size: int = Field(default=256, ge=0)
     max_context_chars: int = Field(default=6000, ge=500)
 
     # --- generation / gate (Phase 2) ---

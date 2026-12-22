@@ -53,6 +53,8 @@ class ChatResponseBody(BaseModel):
     prompt_version: str
     model: str
     retrieval_mode: str
+    # Masked credential-shaped strings, if any (SEC-11). Empty is the normal case.
+    redactions: list[str] = []
 
 
 class TicketOut(BaseModel):

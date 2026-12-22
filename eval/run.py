@@ -20,6 +20,7 @@ from pathlib import Path
 
 from eval.dataset import load_dataset
 from eval.metrics import bootstrap_ci, mean, mrr_at_k, ndcg_at_k, percentile, recall_at_k
+from eval.provenance import provenance
 
 REPORTS = Path("eval/reports")
 MODES = ("dense", "hybrid", "hybrid_rerank")
@@ -195,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     report = {
         "run_id": run_id,
         "created_at": started.isoformat(timespec="seconds"),
+        "provenance": provenance(settings, dataset=args.dataset),
         "split": args.split,
         "counts": {
             "questions": len(questions),

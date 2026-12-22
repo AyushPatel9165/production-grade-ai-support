@@ -35,6 +35,7 @@ from time import perf_counter
 from typing import Any
 
 from eval.metrics import mean, percentile
+from eval.provenance import provenance
 
 DATASETS = Path("eval/datasets")
 REPORTS = Path("eval/reports")
@@ -176,6 +177,13 @@ def run_model(cases: list[Case]) -> list[dict[str, object]]:
     return rows
 
 
+def _settings_for_provenance() -> object:
+    """Provenance is cheap and read-only: build it from the same settings the run used."""
+    from app.config import get_settings
+
+    return get_settings()
+
+
 def summarise(rows: list[dict[str, object]], arm: str) -> dict[str, object]:
     if not rows:
         return {}
@@ -286,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         "split": args.split,
         "dataset": args.dataset,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "provenance": provenance(_settings_for_provenance(), dataset=args.dataset),
         "n_cases": len(cases),
         "model_arm": provider,
         "router": summarise(router_rows, "router"),

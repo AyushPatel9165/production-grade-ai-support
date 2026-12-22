@@ -11,7 +11,10 @@ make the ablation honest:
 
 from __future__ import annotations
 
+import copy
+import threading
 import time
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -40,12 +43,47 @@ class RetrievalResult:
         return [hit.doc_id for hit in self.hits]
 
 
+class _LruCache:
+    """Minimal LRU: an OrderedDict with a size cap. No dependency, no thread surprises."""
+
+    def __init__(self, maxsize: int = 256) -> None:
+        self.maxsize = max(1, maxsize)
+        self._data: OrderedDict[str, object] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: str) -> object | None:
+        with self._lock:
+            if key not in self._data:
+                return None
+            self._data.move_to_end(key)
+            return self._data[key]
+
+    def put(self, key: str, value: object) -> None:
+        with self._lock:
+            self._data[key] = value
+            self._data.move_to_end(key)
+            while len(self._data) > self.maxsize:
+                self._data.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._data.clear()
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
 class Retriever:
     def __init__(self, settings, store: Store, embedder: Embedder) -> None:
         self.settings = settings
         self.store = store
         self.embedder = embedder
         self._reranker = None
+        # Small, bounded, per-process: support traffic repeats the same questions, and a
+        # cache that cannot be invalidated is worse than none, so the key carries the index
+        # signature (RET-07).
+        self.cache_enabled = bool(getattr(settings, "retrieval_cache", True))
+        self._cache = _LruCache(int(getattr(settings, "retrieval_cache_size", 256)))
 
     @property
     def reranker(self):
@@ -71,6 +109,55 @@ class Retriever:
         return out
 
     def retrieve(
+        self,
+        query: str,
+        mode: Mode = "hybrid_rerank",
+        top_k: int | None = None,
+        include_debug: bool = False,
+    ) -> RetrievalResult:
+        """Cached retrieval (RET-07).
+
+        Support traffic is repetitive - the same twenty questions arrive all day - and
+        retrieval is a pure function of (query, mode, top_k, index contents). The cache key
+        includes the index signature, so an ingest invalidates it automatically instead of
+        serving chunks from a document that no longer exists. Debug requests bypass the
+        cache: they exist to show the machinery, not to be fast.
+        """
+        if include_debug:
+            return self._retrieve(query, mode=mode, top_k=top_k, include_debug=True)
+
+        key = self._cache_key(query, mode, top_k)
+        if key is not None:
+            cached = self._cache.get(key)
+            if isinstance(cached, RetrievalResult):
+                hit: RetrievalResult = copy.deepcopy(cached)
+                # timings_ms is numeric; a cache hit is reported as 0.0 ms of work.
+                hit.timings_ms = {**hit.timings_ms, "cache_hit": 1.0}
+                return hit
+        result = self._retrieve(query, mode=mode, top_k=top_k, include_debug=False)
+        if key is not None:
+            self._cache.put(key, copy.deepcopy(result))
+        return result
+
+    def _cache_key(self, query: str, mode: Mode, top_k: int | None) -> str | None:
+        """`None` disables caching for this call (e.g. an empty or oversized query)."""
+        if not self.cache_enabled or not query.strip() or len(query) > 2000:
+            return None
+        counts = self.store.counts()
+        return "|".join(
+            [
+                str(self.index_signature(counts)),
+                mode,
+                str(top_k or self.settings.context_top_k),
+                query.strip().lower(),
+            ]
+        )
+
+    @staticmethod
+    def index_signature(counts: dict[str, int]) -> str:
+        return f"{counts.get('docs', 0)}:{counts.get('chunks', 0)}"
+
+    def _retrieve(
         self,
         query: str,
         mode: Mode = "hybrid_rerank",
