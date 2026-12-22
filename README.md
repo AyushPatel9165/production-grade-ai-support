@@ -108,9 +108,14 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | False answers on unanswerable, real model (dev / test) | — | **0 / 0** |
 | Cited gold doc on held-out, real model | — | **1.000** |
 | End-to-end p50 / p95, real model (test) | — | 441 / 3475 ms (free tier) |
+| **Tool-choice accuracy**, router / model (dev) | — | **1.000 / 0.900** |
+| Tool-choice accuracy, router / model (test) | — | **1.000 / 1.000** (5 of 6 calls scored) |
+| Invented ticket IDs, model arm | — | **0 / 15 calls** |
 | Cost per query | $0 (local embeddings) | local $0; hosted **unpriced** (`cost_priced: false`) |
 
 With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: see [docs/EVALUATION.md §8–§9](docs/EVALUATION.md).
+
+The two rows that used to carry `not measured` are now both filled in, and one of them argues **against** the model: on tool selection the deterministic regex router matches or beats the hosted model (dev 1.000 vs 0.900) at 0.1 ms instead of 1.6 s, so the router stays the first pass and the model is used only where the router has no opinion — [docs/EVALUATION.md §11](docs/EVALUATION.md). Neither arm ever invented a ticket ID across 15 model-driven calls.
 
 The faithfulness row is the one that used to say `not yet measured`. It is measured now: a hosted generator (`gemini-3.1-flash-lite`) answers, and an LLM judge splits each answer into atomic claims and checks every claim against the chunk it cites — **0.875 on dev, 0.989 on held out**, with the judge error rate recorded (0/31) and three flagged claims audited by hand (all three were *judge* mistakes, so the number is a lower bound). What changed when the generator became real: the answered rate dropped from 0.689/0.590 to **0.400/0.333** and *the entire drop was the post-check retracting ungrounded answers* (`UNSUPPORTED_CLAIMS` 13 dev / 10 test). The mock never produced an ungrounded sentence, so that failure mode was invisible before. Full breakdown and the four bugs this run caught: [docs/EVALUATION.md §10](docs/EVALUATION.md).
 

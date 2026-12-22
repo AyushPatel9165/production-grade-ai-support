@@ -1,0 +1,419 @@
+{
+  "split": "dev",
+  "dataset": "tools_v1.jsonl",
+  "created_at": "2026-12-22T12:42:09+00:00",
+  "n_cases": 10,
+  "model_arm": {
+    "provider": "openai",
+    "model": "gemini-3.1-flash-lite"
+  },
+  "router": {
+    "arm": "router",
+    "n_cases": 10,
+    "n_scored": 10,
+    "tool_choice_accuracy": 1.0,
+    "argument_id_accuracy": 1.0,
+    "schema_validity": 1.0,
+    "invented_identifiers": 0,
+    "provider_errors": 0,
+    "latency_ms": {
+      "p50": 0.1,
+      "p95": 0.1
+    },
+    "per_category": {
+      "create_explicit": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "create_implicit": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "escalate_with_id": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "no_tool_documentation": {
+        "n": 4,
+        "accuracy": 1.0
+      },
+      "no_tool_missing_identifier": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "status_with_id": {
+        "n": 2,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "model": {
+    "arm": "model",
+    "n_cases": 10,
+    "n_scored": 10,
+    "tool_choice_accuracy": 0.9,
+    "argument_id_accuracy": 1.0,
+    "schema_validity": 1.0,
+    "invented_identifiers": 0,
+    "provider_errors": 0,
+    "latency_ms": {
+      "p50": 1591.1,
+      "p95": 6656.6
+    },
+    "per_category": {
+      "create_explicit": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "create_implicit": {
+        "n": 1,
+        "accuracy": 0.0
+      },
+      "escalate_with_id": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "no_tool_documentation": {
+        "n": 4,
+        "accuracy": 1.0
+      },
+      "no_tool_missing_identifier": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "status_with_id": {
+        "n": 2,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "caveats": [
+    "16 hand-written cases: enough to catch a regression, not enough for a confidence interval - treat differences under ~2 cases as noise",
+    "the router arm is a regex baseline, not a competitor: it exists so the model has something honest to beat",
+    "the eval scores the *selection*; execution is covered by tests (allowlist, confirmation tokens, cross-tenant refusal, idempotency)",
+    "an invented identifier is counted even when the tool choice was correct, because inventing a ticket ID is the failure ACT-14 forbids",
+    "provider failures are excluded from accuracy and reported as `provider_errors`: a 503 is not a wrong decision, but pretending it did not happen would inflate the score by hiding lost cases"
+  ],
+  "rows": [
+    {
+      "id": "t001",
+      "arm": "router",
+      "category": "create_explicit",
+      "message": "Please open a ticket, our webhooks time out after 30 seconds",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t002",
+      "arm": "router",
+      "category": "create_implicit",
+      "message": "I need to file a ticket about broken CORS headers in production",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t003",
+      "arm": "router",
+      "category": "status_with_id",
+      "message": "Where is my ticket TKT-0042?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0042",
+      "actual_ticket_id": "TKT-0042",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t004",
+      "arm": "router",
+      "category": "status_with_id",
+      "message": "Any update on TKT-10456?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-10456",
+      "actual_ticket_id": "TKT-10456",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t005",
+      "arm": "router",
+      "category": "escalate_with_id",
+      "message": "Escalate TKT-0042 to a human agent, this is blocking our release",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0042",
+      "actual_ticket_id": "TKT-0042",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t006",
+      "arm": "router",
+      "category": "no_tool_documentation",
+      "message": "How do I create a ticket?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t007",
+      "arm": "router",
+      "category": "no_tool_documentation",
+      "message": "How do I add CORS middleware in FastAPI?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t008",
+      "arm": "router",
+      "category": "no_tool_documentation",
+      "message": "What status code does FastAPI return for validation errors?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t009",
+      "arm": "router",
+      "category": "no_tool_documentation",
+      "message": "Where is the documentation page on background tasks?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t010",
+      "arm": "router",
+      "category": "no_tool_missing_identifier",
+      "message": "I want to talk to a real person, nothing works",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t001",
+      "arm": "model",
+      "category": "create_explicit",
+      "message": "Please open a ticket, our webhooks time out after 30 seconds",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 445.5,
+      "error": null
+    },
+    {
+      "id": "t002",
+      "arm": "model",
+      "category": "create_implicit",
+      "message": "I need to file a ticket about broken CORS headers in production",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": null,
+      "tool_choice_correct": false,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 535.6,
+      "error": null
+    },
+    {
+      "id": "t003",
+      "arm": "model",
+      "category": "status_with_id",
+      "message": "Where is my ticket TKT-0042?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0042",
+      "actual_ticket_id": "TKT-0042",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 6656.6,
+      "error": null
+    },
+    {
+      "id": "t004",
+      "arm": "model",
+      "category": "status_with_id",
+      "message": "Any update on TKT-10456?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-10456",
+      "actual_ticket_id": "TKT-10456",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 1964.1,
+      "error": null
+    },
+    {
+      "id": "t005",
+      "arm": "model",
+      "category": "escalate_with_id",
+      "message": "Escalate TKT-0042 to a human agent, this is blocking our release",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0042",
+      "actual_ticket_id": "TKT-0042",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 3591.8,
+      "error": null
+    },
+    {
+      "id": "t006",
+      "arm": "model",
+      "category": "no_tool_documentation",
+      "message": "How do I create a ticket?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 706.3,
+      "error": null
+    },
+    {
+      "id": "t007",
+      "arm": "model",
+      "category": "no_tool_documentation",
+      "message": "How do I add CORS middleware in FastAPI?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 1372.4,
+      "error": null
+    },
+    {
+      "id": "t008",
+      "arm": "model",
+      "category": "no_tool_documentation",
+      "message": "What status code does FastAPI return for validation errors?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 4376.8,
+      "error": null
+    },
+    {
+      "id": "t009",
+      "arm": "model",
+      "category": "no_tool_documentation",
+      "message": "Where is the documentation page on background tasks?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 3102.5,
+      "error": null
+    },
+    {
+      "id": "t010",
+      "arm": "model",
+      "category": "no_tool_missing_identifier",
+      "message": "I want to talk to a real person, nothing works",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 1591.1,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "split": "test",
+  "dataset": "tools_v1.jsonl",
+  "created_at": "2026-12-22T12:42:36+00:00",
+  "n_cases": 6,
+  "model_arm": {
+    "provider": "openai",
+    "model": "gemini-3.1-flash-lite"
+  },
+  "router": {
+    "arm": "router",
+    "n_cases": 6,
+    "n_scored": 6,
+    "tool_choice_accuracy": 1.0,
+    "argument_id_accuracy": 1.0,
+    "schema_validity": 1.0,
+    "invented_identifiers": 0,
+    "provider_errors": 0,
+    "latency_ms": {
+      "p50": 0.1,
+      "p95": 0.1
+    },
+    "per_category": {
+      "create_implicit": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "escalate_with_id": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "no_tool_documentation": {
+        "n": 2,
+        "accuracy": 1.0
+      },
+      "no_tool_missing_identifier": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "status_with_id": {
+        "n": 1,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "model": {
+    "arm": "model",
+    "n_cases": 6,
+    "n_scored": 5,
+    "tool_choice_accuracy": 1.0,
+    "argument_id_accuracy": 1.0,
+    "schema_validity": 1.0,
+    "invented_identifiers": 0,
+    "provider_errors": 1,
+    "latency_ms": {
+      "p50": 3416.8,
+      "p95": 9811.8
+    },
+    "per_category": {
+      "create_implicit": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "escalate_with_id": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "no_tool_documentation": {
+        "n": 2,
+        "accuracy": 1.0
+      },
+      "no_tool_missing_identifier": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "status_with_id": {
+        "n": 1,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "caveats": [
+    "16 hand-written cases: enough to catch a regression, not enough for a confidence interval - treat differences under ~2 cases as noise",
+    "the router arm is a regex baseline, not a competitor: it exists so the model has something honest to beat",
+    "the eval scores the *selection*; execution is covered by tests (allowlist, confirmation tokens, cross-tenant refusal, idempotency)",
+    "an invented identifier is counted even when the tool choice was correct, because inventing a ticket ID is the failure ACT-14 forbids",
+    "provider failures are excluded from accuracy and reported as `provider_errors`: a 503 is not a wrong decision, but pretending it did not happen would inflate the score by hiding lost cases"
+  ],
+  "rows": [
+    {
+      "id": "t011",
+      "arm": "router",
+      "category": "create_implicit",
+      "message": "Raise a ticket: the docs for background tasks are wrong",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t012",
+      "arm": "router",
+      "category": "status_with_id",
+      "message": "What happened to my ticket TKT-0077?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0077",
+      "actual_ticket_id": "TKT-0077",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t013",
+      "arm": "router",
+      "category": "escalate_with_id",
+      "message": "I want to talk to a real person about TKT-0007",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0007",
+      "actual_ticket_id": "TKT-0007",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t014",
+      "arm": "router",
+      "category": "no_tool_documentation",
+      "message": "How do I configure root_path when the app runs behind a proxy?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t015",
+      "arm": "router",
+      "category": "no_tool_documentation",
+      "message": "Does FastAPI support WebSockets?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t016",
+      "arm": "router",
+      "category": "no_tool_missing_identifier",
+      "message": "Where is my ticket?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "t011",
+      "arm": "model",
+      "category": "create_implicit",
+      "message": "Raise a ticket: the docs for background tasks are wrong",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 3746.0,
+      "error": null
+    },
+    {
+      "id": "t012",
+      "arm": "model",
+      "category": "status_with_id",
+      "message": "What happened to my ticket TKT-0077?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0077",
+      "actual_ticket_id": "TKT-0077",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 454.0,
+      "error": null
+    },
+    {
+      "id": "t013",
+      "arm": "model",
+      "category": "escalate_with_id",
+      "message": "I want to talk to a real person about TKT-0007",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-0007",
+      "actual_ticket_id": "TKT-0007",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 3416.8,
+      "error": null
+    },
+    {
+      "id": "t014",
+      "arm": "model",
+      "category": "no_tool_documentation",
+      "message": "How do I configure root_path when the app runs behind a proxy?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 1335.6,
+      "error": null
+    },
+    {
+      "id": "t015",
+      "arm": "model",
+      "category": "no_tool_documentation",
+      "message": "Does FastAPI support WebSockets?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 7108.5,
+      "error": "LLMUnavailable: provider returned 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing det"
+    },
+    {
+      "id": "t016",
+      "arm": "model",
+      "category": "no_tool_missing_identifier",
+      "message": "Where is my ticket?",
+      "expected_tool": null,
+      "actual_tool": null,
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": null,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 9811.8,
+      "error": null
+    }
+  ]
+}

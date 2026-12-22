@@ -349,6 +349,24 @@
   </section>
 
   <section>
+    <h2>2c — tool selection: cheap beats clever</h2>
+    <table>
+      <thead><tr><th>16 cases · 10 dev / 6 held out</th><th>router (regex)</th><th>hosted model</th></tr></thead>
+      <tbody>
+        <tr><td>tool-choice accuracy, dev</td><td class="num best">1.000</td><td class="num">0.900</td></tr>
+        <tr><td>tool-choice accuracy, held out</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
+        <tr><td>invented ticket IDs</td><td class="num best">0</td><td class="num best">0 / 15 calls</td></tr>
+        <tr><td>latency p50</td><td class="num best">0.1 ms</td><td class="num">1591 ms</td></tr>
+      </tbody>
+    </table>
+    <div class="note" style="margin-top:18px"><b>Why the model does not replace the router:</b>
+    on these intents it is slower, not free, and on dev it made one extra mistake — it stayed
+    silent on "I need to file a ticket about broken CORS headers". The model is used where the
+    router has no opinion, which is a measured decision rather than a stylistic one.
+    <span class="ref">eval/tool_eval.py · docs/EVALUATION.md §11</span></div>
+  </section>
+
+  <section>
     <h2>3 — end-to-end chat behaviour</h2>
     <table>
       <thead><tr><th>Chat eval · hybrid + gate</th><th>dev (n=56)</th><th>test (n=54)</th></tr></thead>

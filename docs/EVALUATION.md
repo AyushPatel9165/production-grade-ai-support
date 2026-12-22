@@ -290,15 +290,65 @@ Retry now obeys `Retry-After`, backs off exponentially with jitter (`LLM_MAX_ATT
 retries a 400. Answered rate on dev went **0.267 → 0.400** with no change to the model or
 the prompt - the harness was the bottleneck, not the model.
 
-## 11. Not measured yet
+## 11. Tool-call accuracy - measured on a real model (2026-12-22)
+
+The tool *machinery* was always tested: allowlist, strict pydantic schemas, server-assigned
+IDs, single-use confirmation tokens, cross-tenant refusal, idempotency. What was never
+measured is the decision in front of it - given a real message, is the right tool called
+with the right arguments? `eval/tool_eval.py` measures exactly that over 16 hand-written
+cases (10 dev / 6 held out), in two arms:
+
+* **router** - the deterministic regex router that already keeps the abstain path useful;
+* **model** - the provider's own tool selection, given the same three schemas.
+
+```bash
+make eval-tools        # router arm, no key, no network
+make eval-tools-model  # adds the model arm
+```
+
+Artifacts: [`tools_dev_20261222T1242.md`](../eval/reports/tools_dev_20261222T1242.md),
+[`tools_test_20261222T1242.md`](../eval/reports/tools_test_20261222T1242.md).
+
+| Metric | Router (dev) | Model (dev) | Router (test) | Model (test) |
+|---|---:|---:|---:|---:|
+| Cases scored | 10 | 10 | 6 | 5 (1 provider failure) |
+| Tool-choice accuracy | **1.000** | 0.900 | **1.000** | **1.000** |
+| Ticket ID copied correctly | 1.000 | 1.000 | 1.000 | 1.000 |
+| Arguments pass the API's schema | 1.000 | 1.000 | 1.000 | 1.000 |
+| **Invented ticket IDs** | **0** | **0** | **0** | **0** |
+| Latency p50 / p95 | 0.1 / 0.1 ms | 1591 / 6657 ms | 0.1 / 0.1 ms | 3417 / 9812 ms |
+
+### What this says, including the part that is unflattering to the model
+
+1. **The regex router wins on every axis that matters here.** On these intents it is as
+   accurate as the model (1.000 vs 0.900 on dev), ~16,000× faster and free. Replacing it
+   with model-driven selection would add latency and, on dev, one new mistake. So the
+   shipped design keeps the router as the deterministic first pass and uses the model only
+   where the router has no opinion - measured, not assumed.
+2. **The model's one dev miss is the interesting one.** "I need to file a ticket about
+   broken CORS headers" produced *no* tool call, while the router caught it. A model can be
+   *too* conservative on implicit phrasing; the safe failure (ask instead of act) is the
+   right direction, but it is a real coverage loss, not a rounding error.
+3. **Zero invented identifiers in 15 model-driven calls.** This is the property ACT-14
+   exists for: the model never fabricates a `TKT-…` that the user did not type - and the
+   held-out `Where is my ticket?` case (no ID in the message) correctly produced no call.
+4. **Provider failures are excluded from accuracy and reported separately** (1 of 6 held-out
+   calls). A 503 is not a wrong decision, but hiding it would have quietly shrunk the
+   denominator - the same mistake the chat eval warns about.
+
+The honest framing: 16 cases catch a regression, not a confidence interval. Differences
+under ~2 cases are noise, and both arms are at 1.000 on the held-out split.
+
+## 12. Not measured yet
 
 | Item | Why it is still open |
 |---|---|
 | ~~Faithfulness / answer correctness with a real model~~ | **measured in §10**: 0.875 dev / 0.989 held out, with a 3-claim hand audit |
-| Tool-call accuracy (right tool, right arguments) | the tool path is covered by tests (allowlist, confirmation, idempotency, cross-tenant refusal) but not by a scored dataset |
+| ~~Tool-call accuracy (right tool, right arguments)~~ | **measured in §11**: router 1.000/1.000, model 0.900/1.000, zero invented IDs |
 | TTFT with a hosted model | fake stream now measures pipeline TTFT; the hosted run in §10 measures total latency, but SSE + hosted model together is still unmeasured |
 | Gate quality on paraphrase/multi-doc questions | measured and found wanting: 41% of answerable held-out questions escalate. Needs a better relevance signal (W7–W9), not a lower threshold |
 | Cost per query with a hosted model | the §10 run is *unpriced* (`cost_priced: false`) - Gemini has no entry in the price table, so no cost is claimed |
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |
 | Answer correctness vs a reference answer | the dataset has gold *documents*, not gold *answers*; faithfulness is measured, correctness against a human-written answer is not |
 | Second judge model (self-preference bias) | judge and generator are the same model in §10; the free tier refuses every `*-pro` model with 429 |
+| Tool accuracy on longer, multi-intent messages | §11 uses 16 one-intent cases; "open a ticket and then escalate it" is untested |
