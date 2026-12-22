@@ -95,6 +95,36 @@ class Store(Protocol):
         self, ticket_id: str, reason: str, urgency: str, actor: str
     ) -> dict[str, object]: ...
     def list_tickets(self, customer_id: str) -> list[dict[str, object]]: ...
+    # --- demo sandbox (OD-04) ---
+    def reset_customer_data(self) -> dict[str, int]:
+        """Delete customer-generated rows, keep the index. Returns deleted counts."""
+        ...
+
+    # --- document administration (KB-08) ---
+    def list_documents(
+        self, include_retired: bool = False, limit: int = 200
+    ) -> list[dict[str, object]]: ...
+    def restore_document(self, doc_id: str) -> int: ...
+
+    # --- tool audit (ACT-14) ---
+    def record_tool_audit(
+        self,
+        principal: str,
+        session_id: str,
+        tool: str,
+        args_hash: str,
+        phase: str,
+        outcome_code: str = "",
+        latency_ms: float = 0.0,
+    ) -> dict[str, object]: ...
+    def list_tool_audit(self, limit: int = 50) -> list[dict[str, object]]: ...
+
+    # --- idempotency (API-13) ---
+    def remember_idempotent(
+        self, principal: str, key: str, fingerprint: str, payload: str
+    ) -> None: ...
+    def find_idempotent(self, principal: str, key: str) -> dict[str, object] | None: ...
+
     # --- feedback (CHAT-05) ---
     def record_feedback(
         self,

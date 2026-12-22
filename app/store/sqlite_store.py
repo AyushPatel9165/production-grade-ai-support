@@ -77,6 +77,26 @@ CREATE TABLE IF NOT EXISTS ticket_events (
     actor      TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS tool_audit (
+    audit_id     TEXT PRIMARY KEY,
+    principal    TEXT NOT NULL,
+    session_id   TEXT NOT NULL DEFAULT '',
+    tool         TEXT NOT NULL,
+    args_hash    TEXT NOT NULL,
+    phase        TEXT NOT NULL,
+    outcome_code TEXT NOT NULL DEFAULT '',
+    latency_ms   REAL NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_tool_audit_created ON tool_audit(created_at);
+CREATE TABLE IF NOT EXISTS idempotency (
+    principal   TEXT NOT NULL,
+    idem_key    TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (principal, idem_key)
+);
 CREATE TABLE IF NOT EXISTS feedback (
     feedback_id TEXT PRIMARY KEY,
     request_id  TEXT NOT NULL,
@@ -281,6 +301,122 @@ class SqliteStore:
             "chunks": chunks,
             "documents_retired": docs_retired,
             "chunks_retired": chunks_retired,
+        }
+
+    def reset_customer_data(self) -> dict[str, int]:
+        """Wipe tickets, messages, audit and idempotency rows; leave the corpus alone.
+
+        OD-04: the public demo may create tickets, so it has to forget them nightly - a demo
+        that accumulates strangers' half-typed problems is a data-retention problem.
+        """
+        counts: dict[str, int] = {}
+        for table in ("ticket_messages", "tickets", "tool_audit", "idempotency", "feedback"):
+            try:
+                row = self._conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()
+            except sqlite3.OperationalError:
+                continue
+            counts[table] = int(row["n"])
+            self._conn.execute(f"DELETE FROM {table}")
+        self._conn.commit()
+        self._conn.execute("VACUUM")
+        return counts
+
+    def list_documents(
+        self, include_retired: bool = False, limit: int = 200
+    ) -> list[dict[str, object]]:
+        """Every indexed document with its chunk counts, current or retired (KB-08)."""
+        where = "" if include_retired else "WHERE d.is_current = 1"
+        rows = self._conn.execute(
+            "SELECT d.doc_id, d.title, d.source_path, d.url, d.is_current, d.retired_at, "
+            "  (SELECT COUNT(*) FROM chunks c WHERE c.doc_id = d.doc_id AND c.is_current = 1) "
+            "    AS chunks, "
+            "  (SELECT COUNT(*) FROM chunks c WHERE c.doc_id = d.doc_id AND c.is_current = 0) "
+            "    AS chunks_retired "
+            f"FROM documents d {where} ORDER BY d.source_path LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def restore_document(self, doc_id: str) -> int:
+        """Un-retire a document and its chunks; returns the number of chunks restored."""
+        cur = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM chunks WHERE doc_id = ? AND is_current = 0", (doc_id,)
+        )
+        restored = int(cur.fetchone()["n"])
+        self._conn.execute(
+            "UPDATE documents SET is_current = 1, retired_at = NULL WHERE doc_id = ?", (doc_id,)
+        )
+        self._conn.execute(
+            "UPDATE chunks SET is_current = 1, retired_at = NULL WHERE doc_id = ?", (doc_id,)
+        )
+        self._conn.commit()
+        self._dense_cache = None
+        self._bm25_cache = None
+        return restored
+
+    def record_tool_audit(
+        self,
+        principal: str,
+        session_id: str,
+        tool: str,
+        args_hash: str,
+        phase: str,
+        outcome_code: str = "",
+        latency_ms: float = 0.0,
+    ) -> dict[str, object]:
+        """Append-only record of a tool invocation (ACT-14).
+
+        Arguments are stored as a **hash**, never as text: a ticket description is free
+        text a customer typed, and an audit log is exactly the place where that leaks
+        forever. The hash is enough to correlate two rows for the same call.
+        """
+        audit_id = f"aud_{uuid.uuid4().hex[:12]}"
+        self._conn.execute(
+            """INSERT INTO tool_audit (audit_id, principal, session_id, tool, args_hash,
+                   phase, outcome_code, latency_ms)
+               VALUES (?,?,?,?,?,?,?,?)""",
+            (audit_id, principal, session_id, tool, args_hash, phase, outcome_code, latency_ms),
+        )
+        self._conn.commit()
+        return {
+            "audit_id": audit_id,
+            "tool": tool,
+            "phase": phase,
+            "outcome_code": outcome_code,
+        }
+
+    def list_tool_audit(self, limit: int = 50) -> list[dict[str, object]]:
+        rows = self._conn.execute(
+            "SELECT audit_id, principal, session_id, tool, args_hash, phase, outcome_code, "
+            "latency_ms, created_at FROM tool_audit ORDER BY created_at DESC, audit_id LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def remember_idempotent(self, principal: str, key: str, fingerprint: str, payload: str) -> None:
+        """Store a response for replay (API-13). Same (principal, key) reuses the row."""
+        self._conn.execute(
+            """INSERT INTO idempotency (principal, idem_key, fingerprint, payload)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(principal, idem_key) DO UPDATE SET
+                 fingerprint=excluded.fingerprint, payload=excluded.payload,
+                 created_at=datetime('now')""",
+            (principal, key, fingerprint, payload),
+        )
+        self._conn.commit()
+
+    def find_idempotent(self, principal: str, key: str) -> dict[str, object] | None:
+        row = self._conn.execute(
+            "SELECT fingerprint, payload, created_at FROM idempotency "
+            "WHERE principal = ? AND idem_key = ?",
+            (principal, key),
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            "fingerprint": row["fingerprint"],
+            "payload": row["payload"],
+            "created_at": row["created_at"],
         }
 
     def record_feedback(

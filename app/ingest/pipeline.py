@@ -84,6 +84,115 @@ def discover_documents(data_dir: Path, set_id: str) -> list[Path]:
     )
 
 
+def _ingest_one(
+    *,
+    path: Path,
+    set_id: str,
+    data_dir: Path,
+    base_url: str,
+    params: ChunkParams,
+    store: Store,
+    embedder: Embedder,
+) -> DocReport:
+    """Index one file. Shared by the corpus run and the admin upload endpoint (KB-08)."""
+    rel = path.relative_to(data_dir / set_id).as_posix()
+    doc_id = _doc_id(set_id, rel)
+    if path.suffix.lower() == ".pdf":
+        # PDFs are converted to Markdown first, so everything downstream (chunking, hashing,
+        # citation building) sees one text format and page numbers survive as `## Page N`
+        # sections (KB-05).
+        file_hash = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        try:
+            cleaned = pdf_to_markdown(path)
+        except PdfSupportMissing as exc:
+            # Name the offending file: in a 200-document corpus "install pypdf" alone does
+            # not tell an operator which PDF triggered it.
+            raise PdfSupportMissing(f"{path}: {exc}") from exc
+        title = doc_title(cleaned, path.stem.replace("_", " ").replace("-", " "))
+    else:
+        raw = path.read_text(encoding="utf-8")
+        file_hash = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+        cleaned = strip_markdown_scaffolding(raw)
+        title = doc_title(raw, path.stem)
+
+    store.upsert_document(
+        DocRecord(
+            doc_id=doc_id,
+            set_id=set_id,
+            title=title,
+            source_path=rel,
+            url=_doc_url(base_url, rel),
+            doc_version=file_hash,
+            content_hash=hashlib.sha256(cleaned.encode("utf-8")).hexdigest(),
+        )
+    )
+
+    drafts = chunk_document(doc_id, cleaned, params)
+    known = store.existing_hashes(doc_id)
+    fresh = [d for d in drafts if d.content_hash not in known]
+
+    added = 0
+    for batch_start in range(0, len(fresh), _EMBED_BATCH):
+        batch = fresh[batch_start : batch_start + _EMBED_BATCH]
+        vectors = embedder.embed([d.embed_input for d in batch])
+        records = [
+            ChunkRecord(
+                chunk_id=d.chunk_id,
+                doc_id=d.doc_id,
+                ordinal=d.ordinal,
+                text=d.text,
+                section_path=d.section_path,
+                heading=d.heading,
+                char_start=d.char_start,
+                char_end=d.char_end,
+                token_count=d.token_count,
+                content_hash=d.content_hash,
+                embedding_model=embedder.name,
+                chunker_version=params.chunker_version,
+            )
+            for d in batch
+        ]
+        added += store.upsert_chunks(records, vectors)
+
+    # KB-15: a document that shrank leaves chunks behind, and a retired chunk that stays
+    # retrievable is a citation to a paragraph that no longer exists.
+    retired = store.retire_stale_chunks(doc_id, {d.content_hash for d in drafts})
+    return DocReport(
+        doc_id=doc_id,
+        chunks=len(drafts),
+        added=added,
+        skipped=len(drafts) - added,
+        retired=retired,
+        tokens=sum(d.token_count for d in drafts),
+    )
+
+
+def ingest_document(settings: object, store: Store, embedder: Embedder, rel: str) -> DocReport:
+    """Index exactly one file of the corpus (used by the admin upload endpoint, KB-08)."""
+    set_id = str(settings.corpus_set_id)  # type: ignore[attr-defined]
+    data_dir = Path(settings.data_dir)  # type: ignore[attr-defined]
+    root = (data_dir / set_id).resolve()
+    path = (root / rel).resolve()
+    if root not in path.parents and path != root:
+        raise ValueError(f"{rel!r} is outside the corpus directory")
+    if not path.is_file():
+        raise FileNotFoundError(f"{rel!r} is not a file in the corpus")
+    base_url = ""
+    corpus_file = Path("data/corpus.yaml")
+    if corpus_file.is_file():
+        base_url = str(yaml.safe_load(corpus_file.read_text(encoding="utf-8")).get("base_url", ""))
+    params = ChunkParams.from_settings(settings)
+    return _ingest_one(
+        path=path,
+        set_id=set_id,
+        data_dir=data_dir,
+        base_url=base_url,
+        params=params,
+        store=store,
+        embedder=embedder,
+    )
+
+
 def ingest_corpus(
     settings,
     store: Store,
@@ -113,85 +222,22 @@ def ingest_corpus(
     report.docs_seen = len(paths)
 
     for path in paths:
-        rel = path.relative_to(data_dir / set_id).as_posix()
-        doc_id = _doc_id(set_id, rel)
-        if path.suffix.lower() == ".pdf":
-            # PDFs are converted to Markdown first, so everything downstream (chunking,
-            # hashing, citation building) sees one text format and page numbers survive as
-            # `## Page N` sections (KB-05).
-            file_hash = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-            try:
-                cleaned = pdf_to_markdown(path)
-            except PdfSupportMissing as exc:
-                # Name the offending file: in a 200-document corpus "install pypdf" alone
-                # does not tell an operator which PDF triggered it.
-                raise PdfSupportMissing(f"{path}: {exc}") from exc
-            title = doc_title(cleaned, path.stem.replace("_", " ").replace("-", " "))
-        else:
-            raw = path.read_text(encoding="utf-8")
-            file_hash = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
-            cleaned = strip_markdown_scaffolding(raw)
-            title = doc_title(raw, path.stem)
-
-        store.upsert_document(
-            DocRecord(
-                doc_id=doc_id,
-                set_id=set_id,
-                title=title,
-                source_path=rel,
-                url=_doc_url(base_url, rel),
-                doc_version=file_hash,
-                content_hash=hashlib.sha256(cleaned.encode("utf-8")).hexdigest(),
-            )
+        doc_report = _ingest_one(
+            path=path,
+            set_id=set_id,
+            data_dir=data_dir,
+            base_url=base_url,
+            params=params,
+            store=store,
+            embedder=embedder,
         )
-
-        drafts = chunk_document(doc_id, cleaned, params)
-        known = store.existing_hashes(doc_id)
-        fresh = [d for d in drafts if d.content_hash not in known]
-
-        added = 0
-        for start in range(0, len(fresh), _EMBED_BATCH):
-            batch = fresh[start : start + _EMBED_BATCH]
-            vectors = embedder.embed([d.embed_input for d in batch])
-            records = [
-                ChunkRecord(
-                    chunk_id=d.chunk_id,
-                    doc_id=d.doc_id,
-                    ordinal=d.ordinal,
-                    text=d.text,
-                    section_path=d.section_path,
-                    heading=d.heading,
-                    char_start=d.char_start,
-                    char_end=d.char_end,
-                    token_count=d.token_count,
-                    content_hash=d.content_hash,
-                    embedding_model=embedder.name,
-                    chunker_version=params.chunker_version,
-                )
-                for d in batch
-            ]
-            added += store.upsert_chunks(records, vectors)
-
-        # KB-15: a document that shrank leaves chunks behind, and a retired chunk that stays
-        # retrievable is a citation to a paragraph that no longer exists.
-        retired = store.retire_stale_chunks(doc_id, {d.content_hash for d in drafts})
-        tokens = sum(d.token_count for d in drafts)
         report.docs_indexed += 1
-        report.chunks_total += len(drafts)
-        report.chunks_added += added
-        report.chunks_skipped += len(drafts) - added
-        report.chunks_retired += retired
-        report.tokens_total += tokens
-        report.per_doc.append(
-            DocReport(
-                doc_id=doc_id,
-                chunks=len(drafts),
-                added=added,
-                skipped=len(drafts) - added,
-                retired=retired,
-                tokens=tokens,
-            )
-        )
+        report.chunks_total += doc_report.chunks
+        report.chunks_added += doc_report.added
+        report.chunks_skipped += doc_report.skipped
+        report.chunks_retired += doc_report.retired
+        report.tokens_total += doc_report.tokens
+        report.per_doc.append(doc_report)
 
     # KB-15: files deleted from the corpus are retired, not ignored - otherwise a question
     # keeps being "answered" from a page an operator already removed. `reset=True` wipes the

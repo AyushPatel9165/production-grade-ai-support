@@ -95,6 +95,26 @@ CREATE TABLE IF NOT EXISTS ticket_events (
     actor      TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS tool_audit (
+    audit_id     TEXT PRIMARY KEY,
+    principal    TEXT NOT NULL,
+    session_id   TEXT NOT NULL DEFAULT '',
+    tool         TEXT NOT NULL,
+    args_hash    TEXT NOT NULL,
+    phase        TEXT NOT NULL,
+    outcome_code TEXT NOT NULL DEFAULT '',
+    latency_ms   DOUBLE PRECISION NOT NULL DEFAULT 0,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_tool_audit_created ON tool_audit(created_at);
+CREATE TABLE IF NOT EXISTS idempotency (
+    principal   TEXT NOT NULL,
+    idem_key    TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (principal, idem_key)
+);
 CREATE TABLE IF NOT EXISTS feedback (
     feedback_id TEXT PRIMARY KEY,
     request_id  TEXT NOT NULL,
@@ -270,6 +290,137 @@ class PgStore:
             "chunks": int(chunks),
             "documents_retired": int(docs_retired),
             "chunks_retired": int(chunks_retired),
+        }
+
+    def reset_customer_data(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        with self._conn.cursor() as cur:
+            for table in ("ticket_messages", "tickets", "tool_audit", "idempotency", "feedback"):
+                cur.execute(f"DELETE FROM {table}")
+                counts[table] = int(cur.rowcount or 0)
+        return counts
+
+    def list_documents(
+        self, include_retired: bool = False, limit: int = 200
+    ) -> list[dict[str, object]]:
+        where = "" if include_retired else "WHERE d.is_current"
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT d.doc_id, d.title, d.source_path, d.url, d.is_current, d.retired_at, "
+                "  (SELECT count(*) FROM chunks c WHERE c.doc_id = d.doc_id AND c.is_current), "
+                "  (SELECT count(*) FROM chunks c WHERE c.doc_id = d.doc_id AND NOT c.is_current) "
+                f"FROM documents d {where} ORDER BY d.source_path LIMIT %s",
+                (limit,),
+            )
+            rows = cur.fetchall()
+        return [
+            {
+                "doc_id": str(r[0]),
+                "title": str(r[1]),
+                "source_path": str(r[2]),
+                "url": str(r[3]),
+                "is_current": int(bool(r[4])),
+                "retired_at": r[5].isoformat() if r[5] else None,
+                "chunks": int(r[6]),
+                "chunks_retired": int(r[7]),
+            }
+            for r in rows
+        ]
+
+    def restore_document(self, doc_id: str) -> int:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chunks SET is_current=true, retired_at=NULL "
+                "WHERE doc_id = %s AND NOT is_current",
+                (doc_id,),
+            )
+            restored = int(cur.rowcount or 0)
+            cur.execute(
+                "UPDATE documents SET is_current=true, retired_at=NULL WHERE doc_id = %s",
+                (doc_id,),
+            )
+        return restored
+
+    def record_tool_audit(
+        self,
+        principal: str,
+        session_id: str,
+        tool: str,
+        args_hash: str,
+        phase: str,
+        outcome_code: str = "",
+        latency_ms: float = 0.0,
+    ) -> dict[str, object]:
+        import uuid
+
+        audit_id = f"aud_{uuid.uuid4().hex[:12]}"
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO tool_audit (audit_id, principal, session_id, tool, args_hash,
+                       phase, outcome_code, latency_ms)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (
+                    audit_id,
+                    principal,
+                    session_id,
+                    tool,
+                    args_hash,
+                    phase,
+                    outcome_code,
+                    latency_ms,
+                ),
+            )
+        return {"audit_id": audit_id, "tool": tool, "phase": phase}
+
+    def list_tool_audit(self, limit: int = 50) -> list[dict[str, object]]:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT audit_id, principal, session_id, tool, args_hash, phase, "
+                "outcome_code, latency_ms, created_at FROM tool_audit "
+                "ORDER BY created_at DESC, audit_id LIMIT %s",
+                (limit,),
+            )
+            rows = cur.fetchall()
+        return [
+            {
+                "audit_id": str(r[0]),
+                "principal": str(r[1]),
+                "session_id": str(r[2]),
+                "tool": str(r[3]),
+                "args_hash": str(r[4]),
+                "phase": str(r[5]),
+                "outcome_code": str(r[6]),
+                "latency_ms": float(r[7]),
+                "created_at": r[8].isoformat(),  # type: ignore[union-attr]
+            }
+            for r in rows
+        ]
+
+    def remember_idempotent(self, principal: str, key: str, fingerprint: str, payload: str) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO idempotency (principal, idem_key, fingerprint, payload)
+                   VALUES (%s,%s,%s,%s)
+                   ON CONFLICT (principal, idem_key) DO UPDATE SET
+                     fingerprint=EXCLUDED.fingerprint, payload=EXCLUDED.payload,
+                     created_at=now()""",
+                (principal, key, fingerprint, payload),
+            )
+
+    def find_idempotent(self, principal: str, key: str) -> dict[str, object] | None:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT fingerprint, payload, created_at FROM idempotency "
+                "WHERE principal = %s AND idem_key = %s",
+                (principal, key),
+            )
+            row = cur.fetchone()
+        if row is None:
+            return None
+        return {
+            "fingerprint": str(row[0]),
+            "payload": str(row[1]),
+            "created_at": row[2].isoformat(),  # type: ignore[union-attr]
         }
 
     def record_feedback(

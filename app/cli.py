@@ -145,6 +145,23 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_reset_demo(args: argparse.Namespace) -> int:
+    """Delete customer data, keep the index (OD-04). Cron calls this nightly."""
+    from app.store import open_store
+
+    settings = get_settings()
+    store = open_store(settings)
+    before = store.counts()
+    if args.dry_run:
+        print(f"dry run: would clear customer rows; index has {before['chunks']} chunks")
+        return 0
+    deleted = store.reset_customer_data()
+    after = store.counts()
+    print(f"deleted {deleted}")
+    print(f"index preserved: {before['chunks'] == after['chunks']} ({after['chunks']} chunks)")
+    return 0 if before["chunks"] == after["chunks"] else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pgais", description="Production-Grade AI Support CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -183,6 +200,10 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument("--port", type=int, default=8000)
     p_serve.add_argument("--reload", action="store_true")
     p_serve.set_defaults(func=cmd_serve)
+
+    p_reset = sub.add_parser("reset-demo", help="delete demo tickets/audit, keep the index")
+    p_reset.add_argument("--dry-run", action="store_true", dest="dry_run")
+    p_reset.set_defaults(func=cmd_reset_demo)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

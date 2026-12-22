@@ -55,6 +55,28 @@ class ChatResponseBody(BaseModel):
     retrieval_mode: str
     # Masked credential-shaped strings, if any (SEC-11). Empty is the normal case.
     redactions: list[str] = []
+    # True when this body is a replay of an earlier identical request (API-13).
+    idempotent_replay: bool = False
+
+
+class DocumentUploadBody(BaseModel):
+    """Upload one Markdown page into the corpus and index it (KB-08).
+
+    Path is validated against the corpus root in the ingester - an admin endpoint that can
+    write anywhere is a remote code execution primitive wearing a badge.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._/-]+\.md$")
+    content: str = Field(min_length=1, max_length=200_000)
+
+
+class SummaryBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1, max_length=64)
+    message: str | None = Field(default=None, max_length=4000)
 
 
 class OpsSummaryOut(BaseModel):

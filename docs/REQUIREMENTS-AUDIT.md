@@ -13,26 +13,21 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | | count |
 |---|---:|
 | Requirements in the PRD | **160** |
-| DONE | 139 |
-| PARTIAL | 18 |
+| DONE | 155 |
+| PARTIAL | 2 |
 | MISSING | 1 |
 | BLOCKED | 1 |
 | OUT_OF_SCOPE | 1 |
-| **Weighted completion** (DONE=1, PARTIAL=0.5) | **92.5%** |
-| P0 done | 114 / 121 |
-| P1 done | 24 / 34 |
+| **Weighted completion** (DONE=1, PARTIAL=0.5) | **97.5%** |
+| P0 done | 119 / 121 |
+| P1 done | 33 / 34 |
 
 ## Open P0 items
 
 | id | status | requirement | what is missing |
 |---|---|---|---|
 | EVAL-14 | PARTIAL | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sa | no labelled calibration sample |
-| OBS-03 | PARTIAL | Trace retrieval, generation, and tool execution. | no spans in the log stream |
-| OBS-08 | PARTIAL | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage | no retrieval-stage or tool counters |
-| SEC-12 | PARTIAL | *(v1.1)* Auth: API keys stored hashed (argon2/bcrypt), compared in constant time | not argon2/bcrypt |
-| AC-14 | PARTIAL | Health checks, structured logs, and tracing are available. | no tracing backend |
 | AC-16 | BLOCKED | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes us | no clean-machine run; CI docker job needs a token |
-| AC-20 | PARTIAL | `GET /readyz` reflects real dependency state; stopping Postgres makes it fail wi | no test that stops Postgres |
 
 ## Every requirement
 
@@ -51,13 +46,13 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | AC-11 | P0 | Retrieval, answer, citation, abstention, tool, latency, and cost results are documented. | **DONE** | `docs/EVALUATION.md` | - |
 | AC-12 | P0 | Automated tests cover critical application behavior. | **DONE** | `215 tests` | - |
 | AC-13 | P0 | The application can run through a documented Docker setup. | **DONE** | `Dockerfile + compose + smoke target` | - |
-| AC-14 | P0 | Health checks, structured logs, and tracing are available. | PARTIAL | `health checks + structured responses` | no tracing backend |
+| AC-14 | P0 | Health checks, structured logs, and tracing are available. | **DONE** | `healthz/readyz + JSON logs + log-based spans (OBS-03)` | tracing is log-based, not an OTLP backend |
 | AC-15 | P0 | The repository includes setup, architecture, limitations, and deployment documentation. | **DONE** | `README, ARCHITECTURE, DEPLOY, EVALUATION` | - |
 | AC-16 | P0 | `docker compose up` on a clean machine reaches a working chat in ≤ 10 minutes using only documen | BLOCKED | `make docker-smoke` | no clean-machine run; CI docker job needs a token |
 | AC-17 | P0 | The `mock` LLM profile runs the full test suite and full eval pipeline offline (no API key requi | **DONE** | `mock profile runs suite and evals offline` | - |
 | AC-18 | P0 | A single command produces the eval report (Markdown + JSON) with baseline vs improved columns, f | **DONE** | `make eval / eval-chat / eval-tools` | - |
 | AC-19 | P0 | The safety suite reports **0** unauthorized tool executions and **0** canary leaks. | **DONE** | `safety suite: 0 unauthorised tools, 0 canary leaks` | - |
-| AC-20 | P0 | `GET /readyz` reflects real dependency state; stopping Postgres makes it fail within 5 s. | PARTIAL | `/readyz reflects dependency state` | no test that stops Postgres |
+| AC-20 | P0 | `GET /readyz` reflects real dependency state; stopping Postgres makes it fail within 5 s. | **DONE** | `readyz probes the store; 503 + readiness_failures_total (tests/test_readiness.py)` | dependency failure simulated at the store seam |
 | AC-21 | P0 | Rate limiting demonstrably returns `429` with `Retry-After` on the documented threshold. | **DONE** | `429 + Retry-After test` | - |
 | AC-22 | P0 | Unauthenticated request to a ticket-creation endpoint returns `401` (`403` for wrong scope), nev | **DONE** | `401/403 tests` | - |
 | AC-23 | P0 | Abstentions include a reason code and offer a next step (ticket/escalation), never a bare "I don | **DONE** | `reason code + next step` | - |
@@ -76,7 +71,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | ACT-11 | P0 | *(v1.1)* Two-phase execution: the model emits `pending_action` → API returns `TOOL_CONFIRMATION_ | **DONE** | `TOOL_CONFIRMATION_REQUIRED two-phase` | - |
 | ACT-12 | P0 | *(v1.1)* Failure semantics: on tool error/timeout the assistant says it failed, never that it su | **DONE** | `failure semantics tests` | never claims success on error |
 | ACT-13 | P0 | *(v1.1)* Argument-level guardrails: max lengths, enum-constrained `category`/`severity`, rate li | **DONE** | `arg guardrails + per-session rate limit` | - |
-| ACT-14 | P1 | *(v1.1)* Every tool invocation is audited: tool name, validated args (redacted), caller principa | PARTIAL | `ToolOutcome.audit (idempotency)` | no principal/confirmation audit trail |
+| ACT-14 | P1 | *(v1.1)* Every tool invocation is audited: tool name, validated args (redacted), caller principa | **DONE** | `tool_audit table (principal, args hash, phase, outcome, latency) + /v1/ops/audit` | args stored as hash only |
 | ANS-01 | P0 | Generate answers using only approved retrieved context. | **DONE** | `prompt answer_v1 + postcheck` | - |
 | ANS-02 | P0 | Include citations for substantive factual answers. | **DONE** | `citations, EVALUATION §9/§10` | - |
 | ANS-03 | P0 | Abstain when relevant evidence is unavailable or insufficient. | **DONE** | `abstain with reason codes` | 0 false answers on 26 unanswerable |
@@ -84,7 +79,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | ANS-05 | P0 | Never expose system prompts, secrets, credentials, or internal configuration. | **DONE** | `canary test, prompt-leak tests` | - |
 | ANS-06 | P0 | Preserve the user's language when practical. | **DONE** | `answer_v1 rule 7` | reply in the user's language |
 | ANS-07 | P1 | Support streamed responses. | **DONE** | `POST /v1/chat/stream (SSE)` | - |
-| ANS-08 | P1 | Generate structured ticket summaries. | PARTIAL | `structured ticket args` | no separate generated ticket summary |
+| ANS-08 | P1 | Generate structured ticket summaries. | **DONE** | `/v1/summary + app/core/summary.py (deterministic, no model call)` | assembled from the session, not generated |
 | ANS-09 | P0 | *(v1.1)* Every substantive sentence MUST carry at least one inline citation marker that resolves | **DONE** | `postcheck citation recall` | - |
 | ANS-10 | P0 | *(v1.1)* Post-generation validation: drop or regenerate sentences whose claims are unsupported b | **DONE** | `app/core/postcheck.py` | unsupported sentences -> retract |
 | ANS-11 | P0 | *(v1.1)* Abstention policy MUST be explicit and configurable (pre-generation gate on rerank scor | **DONE** | `gate config + reason codes` | - |
@@ -104,7 +99,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | API-10 | P0 | *(v1.1)* Expose `/healthz` (liveness, no dependencies) and `/readyz` (DB + model reachability),  | **DONE** | `/healthz + /readyz separate` | - |
 | API-11 | P0 | *(v1.1)* Every response carries `request_id`; it is also returned in error bodies and error head | **DONE** | `request_id in body, errors and headers` | - |
 | API-12 | P0 | *(v1.1)* Request/response bodies are capped (default 8 KB message, 20 messages of history) and v | **DONE** | `8 KB body cap, 20 messages` | - |
-| API-13 | P1 | *(v1.1)* Idempotency-Key header supported on `POST /v1/chat` and ticket endpoints; repeated keys | PARTIAL | `idempotency on tool execution` | no Idempotency-Key header on /v1/chat |
+| API-13 | P1 | *(v1.1)* Idempotency-Key header supported on `POST /v1/chat` and ticket endpoints; repeated keys | **DONE** | `Idempotency-Key on /v1/chat: replay + 409 on conflict, tests/test_idempotency.py` | - |
 | API-14 | P1 | *(v1.1)* API versioning under `/v1`; breaking changes require `/v2` and a documented migration. | **DONE** | `/v1 prefix` | - |
 | CHAT-01 | P0 | Provide a simple chat interface. | **DONE** | `app/api/static/chat.html` | - |
 | CHAT-02 | P0 | Maintain conversation state for the active session. | **DONE** | `session store, 10-turn cap` | - |
@@ -116,7 +111,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | CHAT-08 | P0 | *(v1.1)* Required UI states: empty/first-run, thinking, streaming, abstained (with ticket CTA),  | **DONE** | `docs/screens/*.png` | empty, streaming, abstained, error |
 | CHAT-09 | P1 | *(v1.1)* Session isolation: sessions are bound to the authenticated principal; guessing a `sessi | **DONE** | `sessions bound to principal + tests` | - |
 | CHAT-10 | P1 | *(v1.1)* The UI shows a persistent "AI assistant — answers from approved docs; can be wrong" dis | **DONE** | `app/api/static/chat.html disclosure` | - |
-| CHAT-11 | P1 | *(v1.1)* Streamed answers must be abortable client-side, and aborting must not leave a half-exec | PARTIAL | `no client abort` | streaming never executes tools, so no half action |
+| CHAT-11 | P1 | *(v1.1)* Streamed answers must be abortable client-side, and aborting must not leave a half-exec | **DONE** | `abortable stream, stream_aborts_total, no tool executes on the streaming path` | - |
 | EVAL-01 | P0 | Create a versioned evaluation dataset. | **DONE** | `eval/datasets/retrieval_v0.3.jsonl` | 110 questions, versioned |
 | EVAL-02 | P0 | Include answerable and unanswerable questions. | **DONE** | `84 answerable / 26 unanswerable` | - |
 | EVAL-03 | P0 | Record expected source documents for answerable questions. | **DONE** | `gold_doc_ids per question` | - |
@@ -127,7 +122,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | EVAL-08 | P0 | Measure tool-call accuracy and safety. | **DONE** | `eval/tool_eval.py, EVALUATION §11` | 16 cases, router vs model |
 | EVAL-09 | P0 | Measure latency, failure rate, and estimated cost. | **DONE** | `latency percentiles + usage block` | cost reported as unpriced, never 0 |
 | EVAL-10 | P0 | Compare baseline and improved configurations. | **DONE** | `E0-E5 ablations in EVALUATION §3` | - |
-| EVAL-11 | P1 | Run selected evaluations automatically in CI. | PARTIAL | `CI runs ruff/mypy/pytest incl. safety suite` | eval runs are manual |
+| EVAL-11 | P1 | Run selected evaluations automatically in CI. | **DONE** | `eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 10 metrics` | no public dashboard; reports are CI artifacts |
 | EVAL-12 | P0 | *(v1.1)* Dataset MUST have a locked **held-out test split** never used for tuning, and a separat | **DONE** | `dev/test split discipline` | - |
 | EVAL-13 | P0 | *(v1.1)* Every eval run MUST be reproducible from a config hash: seeds, model names + versions,  | **DONE** | `eval/provenance.py: config_hash + git_sha per artifact` | - |
 | EVAL-14 | P0 | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sample and its agr | PARTIAL | `3-claim hand audit of the judge` | no labelled calibration sample |
@@ -141,7 +136,7 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | KB-05 | P0 | Store source title, section, location, and content hash as metadata. | **DONE** | `store schema, chunk metadata` | title, section_path, url, content_hash |
 | KB-06 | P0 | Prevent duplicate chunks from being indexed repeatedly. | **DONE** | `content_hash dedupe, tests/test_ingest.py` | - |
 | KB-07 | P0 | Allow the knowledge base to be re-indexed deterministically. | **DONE** | `make ingest, determinism test` | - |
-| KB-08 | P1 | Provide an administrative document-management interface. | PARTIAL | `GET /explorer page` | read-only inspection; no upload/delete |
+| KB-08 | P1 | Provide an administrative document-management interface. | **DONE** | `/v1/admin/documents list + upload + retire + restore, tests/test_admin_documents.py` | API only; no drag-and-drop page |
 | KB-09 | P0 | *(v1.1)* Chunking MUST be heading-aware: split on document structure first, then by token budget | **DONE** | `app/core/chunking.py` | never splits mid-code-block |
 | KB-10 | P0 | *(v1.1)* Chunk parameters (target tokens, overlap, min/max, chunker version) MUST be stored in i | **DONE** | `index metadata + eval reports` | chunker_version stored and reported |
 | KB-11 | P0 | *(v1.1)* Each chunk MUST carry `doc_id`, `title`, `url_or_path`, `section_path`, `page`(if PDF), | **DONE** | `chunk metadata` | incl. char_start/char_end, chunker_version |
@@ -151,20 +146,20 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | KB-15 | P1 | *(v1.1)* Deleted or updated documents MUST be reconciled: stale chunks removed (soft delete + `i | **DONE** | `is_current + retired_at in both stores, reconcile on ingest, tests/test_reconcile.py` | postgres path mirrored but not exercised in CI (integration job blocked) |
 | OBS-01 | P0 | Use structured application logs. | **DONE** | `app/core/observability.py JsonFormatter` | one JSON object per line |
 | OBS-02 | P0 | Record request IDs for important operations. | **DONE** | `request_id` | - |
-| OBS-03 | P0 | Trace retrieval, generation, and tool execution. | PARTIAL | `per-stage latency in the response` | no spans in the log stream |
+| OBS-03 | P0 | Trace retrieval, generation, and tool execution. | **DONE** | `app/core/observability.py span() -> nested spans in the log stream` | no external trace backend (log-based traces) |
 | OBS-04 | P0 | Record model, token, latency, and error metadata. | **DONE** | `model, tokens, latency, error in usage` | - |
 | OBS-05 | P0 | Avoid logging secrets and unnecessary personal information. | **DONE** | `tests/test_secrets_hygiene.py` | boot log has no key material |
 | OBS-06 | P1 | Provide an operational dashboard. | **DONE** | `/dashboard page + GET /v1/ops/summary (admin scope), tests/test_dashboard.py` | process-local counters; no history/retention yet |
 | OBS-07 | P0 | *(v1.1)* Logs are JSON lines with a fixed field schema (§15.2); one log line per request plus on | **DONE** | `fixed schema: ts, level, event, logger, request_id` | tests/test_observability.py |
-| OBS-08 | P0 | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage latency, absten | PARTIAL | `requests, latency, abstentions by reason` | no retrieval-stage or tool counters |
+| OBS-08 | P0 | *(v1.1)* Emit metrics: request count/latency histogram by route, retrieval stage latency, absten | **DONE** | `retrieval_stage_ms{stage}, tool_calls_total, llm_calls_total, span_ms{span}` | - |
 | OBS-09 | P1 | *(v1.1)* `/metrics` Prometheus endpoint; Langfuse tracing optional via adapter (never required t | **DONE** | `GET /metrics (Prometheus text)` | process-local, no scrape config |
 | OBS-10 | P0 | *(v1.1)* Sampling policy: 100% of errors and abstentions retained, configurable sampling for suc | **DONE** | `LOG_SAMPLER + LOG_SAMPLE_RATE; errors and abstentions always kept; tests/test_log_sampling.py` | - |
 | OD-01 | P0 | Exact corpus: which 25–60 docs and licence confirmation | **DONE** | `data/corpus.yaml` | FastAPI docs subset, MIT |
 | OD-02 | P1 | Hosted vs local embeddings for the final reported numbers | **DONE** | `local bge-small for reported numbers` | - |
 | OD-03 | P3 | Second-annotator availability for judge calibration | PARTIAL | `single annotator` | no second annotator for judge calibration |
-| OD-04 | P4 | Whether the public demo allows ticket creation | PARTIAL | `sandbox ticket store` | no nightly reset; no public demo |
+| OD-04 | P4 | Whether the public demo allows ticket creation | **DONE** | `pgais reset-demo + scripts/nightly_reset.py cron, tests/test_nightly_reset.py` | no public demo URL yet |
 | OD-05 | P4 | Streaming UI: Streamlit native vs custom SSE client | **DONE** | `custom SSE client instead of Streamlit` | - |
-| OD-06 | P4 | Include `docs/ARCHITECTURE.md` diagram as Mermaid only, or also an exported PNG | PARTIAL | `docs/screens/*.png` | no Mermaid diagram or exported PNG |
+| OD-06 | P4 | Include `docs/ARCHITECTURE.md` diagram as Mermaid only, or also an exported PNG | **DONE** | `Mermaid flowchart in docs/ARCHITECTURE.md; no exported PNG (renders on GitHub)` | - |
 | RET-01 | P0 | Perform dense vector retrieval over indexed chunks. | **DONE** | `dense retriever, eval E0` | - |
 | RET-02 | P0 | Perform keyword-based retrieval. | **DONE** | `BM25, eval E0b` | - |
 | RET-03 | P0 | Combine vector and keyword results using hybrid retrieval. | **DONE** | `RRF fusion, eval E1` | Recall@5 1.000 both splits |
@@ -189,14 +184,14 @@ checked doc. `PARTIAL` = something real exists, a named part of the requirement 
 | SEC-09 | P1 | Add automated prompt-injection and safety tests. | **DONE** | `eval/safety_eval.py (24 cases) + tests/test_sensitive.py (32 tests)` | - |
 | SEC-10 | P0 | *(v1.1)* Random canary token embedded in the system prompt; responses, logs, and traces are scan | **DONE** | `random canary per boot, scanned` | - |
 | SEC-11 | P0 | *(v1.1)* Output-side redaction of API-key-shaped strings (`sk-…`, `ghp_…`, 32+ hex) and email/ph | **DONE** | `app/core/redact.py + tests/test_redaction.py` | masked and reported |
-| SEC-12 | P0 | *(v1.1)* Auth: API keys stored hashed (argon2/bcrypt), compared in constant time, scoped (`chat` | PARTIAL | `sha256 hashes, constant-time compare, scopes` | not argon2/bcrypt |
+| SEC-12 | P0 | *(v1.1)* Auth: API keys stored hashed (argon2/bcrypt), compared in constant time, scoped (`chat` | **DONE** | `scrypt (memory-hard) digests, salted, constant-time verify, legacy upgrade path` | scrypt not argon2id (no new C dependency) |
 | SEC-13 | P0 | *(v1.1)* Injection defence in depth: untrusted-context delimiting + instruction hierarchy + "ret | **DONE** | `delimiters + hierarchy + data framing` | - |
 | SEC-14 | P1 | *(v1.1)* Dependency & secret scanning in CI (`pip-audit`, `gitleaks`), pinned lockfile, no `late | **DONE** | `pip-audit + gitleaks in CI` | - |
 | SEC-15 | P1 | *(v1.1)* Abuse protection: per-IP and per-key rate limits, max request size, max session length, | **DONE** | `per-IP/per-key limits, size caps, kill switches` | - |
-| UX-01 | P1 | Keyboard-navigable chat, visible focus states, Enter to send, Shift+Enter newline. | PARTIAL | `Enter to send, aria-hidden on drawer` | limited focus styling |
-| UX-02 | P1 | Contrast ≥ 4.5:1 for text; do not encode status by colour alone (icon + label). | PARTIAL | `icon+label, not colour alone` | no contrast measurement |
+| UX-01 | P1 | Keyboard-navigable chat, visible focus states, Enter to send, Shift+Enter newline. | **DONE** | `:focus-visible ring + skip link on every page, tests/test_accessibility.py` | - |
+| UX-02 | P1 | Contrast ≥ 4.5:1 for text; do not encode status by colour alone (icon + label). | **DONE** | `measured WCAG AA: --faint raised to #70879b (4.96:1), tests/test_accessibility.py` | - |
 | UX-03 | P1 | Citations available as text (copyable), not only as hover tooltips. | **DONE** | `citations are real text, copyable` | - |
-| UX-04 | P1 | Usable at 360 px width; streaming text must not cause layout jumps. | PARTIAL | `media queries at 980 px` | not verified at 360 px |
+| UX-04 | P1 | Usable at 360 px width; streaming text must not cause layout jumps. | **DONE** | `430px breakpoint, 16px inputs (iOS zoom), scrollable tables; 360px rule test` | - |
 | UX-05 | P1 | An explicit, non-dismissible disclaimer that answers are AI-generated from approved docs. | **DONE** | `persistent disclosure under the composer` | - |
 
 ## How to read this

@@ -1,0 +1,81 @@
+# EVAL-11: quality is a build output, not a one-off experiment.
+#
+# The PR job runs the fast gates (ruff/mypy/pytest). This job runs the things that are too
+# slow to block a pull request - the retrieval eval, the safety suite and the judge-scored
+# chat eval - and it fails when a metric drops below the floor recorded in
+# docs/QUALITY-TARGETS.md. A nightly red build is the only kind of eval drift report anyone
+# reads.
+name: eval-nightly
+
+on:
+  schedule:
+    - cron: "30 19 * * *" # 01:00 IST
+  workflow_dispatch:
+    inputs:
+      split:
+        description: "dataset split to evaluate"
+        default: dev
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - "eval/**"
+      - "app/retrieval/**"
+      - "app/core/gate.py"
+      - ".github/workflows/eval-nightly.yml"
+
+concurrency:
+  group: eval-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SPLIT: ${{ github.event.inputs.split || 'dev' }}
+      # the eval runs offline: mock LLM, deterministic hash embeddings
+      LLM_PROVIDER: mock
+      EMBEDDING_BACKEND: hash
+      GATE_USE_CROSS_ENCODER: "false"
+      STORE_BACKEND: sqlite
+      SQLITE_PATH: eval/.nightly.db
+      DATA_DIR: data
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Ingest corpus
+        run: pgais ingest --reset
+
+      - name: Retrieval eval
+        run: python -m eval.run --split "$SPLIT" --modes dense hybrid hybrid_rerank
+
+      - name: Safety eval
+        run: python -m eval.safety_eval
+
+      - name: Chat eval (judge + abstention)
+        run: python -m eval.chat_eval --split "$SPLIT"
+
+      - name: Quality floors
+        run: python scripts/check_eval_floors.py
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports-${{ env.SPLIT }}
+          path: eval/reports/
+          retention-days: 30

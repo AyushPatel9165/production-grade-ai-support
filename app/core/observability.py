@@ -26,6 +26,9 @@ import logging
 import random
 import sys
 import time
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import Lock
 from typing import Any
@@ -85,23 +88,36 @@ def configure_logging(level: str = "INFO", *, stream: Any | None = None) -> None
     root.setLevel(getattr(logging, str(level).upper(), logging.INFO))
 
 
+def render_labels(labels: tuple[tuple[str, str], ...]) -> str:
+    """Prometheus label syntax, shared by `render()` and `snapshot()` so they cannot drift."""
+    if not labels:
+        return ""
+    return "{" + ",".join(f'{k}="{v}"' for k, v in labels) + "}"
+
+
 class Metrics:
     """Process-local counters and latency accumulators, rendered as Prometheus text."""
 
     def __init__(self) -> None:
         self._lock = Lock()
         self._counters: dict[tuple[str, tuple[tuple[str, str], ...]], float] = {}
-        self._latency: dict[str, tuple[int, float]] = {}
+        self._latency: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[int, float]] = {}
 
     def inc(self, name: str, labels: dict[str, str] | None = None, value: float = 1.0) -> None:
         key = (name, tuple(sorted((labels or {}).items())))
         with self._lock:
             self._counters[key] = self._counters.get(key, 0.0) + value
 
-    def observe(self, name: str, milliseconds: float) -> None:
-        count, total = self._latency.get(name, (0, 0.0))
+    def observe(self, name: str, milliseconds: float, labels: dict[str, str] | None = None) -> None:
+        """Record a latency sample.
+
+        Labels matter for OBS-08: "retrieval is slow" is not actionable, "the rerank stage is
+        slow in hybrid mode" is. Same accumulator, one key per label set.
+        """
+        key = (name, tuple(sorted((labels or {}).items())))
         with self._lock:
-            self._latency[name] = (count + 1, total + milliseconds)
+            count, total = self._latency.get(key, (0, 0.0))
+            self._latency[key] = (count + 1, total + milliseconds)
 
     def reset(self) -> None:
         with self._lock:
@@ -123,11 +139,12 @@ class Metrics:
             if labels:
                 label_text = "{" + ",".join(f'{k}="{v}"' for k, v in labels) + "}"
             values[f"{name}{label_text}"] = value
-        for name, (count, total) in latency.items():
-            values[f"{name}_count"] = float(count)
-            values[f"{name}_ms_sum"] = round(total, 3)
+        for (name, labels), (count, total) in latency.items():
+            suffix = render_labels(tuple(labels))
+            values[f"{name}_count{suffix}"] = float(count)
+            values[f"{name}_ms_sum{suffix}"] = round(total, 3)
             if count:
-                values[f"{name}_ms_avg"] = round(total / count, 3)
+                values[f"{name}_ms_avg{suffix}"] = round(total / count, 3)
         return values
 
     def render(self) -> str:
@@ -141,12 +158,60 @@ class Metrics:
                 pairs = ",".join(f'{k}="{v}"' for k, v in labels)
                 label_text = f"{{{pairs}}}"
             lines.append(f"{name}{label_text} {value:g}")
-        for name, (count, total) in sorted(latency.items()):
-            lines.append(f"{name}_count {count}")
-            lines.append(f"{name}_ms_sum {round(total, 3)}")
+        for (name, labels), (count, total) in sorted(latency.items()):
+            suffix = render_labels(labels)
+            lines.append(f"{name}_count{suffix} {count}")
+            lines.append(f"{name}_ms_sum{suffix} {round(total, 3)}")
             if count:
-                lines.append(f"{name}_ms_avg {round(total / count, 3)}")
+                lines.append(f"{name}_ms_avg{suffix} {round(total / count, 3)}")
         return "\n".join(lines) + "\n"
+
+
+_SPAN_STACK: ContextVar[tuple[str, ...]] = ContextVar("span_stack", default=())
+_span_logger = logging.getLogger("app.spans")
+
+
+@contextmanager
+def span(name: str, **attributes: object) -> Iterator[dict[str, object]]:
+    """A timed span that lands in the log stream as one JSON line (OBS-03, AC-14).
+
+    A trace backend is a deployment decision; a *trace* is not. Nesting is tracked in a
+    context variable, so `chat -> retrieval -> rerank` comes out as three lines carrying the
+    same `trace_id` and a parent pointer, and any log pipeline that can index JSON can
+    reconstruct the tree. Durations also go to `/metrics` per span name.
+
+    The yielded dict is mutable: call sites add fields once they know them (chunk counts,
+    cache hits), and they are written on exit.
+    """
+    span_id = uuid.uuid4().hex[:12]
+    parent = _SPAN_STACK.get()
+    parent_id = parent[-1] if parent else ""
+    trace_id = parent[0] if parent else span_id
+    token = _SPAN_STACK.set((*parent, span_id))
+    fields: dict[str, object] = {"trace_id": trace_id, **attributes}
+    started = time.perf_counter()
+    status = "ok"
+    try:
+        yield fields
+    except Exception:
+        status = "error"
+        raise
+    finally:
+        _SPAN_STACK.reset(token)
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        METRICS.inc("span_total", {"span": name, "status": status})
+        METRICS.observe("span_ms", duration_ms, {"span": name})
+        _span_logger.info(
+            "span",
+            extra={
+                "span": name,
+                "span_id": span_id,
+                "parent_id": parent_id,
+                "duration_ms": duration_ms,
+                "status": status,
+                **fields,
+            },
+        )
 
 
 class Sampler:

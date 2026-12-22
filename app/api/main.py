@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -25,10 +25,12 @@ from app.api.schemas import (
     ChatRequestBody,
     ChatResponseBody,
     CitationOut,
+    DocumentUploadBody,
     ErrorBody,
     FeedbackBody,
     FeedbackOut,
     OpsSummaryOut,
+    SummaryBody,
     TicketOut,
     ToolCallOut,
 )
@@ -293,14 +295,22 @@ def healthz() -> HealthOut:
 
 @app.get("/readyz", response_model=ReadyOut, tags=["ops"])
 def readyz() -> ReadyOut:
+    """Real dependency probe: this asks the store a question, it does not report intent.
+
+    AC-20: with Postgres stopped, `counts()` raises and this returns 503 - which is exactly
+    what a load balancer needs to see in order to stop sending traffic to the pod. A readiness
+    check that only says "the process is up" keeps a broken replica in rotation.
+    """
     stack = _stack(app)
     store = stack["store"]
     settings = stack["settings"]
     try:
         counts = store.counts()
     except Exception as exc:
+        METRICS.inc("readiness_failures_total")
         raise HTTPException(
-            status_code=503, detail={"code": "DEPENDENCY_UNAVAILABLE", "message": str(exc)}
+            status_code=503,
+            detail={"code": "DEPENDENCY_UNAVAILABLE", "message": f"{store.backend}: {exc}"},
         ) from exc
     ready = counts["chunks"] > 0
     return ReadyOut(
@@ -312,6 +322,88 @@ def readyz() -> ReadyOut:
         llm_provider=str(settings.llm_provider),
         detail=None if ready else "index is empty - run `pgais ingest`",
     )
+
+
+@app.get("/v1/admin/documents", tags=["admin"])
+def admin_list_documents(
+    principal: Annotated[Principal, Depends(require_scope("admin"))],
+    include_retired: bool = Query(default=False),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict[str, object]:
+    """List what is in the index, including retired pages (KB-08).
+
+    Read-only and admin-scoped: the knowledge base is the thing the answers are made of, so
+    "what is actually in there" is an operational question, not a customer one.
+    """
+    store = _stack(app)["store"]
+    rows = store.list_documents(include_retired=include_retired, limit=limit)
+    return {"count": len(rows), "documents": rows}
+
+
+@app.post("/v1/admin/documents", tags=["admin"])
+def admin_upload_document(
+    request: Request,
+    body: DocumentUploadBody,
+    principal: Annotated[Principal, Depends(require_scope("admin"))],
+) -> dict[str, object]:
+    """Write one Markdown page into the corpus and index it immediately (KB-08)."""
+    from app.embed.base import get_embedder
+    from app.ingest import ingest_document
+
+    settings = _stack(app)["settings"]
+    _enforce_rate_limit(request, principal, "admin", 10, 60)
+    store = _stack(app)["store"]
+    root = Path(settings.data_dir) / str(settings.corpus_set_id)
+    target = (root / body.path).resolve()
+    if root.resolve() not in target.parents:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "VALIDATION_ERROR", "message": "path escapes the corpus directory"},
+        )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(body.content, encoding="utf-8")
+    embedder = get_embedder(str(settings.embedding_backend), settings.embedding_model)
+    try:
+        report = ingest_document(settings, store, embedder, body.path)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(
+            status_code=400, detail={"code": "VALIDATION_ERROR", "message": str(exc)}
+        ) from exc
+    METRICS.inc("admin_document_uploads_total")
+    return {"path": body.path, **report.__dict__}
+
+
+@app.post("/v1/admin/documents/{doc_id:path}/retire", tags=["admin"])
+def admin_retire_document(
+    doc_id: str, principal: Annotated[Principal, Depends(require_scope("admin"))]
+) -> dict[str, object]:
+    """Soft-delete a page: its chunks stop being retrievable, nothing is destroyed (KB-15)."""
+    store = _stack(app)["store"]
+    retired = store.retire_document(doc_id)
+    return {"doc_id": doc_id, "chunks_retired": retired}
+
+
+@app.post("/v1/admin/documents/{doc_id:path}/restore", tags=["admin"])
+def admin_restore_document(
+    doc_id: str, principal: Annotated[Principal, Depends(require_scope("admin"))]
+) -> dict[str, object]:
+    store = _stack(app)["store"]
+    return {"doc_id": doc_id, "chunks_restored": store.restore_document(doc_id)}
+
+
+@app.get("/v1/ops/audit", tags=["ops"])
+def ops_audit(
+    principal: Annotated[Principal, Depends(require_scope("admin"))],
+    limit: int = Query(default=25, ge=1, le=200),
+) -> dict[str, object]:
+    """Recent tool invocations, newest first (ACT-14).
+
+    Admin scope: this is the trail that answers "who asked for that ticket to be created,
+    and did they confirm it?" - it is not customer-visible.
+    """
+    store = _stack(app)["store"]
+    rows = store.list_tool_audit(limit=limit)
+    return {"count": len(rows), "entries": rows, "args_stored": "sha256 hash only"}
 
 
 @app.get("/v1/ops/summary", response_model=OpsSummaryOut, tags=["ops"])
@@ -404,11 +496,46 @@ def chat(
     request: Request,
     body: ChatRequestBody,
     principal: Annotated[Principal, Depends(require_scope("chat"))],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ChatResponseBody:
+    """One turn. `Idempotency-Key` makes a retried POST safe (API-13).
+
+    Mobile clients retry on a timeout they cannot distinguish from a lost request; without
+    this header the retry creates a second ticket. Same key + same message = the stored
+    response replayed with `idempotent_replay: true`; same key + different message = 409,
+    because silently answering a different question under an old key is worse than an error.
+    """
     from app.services.chat import ChatError
 
     settings = _stack(app)["settings"]
     _enforce_rate_limit(request, principal, "chat", int(settings.rate_limit_chat_per_min), 60)
+
+    store = _stack(app)["store"]
+    fingerprint = ""
+    if idempotency_key:
+        import hashlib
+        import json as _json
+
+        key = idempotency_key.strip()[:128]
+        fingerprint = hashlib.sha256(
+            _json.dumps(
+                {"message": body.message, "session_id": body.session_id}, sort_keys=True
+            ).encode()
+        ).hexdigest()[:32]
+        seen = store.find_idempotent(principal.key_id, key)
+        if seen is not None:
+            if str(seen["fingerprint"]) != fingerprint:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "code": "IDEMPOTENCY_CONFLICT",
+                        "message": "Idempotency-Key was already used with a different message",
+                    },
+                )
+            replayed = ChatResponseBody.model_validate_json(str(seen["payload"]))
+            replayed.idempotent_replay = True
+            METRICS.inc("idempotent_replays_total")
+            return replayed
     service = _stack(app)["service"]
     try:
         result = service.handle(
@@ -422,7 +549,7 @@ def chat(
             status_code=exc.http_status, detail={"code": exc.code, "message": exc.message}
         ) from exc
 
-    return ChatResponseBody(
+    response_body = ChatResponseBody(
         request_id=result.request_id,
         session_id=result.session_id,
         answer=result.answer,
@@ -455,6 +582,14 @@ def chat(
         retrieval_mode=result.retrieval_mode,
         redactions=result.redactions,
     )
+    if idempotency_key:
+        store.remember_idempotent(
+            principal.key_id,
+            idempotency_key.strip()[:128],
+            fingerprint,
+            response_body.model_dump_json(),
+        )
+    return response_body
 
 
 @app.post("/v1/chat/stream", tags=["chat"])
@@ -560,6 +695,50 @@ def submit_feedback(
         reason_code=row["reason_code"] if row["reason_code"] else None,
         created_at=str(row["created_at"]),
     )
+
+
+@app.post("/v1/summary", tags=["chat"])
+def ticket_summary(
+    request: Request,
+    body: SummaryBody,
+    principal: Annotated[Principal, Depends(require_scope("chat"))],
+) -> dict[str, object]:
+    """Structured handoff summary for the current session (ANS-08).
+
+    Assembled deterministically from the session, the citations of the last answer and the
+    gate verdict - no model call, so escalation still composes when the provider is down,
+    and the summary cannot invent a symptom the customer never reported.
+    """
+    from app.core.summary import build_summary
+
+    settings = _stack(app)["settings"]
+    _enforce_rate_limit(request, principal, "summary", int(settings.rate_limit_chat_per_min), 60)
+    service = _stack(app)["service"]
+    if not service.sessions.check_owner(body.session_id, principal.key_id):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN", "message": "This session belongs to another account."},
+        )
+    history = service.sessions.history(body.session_id)
+    question = body.message or (history[-1]["content"] if history else "")
+    summary = build_summary(history=history, question=question)
+    summary.steps_already_tried = [
+        str(entry["event"]) for entry in store_audit(service, principal.key_id, body.session_id)
+    ]
+    return summary.to_dict()
+
+
+def store_audit(service: Any, principal: str, session_id: str) -> list[dict[str, object]]:
+    """Tool actions already taken in this session - what the human agent should not repeat."""
+    try:
+        rows = service.store.list_tool_audit(limit=100)
+    except Exception:
+        return []
+    return [
+        {"event": f"{row['tool']} {row['phase']}"}
+        for row in rows
+        if str(row.get("session_id")) == session_id and str(row.get("principal")) == principal
+    ]
 
 
 @app.get("/v1/tickets/{ticket_id}", response_model=TicketOut, tags=["tickets"])

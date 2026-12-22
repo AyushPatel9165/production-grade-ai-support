@@ -12,7 +12,7 @@
   --line-soft:#141d27;
   --ink:#e8eef5;
   --dim:#93a7ba;
-  --faint:#61788d;
+  --faint:#70879b;   /* 4.96:1 on --panel, 5.28:1 on --bg (WCAG AA) */
   --accent:#4ade80;
   --accent-ink:#06240f;
   --blue:#38bdf8;
@@ -338,3 +338,27 @@ pre.code .key{color:#7cc7f2}
 /* CHAT-05: feedback sits under the telemetry strip, small enough to ignore. */
 .feedback-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .feedback-row .small{opacity:.6}
+
+/* UX-01: a keyboard user must be able to see where they are. `:focus-visible` keeps the ring
+   off mouse clicks (which is what made people remove focus styles in the first place) while
+   guaranteeing it for Tab. */
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline:2px solid var(--blue);outline-offset:2px}
+.btn:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+/* Skip link: first Tab stop, invisible until focused. */
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--panel);
+  color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.skip-link:focus{left:12px}
+
+/* UX-04: 360px is the widest phone in portrait that still counts as small. Nothing below
+   may force a horizontal scroll: the composer, the chat column and the tables all collapse. */
+@media (max-width:430px){
+  .wrap{padding-left:12px;padding-right:12px}
+  .nav .nav-links{gap:8px;flex-wrap:wrap}
+  .chat-input{font-size:16px}          /* prevents iOS zoom-on-focus */
+  .feedback-row{gap:6px}
+  table.mini{display:block;overflow-x:auto;white-space:nowrap}
+  pre,code{overflow-x:auto;max-width:100%}
+  h1{font-size:22px !important}
+}

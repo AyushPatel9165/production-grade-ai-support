@@ -1,8 +1,16 @@
 """API-key authentication, scopes and rate limiting (API-07/08, SEC-12, SEC-15).
 
-Keys are stored as SHA-256 digests in `AUTH_API_KEYS` (`scopes:hash;scopes:hash`),
-never in plaintext. The principal (not the model) decides which customer a ticket
-belongs to, which is what makes tool authorisation meaningful.
+Keys are stored as **memory-hard hashes** in `AUTH_API_KEYS` (`scopes:hash;scopes:hash`),
+never in plaintext. `hash_key()` uses `scrypt` from the standard library: a plain SHA-256
+digest of a 32-character API key is fast to brute-force if the table ever leaks, and "the
+table never leaks" is not a control. scrypt was chosen over argon2id only to avoid adding a
+C extension to a project that must install everywhere; both are memory-hard.
+
+Legacy SHA-256 digests are still accepted so a running deployment can rotate its table
+without downtime - `needs_rehash()` tells an operator which entries to replace.
+
+The principal (not the model) decides which customer a ticket belongs to, which is what
+makes tool authorisation meaningful.
 """
 
 from __future__ import annotations
@@ -10,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import secrets
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -32,8 +41,59 @@ class Principal:
         return scope in self.scopes
 
 
-def hash_key(raw: str) -> str:
+#: scrypt parameters (RFC 7914). n=2**14 is ~16 MB and ~30 ms on a laptop, which is the
+#: point: cheap for one login, expensive for a million guesses.
+_SCRYPT_N = 2**14
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+_SCRYPT_DKLEN = 32
+
+
+def hash_key(raw: str, *, salt: bytes | None = None) -> str:
+    """Memory-hard digest, `scrypt$n$r$p$salt$hash`, of a presented API key.
+
+    A random salt per key means two keys with the same secret (nobody should have two, but)
+    still produce different digests, so the table cannot be compared against a rainbow list.
+    """
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.scrypt(
+        raw.encode("utf-8"),
+        salt=salt,
+        n=_SCRYPT_N,
+        r=_SCRYPT_R,
+        p=_SCRYPT_P,
+        dklen=_SCRYPT_DKLEN,
+    )
+    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt.hex()}${digest.hex()}"
+
+
+def legacy_hash_key(raw: str) -> str:
+    """The pre-SEC-12 digest, kept so an existing table keeps working during rotation."""
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def verify_key(raw: str, stored: str) -> bool:
+    """Constant-time check of a presented key against either digest format."""
+    if stored.startswith("scrypt$"):
+        try:
+            _, n, r, p, salt_hex, expected_hex = stored.split("$")
+            digest = hashlib.scrypt(
+                raw.encode("utf-8"),
+                salt=bytes.fromhex(salt_hex),
+                n=int(n),
+                r=int(r),
+                p=int(p),
+                dklen=len(expected_hex) // 2,
+            )
+        except (ValueError, KeyError):
+            return False
+        return hmac.compare_digest(digest.hex(), expected_hex)
+    return hmac.compare_digest(legacy_hash_key(raw), stored)
+
+
+def needs_rehash(stored: str) -> bool:
+    """True for a legacy SHA-256 entry that should be replaced with a scrypt digest."""
+    return not stored.startswith("scrypt$")
 
 
 def parse_api_keys(raw: str) -> dict[str, frozenset[str]]:
@@ -73,10 +133,13 @@ class Authenticator:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={"code": "UNAUTHENTICATED", "message": "missing X-API-Key header"},
             )
-        digest = hash_key(presented)
         for known, scopes in self.keys.items():
-            if hmac.compare_digest(digest, known):
-                return Principal(key_id=known[:12], scopes=scopes)
+            if verify_key(presented, known):
+                if needs_rehash(known):
+                    logger.warning(
+                        "legacy sha256 API key in use - re-hash it with hash_key() to upgrade"
+                    )
+                return Principal(key_id=known[-8:], scopes=scopes)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "UNAUTHENTICATED", "message": "invalid API key"},

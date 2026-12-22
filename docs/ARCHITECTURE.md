@@ -42,6 +42,69 @@ Paths below are the **shipped** layout; the PRD's planned names are noted where 
 
 Dependency rule: `api → services → core → (interfaces)` and `adapters` implement those interfaces. `core/` must not import `adapters/` or any provider SDK.
 
+```mermaid
+flowchart TB
+  subgraph client["Client"]
+    UI["Static UI<br/>/ , /chat , /explorer , /dashboard"]
+    API_CALLER["API caller<br/>(X-API-Key, scope)"]
+  end
+
+  subgraph edge["Transport"]
+    MW["FastAPI middleware<br/>request id · JSON logs · /metrics"]
+    SEC["security.py<br/>scrypt key verify · scope · rate limit"]
+  end
+
+  subgraph orch["Orchestration — app/services/chat.py"]
+    TURN["turn state machine<br/>retrieve → gate → generate → post-check"]
+    SESS["sessions (10 turns, owner check)"]
+    CONF["confirmations<br/>cfm_ tokens, single use, TTL"]
+    AUDIT["audit (ACT-14)<br/>args as sha256"]
+  end
+
+  subgraph core["Domain — app/core"]
+    RET["retrieval pipeline<br/>dense + BM25 → RRF → cross-encoder"]
+    GATE["grounding gate<br/>relevance · margin · coverage"]
+    PROMPT["versioned prompt + delimited context"]
+    CITE["citations + post-check<br/>unsupported ratio · canary scan"]
+    TOOLS["tool registry<br/>strict schema · allowlist · ownership"]
+    SUM["app/core/summary.py (ANS-08)<br/>deterministic handoff"]
+  end
+
+  subgraph adapters["Adapters"]
+    STORE[("Store<br/>SQLite dev/CI · Postgres+pgvector prod")]
+    LLM["LLM: openai · ollama · mock"]
+    EMB["Embedder: ONNX local · hash (tests)"]
+  end
+
+  subgraph quality["Quality loop"]
+    EVAL["eval/run.py · chat_eval · safety_eval · tool_eval"]
+    FLOORS["check_eval_floors.py"]
+    CI["ci.yml (PR gates)"]
+    NIGHT["eval-nightly.yml (cron 19:30 UTC)"]
+  end
+
+  UI --> MW
+  API_CALLER --> MW
+  MW --> SEC --> TURN
+  TURN --> SESS
+  TURN --> RET --> EMB
+  RET --> STORE
+  TURN --> GATE --> RET
+  TURN --> PROMPT --> LLM
+  TURN --> TOOLS --> CONF
+  TOOLS --> AUDIT --> STORE
+  TURN --> CITE
+  TURN --> SUM
+  EVAL --> RET
+  EVAL --> TURN
+  NIGHT --> EVAL --> FLOORS
+  CI --> NIGHT
+```
+
+The diagram is Mermaid source, not a picture: GitHub renders it on the repository page, and a
+diff that changes the topology shows up as a reviewable text change. There is no exported PNG
+to drift out of date (OD-06).
+
 ### 2.1 The UI is served, not built
 
 The browser layer is deliberately boring: three HTML files, one stylesheet, one script, zero

@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from app.core.observability import METRICS, span
 from app.embed.base import Embedder
 from app.retrieval.fusion import contributions, rrf_fuse
 from app.retrieval.rerank import get_reranker
@@ -123,6 +124,22 @@ class Retriever:
         serving chunks from a document that no longer exists. Debug requests bypass the
         cache: they exist to show the machinery, not to be fast.
         """
+        with span("retrieval", mode=mode, top_k=top_k or 0) as fields:
+            result = self._cached_retrieve(
+                query, mode=mode, top_k=top_k, include_debug=include_debug
+            )
+            fields["hits"] = len(result.hits)
+            fields["degraded"] = result.degraded
+            fields["cache_hit"] = result.timings_ms.get("cache_hit", 0.0) > 0
+        return result
+
+    def _cached_retrieve(
+        self,
+        query: str,
+        mode: Mode = "hybrid_rerank",
+        top_k: int | None = None,
+        include_debug: bool = False,
+    ) -> RetrievalResult:
         if include_debug:
             return self._retrieve(query, mode=mode, top_k=top_k, include_debug=True)
 
@@ -244,6 +261,16 @@ class Retriever:
                 ],
                 "rerank": rerank_info,
             }
+
+        # OBS-08: per-stage latency and outcome as metrics, not only as a field in the
+        # response - otherwise "retrieval feels slow" can only be answered by reading a
+        # request body somebody happened to keep.
+        for stage, stage_ms in timings.items():
+            METRICS.observe("retrieval_stage_ms", round(stage_ms, 3), {"stage": stage})
+        METRICS.inc(
+            "retrieval_requests_total",
+            {"mode": mode, "degraded": "true" if degraded else "false"},
+        )
 
         return RetrievalResult(
             query=query,

@@ -227,4 +227,12 @@ class ToolExecutor:
             return None, f"invalid argument {location}: {first.get('msg')}"
 
     def run(self, name: str, args: object, principal: str, session_id: str) -> ToolOutcome:
-        return self.tools.execute(name, args, principal, session_id)  # type: ignore[arg-type]
+        """Every tool call is a span and two counters: what ran, and whether it worked."""
+        from app.core.observability import METRICS, span
+
+        with span("tool", tool=name, state_changing=self.is_state_changing(name)) as fields:
+            outcome = self.tools.execute(name, args, principal, session_id)  # type: ignore[arg-type]
+            ok = bool(getattr(outcome, "ok", False))
+            fields["ok"] = ok
+            METRICS.inc("tool_calls_total", {"tool": name, "outcome": "ok" if ok else "error"})
+            return outcome

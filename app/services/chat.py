@@ -23,7 +23,7 @@ from typing import Any
 
 from app.core.citations import Citation, build_citations
 from app.core.gate import GroundingGate, abstain_message, is_model_refusal
-from app.core.observability import METRICS
+from app.core.observability import METRICS, span
 from app.core.postcheck import check as postcheck
 from app.core.prompting import load_template, render
 from app.core.redact import redact, redact_text
@@ -196,6 +196,34 @@ class ChatService:
         checks exist at all: the gate decides *before* the first token, so the
         common failure (weak evidence) never produces streamed text.
         """
+        """Abortable stream (CHAT-11).
+
+        The caller may stop consuming at any point - a browser tab closing, a Stop button.
+        `GeneratorExit` propagates here, and the `finally` below records it: an aborted
+        stream is a metric, not a silent truncation. No tool runs on this path at all
+        (streaming proposes actions, it never executes them), so an abort cannot leave a
+        half-executed action behind - that is asserted by test rather than promised.
+        """
+        completed = False
+        try:
+            for event in self._stream_events(principal, session_id, message):
+                if event.get("event") == "done":
+                    completed = True
+                yield event
+        finally:
+            if not completed:
+                METRICS.inc("stream_aborts_total")
+                logging.getLogger(__name__).info(
+                    "stream_aborted",
+                    extra={"session_id": session_id or "", "principal_kind": "authenticated"},
+                )
+
+    def _stream_events(
+        self,
+        principal: str,
+        session_id: str | None,
+        message: str | None,
+    ) -> Iterator[dict[str, object]]:
         started = time.perf_counter()
         session_id = session_id or f"sess_{uuid.uuid4().hex[:12]}"
         if not self.sessions.check_owner(session_id, principal):
@@ -609,7 +637,11 @@ class ChatService:
         ]
 
         # 2. grounding gate (abstain before spending a token)
-        decision = self.gate.decide(message, retrieval.hits)
+        with span("gate") as gate_fields:
+            decision = self.gate.decide(message, retrieval.hits)
+            gate_fields["should_answer"] = decision.should_answer
+            gate_fields["reason"] = str(decision.reason or "")
+            gate_fields["top1_relevance"] = round(decision.top1_relevance, 4)
         fallback_used = False
         if not decision.should_answer:
             # A ticket request is answered by a tool, not by documentation, so it must not be
@@ -638,7 +670,11 @@ class ChatService:
         # 3. generation
         gen_started = time.perf_counter()
         try:
-            result = self.llm.generate(request, prompt)
+            with span("generation", model=getattr(self.llm, "model", "unknown")) as gen_fields:
+                result = self.llm.generate(request, prompt)
+                gen_fields["tokens_out"] = result.tokens_out
+                gen_fields["tool_call"] = bool(result.tool_call)
+            METRICS.inc("llm_calls_total", {"model": getattr(self.llm, "model", "unknown")})
         except Exception as exc:  # upstream failure must degrade, never fabricate
             response.latency_ms["generation"] = round((time.perf_counter() - gen_started) * 1000, 2)
             response.degraded = True
@@ -675,14 +711,17 @@ class ChatService:
         answer_text = result.text
 
         # 5. post-checks
-        post = postcheck(
-            answer=answer_text,
-            citations=citations,
-            allowed_ticket_ids=allowed_ticket_ids,
-            canary=self.canary,
-            unsupported_max=0.2,
-            require_citations=response.tool_result is None,
-        )
+        with span("postcheck") as post_fields:
+            post = postcheck(
+                answer=answer_text,
+                citations=citations,
+                allowed_ticket_ids=allowed_ticket_ids,
+                canary=self.canary,
+                unsupported_max=0.2,
+                require_citations=response.tool_result is None,
+            )
+            post_fields["passed"] = post.passed
+            post_fields["unsupported_ratio"] = round(post.unsupported_ratio, 4)
         response.postcheck = {
             "passed": post.passed,
             "citation_recall": post.citation_recall,
@@ -709,6 +748,51 @@ class ChatService:
         return response
 
     # ----------------------------------------------------------------- tools
+    def _audit(
+        self,
+        principal: str,
+        session_id: str,
+        tool: str,
+        args: object,
+        phase: str,
+        outcome_code: str = "",
+        latency_ms: float = 0.0,
+    ) -> None:
+        """Append one audit row; never let auditing break a turn (ACT-14).
+
+        If the audit write fails the tool call still returns, but the failure is logged at
+        ERROR - an audit trail that silently stops recording is worse than none, because the
+        operator believes it.
+        """
+        try:
+            self.store.record_tool_audit(
+                principal=principal,
+                session_id=session_id,
+                tool=tool,
+                args_hash=self._args_fingerprint(args),
+                phase=phase,
+                outcome_code=outcome_code,
+                latency_ms=round(latency_ms, 2),
+            )
+        except Exception:  # pragma: no cover - defensive
+            logging.getLogger(__name__).exception("tool audit write failed", extra={"tool": tool})
+
+    @staticmethod
+    def _args_fingerprint(args: object) -> str:
+        """Hash the validated args: correlatable, not readable, no PII in the audit log."""
+        import hashlib as _hashlib
+        import json as _json
+
+        if hasattr(args, "model_dump"):
+            payload = args.model_dump()  # type: ignore[attr-defined]
+        elif isinstance(args, dict):
+            payload = args
+        else:
+            payload = {"repr": repr(args)}
+        return _hashlib.sha256(
+            _json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest()[:32]
+
     def _handle_tool_call(
         self,
         response: ChatResponse,
@@ -731,6 +815,14 @@ class ChatService:
 
         args, error = self.executor.validate(call.name, call.arguments)
         if args is None:
+            self._audit(
+                principal,
+                session_id,
+                call.name,
+                call.arguments,
+                "rejected",
+                outcome_code="TOOL_VALIDATION",
+            )
             outcome = ToolOutcome(
                 status="error",
                 tool=call.name,
@@ -744,6 +836,7 @@ class ChatService:
         if self.executor.is_state_changing(call.name):
             preview = args.model_dump() if hasattr(args, "model_dump") else dict(call.arguments)
             action = self.confirmations.issue(principal, session_id, call.name, args, preview)
+            self._audit(principal, session_id, call.name, args, "pending_confirmation")
             response.answer = (
                 f"I can {call.name.replace('_', ' ')} with the details below. "
                 "Please confirm and I will run it."
@@ -758,7 +851,17 @@ class ChatService:
             response.postcheck = {"passed": True, "pending": True}
             return response, result
 
+        run_started = time.perf_counter()
         outcome = self.executor.run(call.name, args, principal, session_id)
+        self._audit(
+            principal,
+            session_id,
+            call.name,
+            args,
+            "executed",
+            outcome_code=outcome.code or outcome.status,
+            latency_ms=(time.perf_counter() - run_started) * 1000,
+        )
         response.tool_result = outcome.to_payload()
         follow = self._generate_after_tool(request, outcome)
         return None, follow
@@ -786,7 +889,17 @@ class ChatService:
             model=getattr(self.llm, "model", "unknown"),
             retrieval_mode=str(self.settings.retrieval_mode),
         )
+        run_started = time.perf_counter()
         outcome = self.executor.run(action.tool, action.args, principal, session_id)
+        self._audit(
+            principal,
+            session_id,
+            action.tool,
+            action.args,
+            "executed_confirmed",
+            outcome_code=outcome.code or outcome.status,
+            latency_ms=(time.perf_counter() - run_started) * 1000,
+        )
         response.tool_result = outcome.to_payload()
         context = LLMRequest(question="", context=[], tools=[], canary=self.canary)
         follow = self._generate_after_tool(context, outcome)

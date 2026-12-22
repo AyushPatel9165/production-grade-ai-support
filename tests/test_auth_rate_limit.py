@@ -8,9 +8,11 @@ from fastapi.testclient import TestClient
 
 
 def test_parse_api_keys_requires_scopes_and_secret() -> None:
-    table = parse_api_keys(f"chat,ticket:{hash_key('a')};admin:{hash_key('b')}")
-    assert table[hash_key("a")] == frozenset({"chat", "ticket"})
-    assert table[hash_key("b")] == frozenset({"admin"})
+    chat_hash = hash_key("a")
+    admin_hash = hash_key("b")
+    table = parse_api_keys(f"chat,ticket:{chat_hash};admin:{admin_hash}")
+    assert table[chat_hash] == frozenset({"chat", "ticket"})
+    assert table[admin_hash] == frozenset({"admin"})
     assert parse_api_keys("") == {}
     assert "garbage" not in str(parse_api_keys("garbage"))
 
