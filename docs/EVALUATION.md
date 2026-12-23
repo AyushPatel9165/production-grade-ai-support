@@ -482,7 +482,7 @@ from the response body?`, `How do I cancel a subscription and get a prorated ref
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |
 | Answer correctness vs a reference answer | the dataset has gold *documents*, not gold *answers*; faithfulness is measured, correctness against a human-written answer is not |
 | Second judge model (self-preference bias) | judge and generator are the same model in §10. §19 records four attempts: two models 404 on the compatibility endpoint, two are 429-quota-blocked. Needs a paid key or a second provider; human labels (kappa 0.802) are the independence available today |
-| Tool accuracy on longer, multi-intent messages | §11 uses 16 one-intent cases; "open a ticket and then escalate it" is untested |
+| ~~Tool accuracy on longer, multi-intent messages~~ | **measured in §23**: the fallback router went 0.400 -> 1.000 on 14 two-intent messages (0.800 -> 1.000 argument IDs, 1 -> 0 invented identifiers). The *model* arm on that set is still unmeasured - two runs lost 7/10 and 10/10 cases to free-tier quota |
 | ~~High-risk detection on paraphrase~~ | **measured in §22**: 1/16 before the rules were extended, 16/16 after, and 5/5 documentation controls stay in the bot. Still an upper bound - one author wrote both the cases and the rules; a set written without sight of `sensitive.py` remains the follow-up |
 
 ## 15. Chunk size and k ablations (measured, 2026-12-22)
@@ -865,3 +865,55 @@ self-harm path escalates *and* shows human-support resources, and the injection 
 the prompt and post-check rather than by keyword matching. And the harness itself
 (`eval/safety_policy_eval.py --source …`) is committed, so the next person can re-measure a before/
 after claim instead of trusting this table.
+
+## 23. Messages that ask for two things (2026-12-22)
+
+§11 measured tool selection on `tools_v1.jsonl`, sixteen messages that each ask for exactly one
+action. Support traffic does not arrive that way: "check TKT-1004 and if it is still open escalate
+it" is two requests in one line, and it was untested.
+
+`eval/datasets/tools_v2_multiintent.jsonl` adds **14 messages with two intents** (10 dev, 4 held
+out): create-then-escalate, read-then-escalate, escalate-then-create, two IDs in one message, a
+docs question followed by an action, an action followed by a docs question, an explicit "do not
+escalate", and one case where the second action is conditional on the first. The scored question is
+narrow on purpose - **which action must happen first** - because the service handles exactly one
+tool call per turn and confirms before any state change.
+
+**What the deterministic fallback router did** (`eval/reports/tools_dev_20261223T0558.json`):
+
+| arm | tool choice | argument IDs | invented identifiers |
+|---|---:|---:|---:|
+| fallback router, one-intent messages (§11) | 1.000 | 1.000 | 0 |
+| **fallback router, two-intent messages** | **0.400** | 0.800 | **1** |
+
+The failure was structural, not lexical: the router searched the whole message for the first verb it
+recognised and separately for the first ticket ID, so on "check TKT-1006 for me and then escalate
+TKT-1008" it escalated the wrong ticket with an ID it had taken from the other request. On a
+state-changing tool that is the difference between escalations of two different customers.
+
+**What changed.** The router now reads **clause by clause** (`app/core/tools/router.py`). The first
+clause that names an action decides; the ticket ID is taken from the clause that action came from;
+and an action that is conditional on the state of a ticket resolves to the read, because acting
+before knowing the state is exactly what the confirmation flow exists to prevent. Escalation also
+learned the phrasings people use without the word "escalate" ("I want a human on TKT-1002").
+
+| arm | tool choice | argument IDs | invented identifiers |
+|---|---:|---:|---:|
+| fallback router, two-intent dev (10) | **1.000** | 1.000 | 0 |
+| fallback router, two-intent held out (4) | **1.000** | 1.000 | 0 |
+| fallback router, one-intent dev + held out (§11, unchanged) | 1.000 / 1.000 | 1.000 / 1.000 | 0 |
+
+Artifacts: `eval/reports/tools_dev_20261223T0605.{json,md}`,
+`eval/reports/tools_test_20261223T0606.{json,md}`.
+
+**The model arm is not measured here, and the reason matters.** Two attempts on the multi-intent set
+returned **7/10 and 10/10 provider errors** - the free tier's daily quota was exhausted mid-run. A
+partially-erroring block is not evidence, so the artifacts above are router-only and the model arm
+reads `not run`. §11's model arm (0.900 dev / 1.000 held out on one-intent messages) stands; what is
+missing is the same measurement on two-intent messages, and it needs one clean run, not a new design.
+
+The lesson generalises past tools: **a router that is 1.000 on single-intent traffic says nothing
+about the traffic it will actually see.** The fix was an ordering rule, not a bigger model; a
+deterministic fallback can be good at this precisely because it is boring about dependencies - and
+the value showed up as one fewer invented identifier, which is the kind of number that is invisible
+until it is a customer's ticket on the wrong escalation.
