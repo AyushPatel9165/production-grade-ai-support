@@ -124,3 +124,47 @@ def test_a_404_is_not_retried_but_a_429_is() -> None:
     assert _retryable(status_error(404)) is False
     assert _retryable(status_error(400)) is False
     assert _retryable(JudgeError("unparseable reply")) is True
+
+
+def test_judge_can_use_its_own_endpoint_and_key() -> None:
+    """A cross-vendor judge must not be forced onto the generator's endpoint.
+
+    Self-preference bias is only measurable if the judge can be a *different*
+    provider; wiring it to `openai_base_url` unconditionally would make
+    JUDGE_MODEL alone look like a second opinion when it is not.
+    """
+    from types import SimpleNamespace
+
+    from eval.judge import get_judge
+
+    settings = SimpleNamespace(
+        openai_base_url="https://generator.invalid/v1",
+        openai_api_key="generator-key",
+        judge_base_url="https://judge.invalid/v1",
+        judge_api_key="judge-key",
+        judge_model="judge-model",
+        llm_model="generator-model",
+    )
+    judge = get_judge(settings)
+    assert judge.base_url == "https://judge.invalid/v1"
+    assert judge.api_key == "judge-key"
+    assert judge.model == "judge-model"
+
+
+def test_judge_falls_back_to_the_generator_endpoint() -> None:
+    from types import SimpleNamespace
+
+    from eval.judge import get_judge
+
+    settings = SimpleNamespace(
+        openai_base_url="https://generator.invalid/v1",
+        openai_api_key="generator-key",
+        judge_base_url="",
+        judge_api_key="",
+        judge_model="",
+        llm_model="generator-model",
+    )
+    judge = get_judge(settings)
+    assert judge.base_url == "https://generator.invalid/v1"
+    assert judge.api_key == "generator-key"
+    assert judge.model == "generator-model"

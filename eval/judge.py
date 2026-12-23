@@ -249,12 +249,17 @@ class LLMJudge:
 
 def get_judge(settings: object) -> LLMJudge:
     """Build the judge from settings. `JUDGE_MODEL` falls back to the generator model."""
-    api_key = str(getattr(settings, "openai_api_key", ""))
+    api_key = str(getattr(settings, "judge_api_key", "")) or str(
+        getattr(settings, "openai_api_key", "")
+    )
     if not api_key:
-        raise JudgeError("OPENAI_API_KEY is required for the LLM judge")
+        raise JudgeError("OPENAI_API_KEY (or JUDGE_API_KEY) is required for the LLM judge")
     model = str(getattr(settings, "judge_model", "") or getattr(settings, "llm_model", ""))
     return LLMJudge(
-        base_url=str(getattr(settings, "openai_base_url", "https://api.openai.com/v1")),
+        base_url=str(
+            getattr(settings, "judge_base_url", "")
+            or getattr(settings, "openai_base_url", "https://api.openai.com/v1")
+        ),
         api_key=api_key,
         model=model,
         timeout_s=int(getattr(settings, "llm_timeout_s", 60)),

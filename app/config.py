@@ -92,8 +92,15 @@ class Settings(BaseSettings):
     # vLLM or LiteLLM. Measured numbers are only comparable per (base_url, model).
     openai_base_url: str = "https://api.openai.com/v1"
     # Empty = judge with the generator model. Set it to a *different* model to
-    # remove the self-preference bias the report warns about.
+    # remove the self-preference bias the report warns about. A different model
+    # on the same vendor is the cheap fix; a different vendor is the stronger
+    # one, and it is what judge_base_url exists for.
     judge_model: str = ""
+    # Empty = reuse openai_base_url / openai_api_key. Set both to judge with a
+    # second provider (e.g. generator on Gemini's compat layer, judge on
+    # OpenRouter) without touching the generator's credentials.
+    judge_base_url: str = ""
+    judge_api_key: str = ""
     # A second judge model is how the self-preference bias gets measured instead of assumed; free
     # tiers rate-limit harder than the generator does, so the judge needs its own retry budget and
     # enough output tokens to finish a JSON reply (a truncated reply is an unparseable one).
