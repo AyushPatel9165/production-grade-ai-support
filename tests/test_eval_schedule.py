@@ -137,7 +137,8 @@ def test_floors_say_so_when_a_report_is_missing(tmp_path: Path) -> None:
         env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "."},
     )
     assert result.returncode == 0
-    assert result.stdout.count("skip") == 3
+    # retrieval, chat, safety, safety policy and the two-intent tool router: five evidence sources
+    assert result.stdout.count("skip") == 5
 
 
 def test_nightly_env_points_at_the_fetched_corpus_and_a_real_embedder() -> None:

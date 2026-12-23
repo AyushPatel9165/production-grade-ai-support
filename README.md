@@ -131,7 +131,9 @@ The nightly job earned its keep the same way. Its first three runs failed - an u
 then hash embeddings (semantic-free by construction), then a gate with `GATE_MARGIN_MIN=0.25`
 and no reranker, which abstained on 100% of the dev split and would have reported a *perfect*
 abstention rate for a pipeline that answered nothing. It now runs the shipped configuration with
-real embeddings, and the floors reject a silent gate (`answered_rate_on_answerable ≥ 0.30`).
+real embeddings, and the floors reject a silent gate (`answered_rate_on_answerable ≥ 0.30`). **17 metrics from five
+evidence sources are gated** - retrieval, chat, service-level safety, policy-only safety coverage
+(both directions, so escalating everything fails too) and two-intent tool routing.
 Where a number looks good because nothing happened, the build is red. `RET-12` (multi-query expansion) is **out of scope**: it is conditional on a
 measured gain, and the ablation below is what a gain would have to beat.
 

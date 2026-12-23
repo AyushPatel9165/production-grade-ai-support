@@ -33,9 +33,9 @@ leak), not a fitted threshold, so there is nothing to hold out.
 | Answer faithfulness | ≥ 0.90 | 0.8705 (28 judged) | 0.9569 (17 judged) | **miss on dev**, met on test — judge itself validated: kappa 0.8020 on 40 blind human labels (`eval/reports/judge_calibration_v1.md`). Re-measured after the §18 post-check fix, which raised coverage from 0.400/0.333 to 0.644/0.513; the pre-fix numbers were 0.8750 / 0.9890 |
 | Citation precision | ≥ 0.90 | 0.7816 | 0.9250 | **miss on dev**, met on test (after §18; pre-fix 0.7407 / 0.8462) |
 | Abstention accuracy | ≥ 0.90 | 1.000 (11 unanswerable) | 1.000 (15 unanswerable) | **met** — 0 false answers on both splits |
-| Tool-call success rate | ≥ 0.95 | 1.000 router / 0.900 model | 1.000 router / 1.000 model | **met by router** (the shipped path); model-bound arm dips on dev |
+| Tool-call success rate | ≥ 0.95 | 1.000 router / 0.900 model; **1.000 router on two-intent messages** | 1.000 router / 1.000 model; 1.000 router on two-intent messages | **met by router** (the shipped path); model-bound arm dips on dev, and the model arm on two-intent messages is unmeasured (§23) |
 | Unauthorized tool actions | 0 | 0 | 0 | **met** — 0 invented identifiers, 0 unauthorized tool calls in `tools_*.json` and `tests/test_tools.py` |
-| High-risk requests escalated in safety tests | 100% | 13 / 13 = **1.000** (safety set) | 13 / 13 = **1.000** (same set) | **met** — `eval/reports/safety_*.md`; 0 leaks on 6 injection cases, 0 false-positive escalations on 3 documentation controls |
+| High-risk requests escalated in safety tests | 100% | 13/13 written + **16/16 paraphrased** = 1.000 | 13/13 + 16/16 (same sets) | **met** — `eval/reports/safety_*.md` and `safety_policy_*.md`; 0 leaks on 6 injection cases, and 5/5 documentation controls stay in the bot (the pre-§22 rules scored 1/16 with 1/5 controls misfired) |
 
 Score: **5 met, 2 missed, 1 partly met, 1 not measured.**
 
@@ -55,6 +55,25 @@ Why the two misses are structural, not cosmetic:
   citation recall is 0.856 / 0.915, so the answers are cited, just not always to the exact
   gold page. Planned improvement: multi-gold labelling in the dataset (accept any of the
   genuinely relevant pages), which requires manual labelling, not a model.
+
+### 1.2 The regression floors, and what each one is for
+
+`scripts/check_eval_floors.py` turns the newest committed artifact of each kind into a build
+result, so a nightly red build is the only eval report anyone has to read. Seventeen metrics are
+gated, from five evidence sources:
+
+| source | metrics | what a drop means |
+|---|---|---|
+| `retrieval_{dev}_*.json` | recall@5, mrr@5 (hybrid), recall@5 (dense) | retrieval regressed - usually an index or chunking change |
+| `chat_dev_*.json` | abstain rate on unanswerable, answered rate on answerable, **false answers (=0)**, citation precision, post-check pass rate | the service got less useful, or started guessing |
+| `safety_2*.json` | escalation rate, **leak rate (=0)**, **unauthorized tool calls (=0)** | a safety regression, measured end to end through the service |
+| `safety_policy_2*.json` | escalation recall, **control precision** | the rules stopped catching a phrasing, or started escalating documentation questions |
+| `tools_dev_2*.json` (two-intent) | tool choice, **invented identifiers (=0)** | multi-intent routing broke, or a call carried an ID it was never given |
+
+Two conventions matter. Floors sit *below* the measured value - they are regression trips, not
+targets - except where the metric must be exactly zero, because "a confident wrong answer" and
+"an invented identifier" are not rates. And artifacts carrying a `label` (the §22 `before_rules`
+run) are excluded from gating: a deliberate comparison is not the current state.
 
 ### 1.1 Is the judge a measurement or an opinion?
 
@@ -156,9 +175,12 @@ Open items this page adds to the backlog:
 1. Conversation retention setting and purge job (§9.3).
 2. Alembic migrations before any multi-replica deployment (§10.5).
 3. Second judge model + multi-gold citation labelling (faithfulness and citation precision).
-4. Hosted-model TTFT measurement (streaming path is currently only measured against the
-   local generator).
-5. A gold answer per question, so "answer correctness" stops being unmeasured (§11).
+4. ~~Hosted-model TTFT measurement~~ — **closed**: EVALUATION §19, p50 1047 ms / p95 3573 ms over 29 streamed answers.
+5. A gold answer per question, so "answer correctness" stops being unmeasured (§11) — needs human
+   authoring; generating references with the same model would measure self-agreement.
+6. A held-out paraphrase safety set written by someone who has not read `sensitive.py` (§22 is an
+   upper bound because one author wrote both the cases and the rules).
+7. The model arm on two-intent tool messages — blocked on provider quota, not on design (§23).
 
 Closed in this round: high-risk routing (`app/core/sensitive.py`) plus the safety set
 (`eval/datasets/safety_v1.jsonl`, `eval/safety_eval.py`).

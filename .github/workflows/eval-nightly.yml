@@ -22,6 +22,8 @@ on:
       - "eval/**"
       - "app/retrieval/**"
       - "app/core/gate.py"
+      - "app/core/sensitive.py"
+      - "app/core/tools/router.py"
       - ".github/workflows/eval-nightly.yml"
 
 concurrency:
@@ -80,6 +82,17 @@ jobs:
 
       - name: Safety eval
         run: python -m eval.safety_eval
+
+      # Deterministic and model-free: measures the escalation rules on paraphrases and on
+      # documentation controls (EVALUATION §22). Catches a rule change that quietly starts
+      # sending "how do I configure password policy" to a human.
+      - name: Safety policy coverage
+        run: python -m eval.safety_policy_eval
+
+      # Also model-free: the fallback router on two-intent messages (EVALUATION §23). The model
+      # arm needs a key and is deliberately not run here.
+      - name: Tool routing (two-intent messages)
+        run: python -m eval.tool_eval --dataset tools_v2_multiintent.jsonl --split dev
 
       - name: Chat eval (judge + abstention)
         run: python -m eval.chat_eval --split "$SPLIT"
