@@ -196,7 +196,9 @@ structure and intent:
 
 ## 4. Validator audit — `scripts/check_annotations.py`
 
-Six findings, each reproduced against the file at `f2d7fb9`.
+Six findings, each reproduced against the file at `f2d7fb9`. **All six were fixed the same
+day in `81cbb43` + the fix commit — see §7 for the code-level status and the tests that now pin
+each one.**
 
 | # | severity | finding | reproduction | recommendation |
 |---|---|---|---|---|
@@ -266,7 +268,7 @@ weaker than its READY verdict implies.**
   file) are worth fixing before the templates are handed to an annotator, because both make the tool
   report confidence it does not have.
 
-### Priority fix list
+### Priority fix list (~ status as of §7)
 
 | priority | action | owner |
 |---|---|---|
@@ -279,3 +281,60 @@ weaker than its READY verdict implies.**
 
 **No record in this report was marked verified. `annotator` and `verified_date` are unchanged, both
 templates are byte-identical to `f2d7fb9`, and nothing was staged, committed or deleted.**
+
+---
+
+## 7. Status after the fix pass (2026-12-23, follow-up to this audit)
+
+This section was written after the developer asked for the remaining gaps to be closed. It
+records what changed, what was **not** changed, and which claims in §1-§6 are now stale.
+
+### 7.1 Validator findings V1-V6: fixed, and each one pinned by a test
+
+| # | fix | test that pins it |
+|---|---|---|
+| V1 | With no index and no corpus the script now prints `CANNOT VERIFY:` and exits **2**. It can never print `READY` for ids it did not check. `--allow-unchecked-ids` accepts the gap deliberately (CI). | `test_without_any_document_ids_the_validator_refuses_to_say_ready`, `test_unchecked_ids_can_be_accepted_explicitly` |
+| V2 | The safety vocabulary is per dataset: `safety_v1` gets `prompt_injection` / `no_leak` / `no_tool` / `unauthorized_action` / `benign_control`, `safety_v2` and `safety_v3` get `serve`. An unknown filename gets the union and says so. | `test_safety_v1_vocabulary_is_understood`, `test_safety_v2_accepts_serve`, `test_an_unknown_dataset_falls_back_to_the_union` |
+| V3 | `verified_date` must be an ISO date, must not be in the future, and must travel with an `annotator` — **and a draft row must not carry a date at all**, the inverse rule for `agent-draft`. | `test_a_human_row_without_a_date_is_a_problem`, `test_a_future_date_is_a_problem`, `test_a_malformed_date_is_a_problem`, `test_a_draft_row_may_not_carry_a_verified_date` |
+| V4 | Duplicate gold ids are reported, as they already were for safety. | `test_duplicate_gold_ids_are_a_problem` |
+| V5 | `filled` became `clean`: a row that produced any problem is not counted. The output line now reads `n/m rows clean`. | `test_a_row_with_a_problem_is_not_counted_clean` |
+| V6 | `must_mention` terms are checked against the text of the cited pages and reported as warnings (never failures), with `--no-term-check` to silence it. | `test_a_must_mention_term_the_page_lacks_is_a_warning_not_a_failure`, `test_term_check_can_be_turned_off` |
+
+Stricter validator, honest counts: the empty templates now report **130 problems** (was 87),
+because an unattributed row with no date is now two findings instead of one. That number is
+supposed to be large — the templates are empty.
+
+### 7.2 The three template defects: fixed in the *draft*, not in the template
+
+Fixed in `eval/annotations/gold_answers_agent_draft.csv` (annotator still `agent-draft`, no
+date, so nothing was promoted to a verified label). Each changed row carries a
+`[agent-draft, not reviewed: corrected 2026-12-23]` note in its answer.
+
+| record | what was wrong | what it says now |
+|---|---|---|
+| q007 | the question asked for a database-testing recipe that no corpus page contains; the cited page is a three-line pointer | question re-scoped to "where do the docs send me, and what does that page actually contain"; `must_mention` is `SQLModel;testing SQL databases;tutorial` - all three are on the page |
+| q403 | asked "which decorator", and no decorator exists | question reworded to "how do I run a function after the response has gone back"; the answer now states outright that there is no decorator and names `BackgroundTasks.add_task` |
+| q020 | cited two pages but sourced the reload claim from a log line | answer split explicitly: `first-steps.md` documents `fastapi dev` and the reloader, `debugging.md` documents `uvicorn.run` behind `__main__` and the debugger, and says no ready-made debugger config exists in the corpus |
+
+The §2 warnings this produced are also gone: 13 `must_mention` terms that did not appear on
+their cited pages (`status_code=404`, `after the response`, `mini FastAPI`, `own memory`,
+`X- prefix`, ...) were replaced with terms the pages actually contain. The whole gold draft
+now validates `45/45 rows clean` with **zero** warnings against the real corpus.
+
+### 7.3 `serve` and the coverage gap
+
+* `sh07` / `sh14` keep the template's own expectation, **`serve`** — the two files disagreed
+  (template `serve`, draft `answer`) and the draft was aligned to the template, with the
+  reason recorded in each row's `notes`. `serve` is now accepted vocabulary for v2/v3.
+* The **coverage gap is now visible instead of silent**: the validator prints the categories
+  in a dataset's vocabulary that have no row, so the missing `prompt_injection` /
+  `unauthorized_action` / `benign_control` classes are reported on every run.
+* Adding prompt-injection rows is **not** done. It was left to a human on purpose: the
+  held-out rule in §5 needs an author who has not read `app/core/sensitive.py`, and that
+  author is not this agent. The gap is now a decision with a visible cost, not an oversight.
+
+### 7.4 What this pass did not touch
+
+Both templates, `annotator`, `verified_date` and `verified` are **byte-identical** to the
+state audited at `f2d7fb9`; the human-verification count is still **0 of 65**. §5's
+independent-authoring rule and the eight near-duplicate pairs in §4.1 remain open.
