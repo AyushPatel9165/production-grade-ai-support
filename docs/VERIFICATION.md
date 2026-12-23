@@ -203,3 +203,43 @@ only in a unit test:
 | `POST /v1/chat` "Check TKT-1004 first and, if it is still open, escalate it…" | offers the status check rather than acting (§23 ordering) |
 | `POST /v1/chat/stream` | first SSE event is `meta`, as the UI expects |
 | no `X-API-Key` | **401** `UNAUTHENTICATED` |
+
+## Full A→Z API audit, 2026-12-22 — what "nothing wrong" actually checked
+
+The functional audit counts §8 requirement ids; it does not compare the PRD's **endpoint table**
+with the running service, and it does not drive a real process. Both are done now, and both found
+real problems.
+
+**Diffing PRD §17.1 against `openapi.json` found three missing routes and one open route:**
+
+| finding | severity | fix |
+|---|---|---|
+| `GET /v1/retrieval/debug` had **no auth dependency** — anyone could read chunk text, and it warmed the cross-encoder for free | real exposure, PRD says `admin` | admin scope, tested in both directions |
+| `GET /v1/sessions/{session_id}/messages` was missing | PRD endpoint absent | implemented, owner-scoped (403 for another account), reports `durable: false` |
+| `POST /v1/tickets/{ticket_id}/escalate` was missing | PRD endpoint absent | implemented on the same handler the chat tool uses, so the two surfaces cannot disagree about ownership |
+| `POST /v1/admin/reindex` was missing | PRD endpoint absent | implemented synchronously with counters; a missing corpus is a **503 with the fetch command**, not a 500 traceback |
+| `POST /v1/tools/create_ticket`, `POST /v1/admin/eval/runs`, `GET /v1/admin/eval/runs/{run_id}` | deliberate deviations | recorded with reasons in [`docs/API-CONTRACT.md`](API-CONTRACT.md): direct ticket creation would be a way *around* the confirmation gate; HTTP-triggered evals would need a job queue to be honest |
+
+The contract page is now **tested against the app** (`tests/test_prd_endpoints.py`): adding a route
+without documenting it fails, documenting one that does not exist fails, and the three deviations
+must be exactly the three listed.
+
+**End-to-end over HTTP (`scripts/e2e_verify.py`, 36 checks, mock generator, real index):**
+
+| group | what passed |
+|---|---|
+| surfaces | `/`, `/chat`, `/explorer`, `/healthz`, `/readyz`, `/metrics`, `/v1` all 200 |
+| auth | no key → 401; chat key on admin routes → 403; admin key on chat → 403; **rate limit → 429 with `Retry-After`** (verified separately with a 5/min server: 5×200 then 429) |
+| answers | answerable → 2 citations, post-check passes, session id; unanswerable → `LOW_SCORE`; paraphrased high-risk → `SAFETY`; validation → **400 `VALIDATION_ERROR`**; unknown route → 404 |
+| tools | create asks for confirmation (`pending_confirmation` + token) → confirmed creates `TKT-0006` → readable by id → present in the list → escalation over HTTP → chat status request served |
+| streaming | `meta` → `citations` → 24 `delta` events → `done` |
+| ops | document list, ops summary, ops audit (17 entries, `args_stored: sha256 hash only`), retrieval debug admin-only, feedback attached to `request_id`, handoff summary carries question + evidence |
+
+Result: **36/36** checks passed against a live uvicorn process on this tree. The job is in CI as
+`api-contract`, so the numbers cannot rot: `ci` builds the corpus, boots the API with the mock
+generator and runs the same script.
+
+Smaller things the sweep fixed or confirmed: `DATA_DIR` must be `data/raw` (the corpus root is
+`data/raw/fastapi-docs-en`) — the test fixture had it wrong, which is exactly how a README example
+goes bad; `/v1/tickets` returns a bare list while `/v1/tickets/{id}` returns an object; `/v1/summary`
+takes `{session_id}`, not `{ticket_id}`.

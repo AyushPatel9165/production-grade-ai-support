@@ -100,6 +100,58 @@ jobs:
         if: failure()
         run: docker logs dp || true
 
+  api-contract:
+    name: end-to-end HTTP contract (mock generator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # `pytest` proves the units and the API contract against a test client. This job drives a
+    # real uvicorn process over HTTP - scopes, ownership, the confirmation gate, the SSE event
+    # order and the PRD §17.1 routes - because that is where "works in tests, broken in the
+    # container" bugs live. It found an unauthenticated /v1/retrieval/debug.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Fetch the corpus and build the index
+        run: |
+          pip install pyyaml
+          python scripts/fetch/fastapi_docs.py --manifest data/corpus.yaml --out data/raw
+          EMBEDDING_BACKEND=hash STORE_BACKEND=sqlite SQLITE_PATH=data/index/ci.db \
+            DATA_DIR=data/raw python -m app.cli ingest --reset
+
+      - name: Boot the API
+        run: |
+          set -euo pipefail
+          CHAT_HASH=$(printf %s ci-chat | sha256sum | cut -d' ' -f1)
+          ADMIN_HASH=$(printf %s ci-admin | sha256sum | cut -d' ' -f1)
+          export APP_ENV=dev LLM_PROVIDER=mock STORE_BACKEND=sqlite
+          export SQLITE_PATH=data/index/ci.db DATA_DIR=data/raw
+          export EMBEDDING_BACKEND=hash GATE_USE_CROSS_ENCODER=false GATE_MARGIN_MIN=0
+          export RATE_LIMIT_CHAT_PER_MIN=600
+          export AUTH_API_KEYS="chat,ticket:${CHAT_HASH};admin:${ADMIN_HASH}"
+          nohup python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8115 \
+            > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS 127.0.0.1:8115/readyz >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          python scripts/e2e_verify.py --base-url http://127.0.0.1:8115 \
+            --chat-key ci-chat --ticket-key ci-chat --admin-key ci-admin
+
+      - name: API log on failure
+        if: failure()
+        run: tail -100 /tmp/api.log || true
+
+
   compose-smoke:
     name: compose up on a clean machine in <= 10 min (AC-16)
     runs-on: ubuntu-latest

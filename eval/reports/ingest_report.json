@@ -5,9 +5,11 @@
   "chunks_total": 662,
   "chunks_added": 662,
   "chunks_skipped": 0,
+  "chunks_retired": 0,
+  "docs_retired": 0,
   "tokens_total": 90440,
-  "duration_ms": 117149.969,
-  "embed_model": "BAAI/bge-small-en-v1.5",
+  "duration_ms": 222.809,
+  "embed_model": "hash-384",
   "chunker_version": 1,
   "params": {
     "target_tokens": 400,
@@ -22,6 +24,7 @@
       "chunks": 3,
       "added": 3,
       "skipped": 0,
+      "retired": 0,
       "tokens": 449
     },
     {
@@ -29,6 +32,7 @@
       "chunks": 17,
       "added": 17,
       "skipped": 0,
+      "retired": 0,
       "tokens": 3330
     },
     {
@@ -36,6 +40,7 @@
       "chunks": 19,
       "added": 19,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2456
     },
     {
@@ -43,6 +48,7 @@
       "chunks": 6,
       "added": 6,
       "skipped": 0,
+      "retired": 0,
       "tokens": 883
     },
     {
@@ -50,6 +56,7 @@
       "chunks": 8,
       "added": 8,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1062
     },
     {
@@ -57,6 +64,7 @@
       "chunks": 7,
       "added": 7,
       "skipped": 0,
+      "retired": 0,
       "tokens": 870
     },
     {
@@ -64,6 +72,7 @@
       "chunks": 12,
       "added": 12,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1800
     },
     {
@@ -71,6 +80,7 @@
       "chunks": 4,
       "added": 4,
       "skipped": 0,
+      "retired": 0,
       "tokens": 885
     },
     {
@@ -78,6 +88,7 @@
       "chunks": 3,
       "added": 3,
       "skipped": 0,
+      "retired": 0,
       "tokens": 454
     },
     {
@@ -85,6 +96,7 @@
       "chunks": 20,
       "added": 20,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2603
     },
     {
@@ -92,6 +104,7 @@
       "chunks": 10,
       "added": 10,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1218
     },
     {
@@ -99,6 +112,7 @@
       "chunks": 7,
       "added": 7,
       "skipped": 0,
+      "retired": 0,
       "tokens": 558
     },
     {
@@ -106,6 +120,7 @@
       "chunks": 9,
       "added": 9,
       "skipped": 0,
+      "retired": 0,
       "tokens": 923
     },
     {
@@ -113,6 +128,7 @@
       "chunks": 3,
       "added": 3,
       "skipped": 0,
+      "retired": 0,
       "tokens": 517
     },
     {
@@ -120,6 +136,7 @@
       "chunks": 27,
       "added": 27,
       "skipped": 0,
+      "retired": 0,
       "tokens": 5373
     },
     {
@@ -127,6 +144,7 @@
       "chunks": 29,
       "added": 29,
       "skipped": 0,
+      "retired": 0,
       "tokens": 4319
     },
     {
@@ -134,6 +152,7 @@
       "chunks": 39,
       "added": 39,
       "skipped": 0,
+      "retired": 0,
       "tokens": 6371
     },
     {
@@ -141,6 +160,7 @@
       "chunks": 2,
       "added": 2,
       "skipped": 0,
+      "retired": 0,
       "tokens": 152
     },
     {
@@ -148,6 +168,7 @@
       "chunks": 12,
       "added": 12,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1798
     },
     {
@@ -155,6 +176,7 @@
       "chunks": 3,
       "added": 3,
       "skipped": 0,
+      "retired": 0,
       "tokens": 520
     },
     {
@@ -162,6 +184,7 @@
       "chunks": 7,
       "added": 7,
       "skipped": 0,
+      "retired": 0,
       "tokens": 944
     },
     {
@@ -169,6 +192,7 @@
       "chunks": 10,
       "added": 10,
       "skipped": 0,
+      "retired": 0,
       "tokens": 801
     },
     {
@@ -176,6 +200,7 @@
       "chunks": 11,
       "added": 11,
       "skipped": 0,
+      "retired": 0,
       "tokens": 377
     },
     {
@@ -183,6 +208,7 @@
       "chunks": 5,
       "added": 5,
       "skipped": 0,
+      "retired": 0,
       "tokens": 485
     },
     {
@@ -190,6 +216,7 @@
       "chunks": 9,
       "added": 9,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1406
     },
     {
@@ -197,6 +224,7 @@
       "chunks": 1,
       "added": 1,
       "skipped": 0,
+      "retired": 0,
       "tokens": 49
     },
     {
@@ -204,6 +232,7 @@
       "chunks": 29,
       "added": 29,
       "skipped": 0,
+      "retired": 0,
       "tokens": 3844
     },
     {
@@ -211,6 +240,7 @@
       "chunks": 2,
       "added": 2,
       "skipped": 0,
+      "retired": 0,
       "tokens": 349
     },
     {
@@ -218,6 +248,7 @@
       "chunks": 18,
       "added": 18,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2403
     },
     {
@@ -225,6 +256,7 @@
       "chunks": 8,
       "added": 8,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1071
     },
     {
@@ -232,6 +264,7 @@
       "chunks": 25,
       "added": 25,
       "skipped": 0,
+      "retired": 0,
       "tokens": 4519
     },
     {
@@ -239,6 +272,7 @@
       "chunks": 15,
       "added": 15,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1448
     },
     {
@@ -246,6 +280,7 @@
       "chunks": 11,
       "added": 11,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1367
     },
     {
@@ -253,6 +288,7 @@
       "chunks": 9,
       "added": 9,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1180
     },
     {
@@ -260,6 +296,7 @@
       "chunks": 5,
       "added": 5,
       "skipped": 0,
+      "retired": 0,
       "tokens": 503
     },
     {
@@ -267,6 +304,7 @@
       "chunks": 14,
       "added": 14,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2171
     },
     {
@@ -274,6 +312,7 @@
       "chunks": 26,
       "added": 26,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2526
     },
     {
@@ -281,6 +320,7 @@
       "chunks": 13,
       "added": 13,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2021
     },
     {
@@ -288,6 +328,7 @@
       "chunks": 11,
       "added": 11,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1177
     },
     {
@@ -295,6 +336,7 @@
       "chunks": 5,
       "added": 5,
       "skipped": 0,
+      "retired": 0,
       "tokens": 837
     },
     {
@@ -302,6 +344,7 @@
       "chunks": 9,
       "added": 9,
       "skipped": 0,
+      "retired": 0,
       "tokens": 765
     },
     {
@@ -309,6 +352,7 @@
       "chunks": 20,
       "added": 20,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1765
     },
     {
@@ -316,6 +360,7 @@
       "chunks": 25,
       "added": 25,
       "skipped": 0,
+      "retired": 0,
       "tokens": 3573
     },
     {
@@ -323,6 +368,7 @@
       "chunks": 6,
       "added": 6,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1097
     },
     {
@@ -330,6 +376,7 @@
       "chunks": 12,
       "added": 12,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1543
     },
     {
@@ -337,6 +384,7 @@
       "chunks": 23,
       "added": 23,
       "skipped": 0,
+      "retired": 0,
       "tokens": 3469
     },
     {
@@ -344,6 +392,7 @@
       "chunks": 4,
       "added": 4,
       "skipped": 0,
+      "retired": 0,
       "tokens": 851
     },
     {
@@ -351,6 +400,7 @@
       "chunks": 12,
       "added": 12,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1973
     },
     {
@@ -358,6 +408,7 @@
       "chunks": 9,
       "added": 9,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1064
     },
     {
@@ -365,6 +416,7 @@
       "chunks": 14,
       "added": 14,
       "skipped": 0,
+      "retired": 0,
       "tokens": 2367
     },
     {
@@ -372,6 +424,7 @@
       "chunks": 10,
       "added": 10,
       "skipped": 0,
+      "retired": 0,
       "tokens": 948
     },
     {
@@ -379,6 +432,7 @@
       "chunks": 27,
       "added": 27,
       "skipped": 0,
+      "retired": 0,
       "tokens": 3217
     },
     {
@@ -386,6 +440,7 @@
       "chunks": 5,
       "added": 5,
       "skipped": 0,
+      "retired": 0,
       "tokens": 413
     },
     {
@@ -393,6 +448,7 @@
       "chunks": 9,
       "added": 9,
       "skipped": 0,
+      "retired": 0,
       "tokens": 1174
     },
     {
@@ -400,6 +456,7 @@
       "chunks": 3,
       "added": 3,
       "skipped": 0,
+      "retired": 0,
       "tokens": 202
     }
   ]

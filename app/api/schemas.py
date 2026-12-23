@@ -141,3 +141,44 @@ class ErrorBody(BaseModel):
     message: str
     request_id: str
     details: dict[str, object] = Field(default_factory=dict)
+
+
+class SessionMessagesOut(BaseModel):
+    """`GET /v1/sessions/{session_id}/messages` (PRD §17.1).
+
+    Sessions are in-process and owner-scoped (CHAT-02), so this is the *current process's*
+    view of a conversation - which is exactly what the chat UI needs and exactly why the
+    response says so instead of implying durable storage.
+    """
+
+    session_id: str
+    messages: list[dict[str, str]]
+    count: int
+    durable: bool = False
+
+
+class EscalateTicketBody(BaseModel):
+    """`POST /v1/tickets/{ticket_id}/escalate` (PRD §17.1) - the HTTP form of the chat tool."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(default="Escalated by the customer", min_length=1, max_length=280)
+    urgency: Literal["low", "normal", "high"] = "high"
+
+
+class ReindexOut(BaseModel):
+    """`POST /v1/admin/reindex` (PRD §17.1).
+
+    Re-running against an unchanged corpus must add **0** chunks (KB-07); the counters are
+    returned so the operator can see that instead of taking it on trust.
+    """
+
+    set_id: str
+    documents: int
+    chunks: int
+    chunks_added: int
+    chunks_unchanged: int
+    documents_added: int
+    documents_unchanged: int
+    duration_ms: float
+    reset: bool

@@ -59,7 +59,9 @@ def client_factory(tmp_path, monkeypatch):
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
         monkeypatch.setenv("GATE_USE_CROSS_ENCODER", "false")
         monkeypatch.setenv("LOG_SAMPLE_RATE", rate)
-        monkeypatch.setenv("AUTH_API_KEYS", f"chat:{hash_key('chat-key')}")
+        monkeypatch.setenv(
+            "AUTH_API_KEYS", f"chat:{hash_key('chat-key')};admin:{hash_key('admin-key')}"
+        )
         from app.config import get_settings
 
         get_settings.cache_clear()
@@ -90,7 +92,11 @@ def test_middleware_still_logs_errors_when_rate_is_zero(
     caplog.set_level(logging.INFO)
     with client:
         caplog.clear()
-        response = client.get("/v1/retrieval/debug", params={"q": "x"})  # 400
+        # retrieval debug is admin-scoped (PRD API table), so this needs the admin key;
+        # q="x" is below min_length and produces the 400 the logging path must still record.
+        response = client.get(
+            "/v1/retrieval/debug", params={"q": "x"}, headers={"X-API-Key": "admin-key"}
+        )
         assert response.status_code == 400
         assert "http_request" in caplog.text
     get_settings.cache_clear()

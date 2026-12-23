@@ -27,9 +27,12 @@ from app.api.schemas import (
     CitationOut,
     DocumentUploadBody,
     ErrorBody,
+    EscalateTicketBody,
     FeedbackBody,
     FeedbackOut,
     OpsSummaryOut,
+    ReindexOut,
+    SessionMessagesOut,
     SummaryBody,
     TicketOut,
     ToolCallOut,
@@ -42,6 +45,7 @@ from app.core.observability import (
     REQUEST_ID,
     configure_logging,
 )
+from app.core.tools.schemas import EscalateArgs
 
 configure_logging(get_settings().log_level)
 logger = logging.getLogger(__name__)
@@ -119,6 +123,11 @@ async def lifespan(app: FastAPI):
         "gate": gate,
         "llm": llm,
         "service": service,
+        # Shared handles for the PRD §17.1 routes that are not chat turns: session history and
+        # the HTTP form of ticket escalation must see the *same* stores the chat path uses,
+        # otherwise the two surfaces disagree about who owns a session or a ticket.
+        "sessions": service.sessions,
+        "tools": service.executor.tools,
     }
     # OBS-10: the sampling policy is configuration, and it is announced at startup so an
     # operator reading the logs knows whether they are seeing all of them.
@@ -447,6 +456,7 @@ def ops_summary(principal: Annotated[Principal, Depends(require_scope("admin"))]
 
 @app.get("/v1/retrieval/debug", response_model=RetrievalResponse, tags=["retrieval"])
 def retrieval_debug(
+    principal: Annotated[Principal, Depends(require_scope("admin"))],
     q: str = Query(min_length=2, max_length=500, description="search query"),
     mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid",
     top_k: int = Query(default=5, ge=1, le=20),
@@ -787,6 +797,101 @@ def get_ticket(
             detail={"code": "FORBIDDEN", "message": "this ticket belongs to another account"},
         )
     return TicketOut(**ticket)  # type: ignore[arg-type]
+
+
+@app.get("/v1/sessions/{session_id}/messages", response_model=SessionMessagesOut, tags=["chat"])
+def session_messages(
+    session_id: str,
+    principal: Annotated[Principal, Depends(require_scope("chat"))],
+) -> SessionMessagesOut:
+    """Session history for the current process (PRD §17.1, CHAT-02).
+
+    Owner-scoped: a session belongs to the principal that created it, and asking for someone
+    else's is a 403 rather than an empty list - the difference between "no history" and "not
+    yours" is the difference between a confusing UI and a leak.
+    """
+    sessions = _stack(app)["sessions"]
+    if not sessions.check_owner(session_id, principal.key_id):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN", "message": "this session belongs to another account"},
+        )
+    history = sessions.history(session_id)
+    return SessionMessagesOut(
+        session_id=session_id, messages=history, count=len(history), durable=False
+    )
+
+
+@app.post("/v1/tickets/{ticket_id}/escalate", response_model=TicketOut, tags=["tickets"])
+def escalate_ticket_route(
+    request: Request,
+    ticket_id: str,
+    body: EscalateTicketBody,
+    principal: Annotated[Principal, Depends(require_scope("ticket"))],
+) -> TicketOut:
+    """Escalate a ticket over HTTP (PRD §17.1) - the same handler the chat tool uses.
+
+    No confirmation token here: the caller *is* confirming, in a separate authenticated
+    request for one named ticket. The chat path needs the token because a model proposed the
+    action; an operator typing the URL is not a model.
+    """
+    settings = _stack(app)["settings"]
+    _enforce_rate_limit(request, principal, "ticket", int(settings.rate_limit_chat_per_min), 60)
+    stack = _stack(app)
+    outcome = stack["tools"].escalate(
+        principal.key_id,
+        EscalateArgs(ticket_id=ticket_id, reason=body.reason, urgency=body.urgency),
+    )
+    if outcome.status != "ok":
+        code = outcome.code or "TOOL_ERROR"
+        status_code = 404 if code == "NOT_FOUND" else 403 if code == "FORBIDDEN" else 400
+        raise HTTPException(
+            status_code=status_code, detail={"code": code, "message": outcome.message}
+        )
+    return TicketOut(**outcome.data)  # type: ignore[arg-type]
+
+
+@app.post("/v1/admin/reindex", response_model=ReindexOut, tags=["admin"])
+def admin_reindex(
+    request: Request,
+    principal: Annotated[Principal, Depends(require_scope("admin"))],
+    reset: bool = Query(default=False, description="drop the index before re-ingesting"),
+) -> ReindexOut:
+    """Deterministic re-index from the fetched corpus (PRD §17.1, KB-07).
+
+    Runs synchronously: it is bounded by the corpus size (~2 min for 662 chunks on 2 vCPU)
+    and an admin who asked for a re-index wants the counters, not a job id they have to poll.
+    Re-running against an unchanged corpus adds 0 chunks, and the counters say so.
+    """
+    stack = _stack(app)
+    settings = stack["settings"]
+    _enforce_rate_limit(request, principal, "admin", 6, 60)
+    from app.ingest.pipeline import ingest_corpus
+
+    try:
+        report = ingest_corpus(settings, stack["store"], stack["embedder"], reset=reset)
+    except FileNotFoundError as exc:
+        # A missing corpus is a deployment problem, not a server bug: 503 with the command to
+        # fix it, rather than a 500 traceback an operator has to decode.
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "DEPENDENCY_UNAVAILABLE",
+                "message": f"{exc}. Run: python scripts/fetch/fastapi_docs.py",
+            },
+        ) from exc
+    counts = stack["store"].counts()
+    return ReindexOut(
+        set_id=report.set_id,
+        documents=counts["documents"],
+        chunks=counts["chunks"],
+        chunks_added=report.chunks_added,
+        chunks_unchanged=report.chunks_skipped,
+        documents_added=report.docs_indexed,
+        documents_unchanged=max(report.docs_seen - report.docs_indexed, 0),
+        duration_ms=round(report.duration_ms, 2),
+        reset=reset,
+    )
 
 
 @app.get("/v1/tickets", response_model=list[TicketOut], tags=["tickets"])
