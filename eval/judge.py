@@ -97,6 +97,14 @@ def _strip_code_fence(text: str) -> str:
     return text.strip()
 
 
+def _retryable(exc: Exception) -> bool:
+    """429 and 5xx are worth retrying; other 4xx are configuration errors."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        return status == 429 or status >= 500
+    return True  # JudgeError (unparseable reply) is worth one more, stricter attempt
+
+
 def parse_verdict(raw: str) -> tuple[list[dict[str, Any]], list[str]]:
     """Extract claims from a judge reply. Tolerant about prose, strict about shape."""
     text = _strip_code_fence(raw)
@@ -142,7 +150,9 @@ class LLMJudge:
         *,
         timeout_s: int = 60,
         max_output_tokens: int = 700,
-        attempts: int = 2,
+        attempts: int = 4,
+        backoff_base_s: float = 2.0,
+        backoff_max_s: float = 30.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -150,6 +160,8 @@ class LLMJudge:
         self.timeout_s = timeout_s
         self.max_output_tokens = max_output_tokens
         self.attempts = attempts
+        self.backoff_base_s = backoff_base_s
+        self.backoff_max_s = backoff_max_s
 
     # ------------------------------------------------------------------ public
     def judge(
@@ -186,7 +198,13 @@ class LLMJudge:
                 return verdict
             except (JudgeError, httpx.HTTPError) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
-                time.sleep(0.4 * (attempt + 1))
+                # A 4xx that is not 429 will fail the same way forever (a wrong model name, a bad
+                # key): spending the retry budget on it just makes the run slower and the error
+                # later. Everything else backs off - free tiers rate-limit the judge hardest.
+                if not _retryable(exc):
+                    break
+                if attempt < self.attempts - 1:
+                    time.sleep(min(self.backoff_base_s * (2**attempt), self.backoff_max_s))
         verdict.error = last_error or "judge failed"
         verdict.latency_ms = (time.perf_counter() - started) * 1000
         return verdict
@@ -240,4 +258,8 @@ def get_judge(settings: object) -> LLMJudge:
         api_key=api_key,
         model=model,
         timeout_s=int(getattr(settings, "llm_timeout_s", 60)),
+        max_output_tokens=int(getattr(settings, "judge_max_output_tokens", 700)),
+        attempts=int(getattr(settings, "judge_attempts", 4)),
+        backoff_base_s=float(getattr(settings, "judge_backoff_base_s", 2.0)),
+        backoff_max_s=float(getattr(settings, "judge_backoff_max_s", 30.0)),
     )

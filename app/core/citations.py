@@ -79,6 +79,29 @@ def resolve_markers(answer: str, citations: Sequence[Citation]) -> tuple[str, li
 
 _LEADING_MARKERS = re.compile(r"^((?:\[\d{1,2}\]\s*)+)")
 
+# Markdown scaffolding is not a claim. An answer that says "follow these steps:" and then
+# "1." "2." "3." has three list artefacts and one introduction, none of which asserts anything -
+# but the post-check counts every marker-less fragment, so a well-grounded list answer used to be
+# retracted for having five "unsupported" sentences. Measured on the dev split with a real
+# generator: this shape accounted for most of the UNSUPPORTED_CLAIMS retractions.
+_SCAFFOLDING = re.compile(r"^(?:\d{1,2}[.)]?|[-*\u2022\u2013]|#+)$")
+_TRAILING_LIST_NUMBER = re.compile(r"\s+\d{1,2}[.)]$")
+# Closing pleasantries are template, not content: the assistant offering to open a ticket does not
+# make a factual claim that needs a citation.
+_BOILERPLATE = (
+    "create a support ticket",
+    "open a support ticket",
+    "raise a support ticket",
+    "would you like me to",
+    "let me know",
+    "hope this helps",
+    "feel free to ask",
+    "if you need further assistance",
+    "if you need more help",
+    "if this does not meet your requirements",
+    "if this doesn't meet your requirements",
+)
+
 
 def substantive_sentences(answer: str) -> list[str]:
     """Sentences that assert something (questions/offers/limits are exempt).
@@ -103,12 +126,23 @@ def substantive_sentences(answer: str) -> list[str]:
     out: list[str] = []
     for sentence in fragments:
         lowered = sentence.lower()
-        lowered = sentence.lower()
         if sentence.endswith("?"):
             continue
         if lowered.startswith(("i don't know", "i do not know", "i'm not sure")):
             continue
         if lowered.startswith(("would you like", "do you want", "let me know", "i can ")):
+            continue
+        # A bare list artefact ("1.", "2)", "-", "•") or a heading is formatting, not a claim.
+        if _SCAFFOLDING.match(sentence):
+            continue
+        # An introduction ("... follow these steps: 1.") announces the list; it asserts nothing.
+        # The splitter glues the first list number onto it, so strip that before looking.
+        if _TRAILING_LIST_NUMBER.sub("", sentence).rstrip().endswith(":"):
+            continue
+        # An uncited closing offer ("if you need more help, I can create a support ticket") is
+        # template text. It is exempt only when it carries no citation marker of its own, so a
+        # *cited* sentence about tickets is still checked.
+        if "[" not in sentence and any(phrase in lowered for phrase in _BOILERPLATE):
             continue
         out.append(sentence)
     return out

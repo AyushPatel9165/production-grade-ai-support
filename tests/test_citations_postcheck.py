@@ -99,3 +99,61 @@ def test_postcheck_drops_unused_citations() -> None:
     citations = build_citations(make_hits(3))
     result = check("Only this is used [2].", citations)
     assert [c.n for c in result.citations] == [2]
+
+
+# ----------------------------------------------------------------- scaffolding vs claims (ANS-10)
+# With a real generator, most `UNSUPPORTED_CLAIMS` retractions were formatting: an introduction, a
+# numbered list and a polite closing counted as five uncited claims, so a well-grounded list answer
+# was thrown away. The post-check must count claims, not Markdown. Measured in
+# docs/EVALUATION.md §18 and eval/reports/postcheck_audit_*.
+
+
+def test_list_scaffolding_is_not_a_claim() -> None:
+    from app.core.citations import substantive_sentences
+
+    answer = (
+        "Install the package first [1].\n\n"
+        "1. Add the middleware [2].\n"
+        "2. Restart the server [2].\n"
+        "3. Send a request [3].\n"
+    )
+    assert all("[" in sentence for sentence in substantive_sentences(answer))
+
+
+def test_a_list_introduction_is_not_a_claim() -> None:
+    from app.core.citations import substantive_sentences
+
+    sentences = substantive_sentences(
+        "To add CORS, follow these steps: 1. Import `CORSMiddleware` [1]."
+    )
+    assert sentences == ["1. Import `CORSMiddleware` [1]."] or sentences == [
+        "Import `CORSMiddleware` [1]."
+    ]
+
+
+def test_an_uncited_closing_offer_is_not_a_claim_but_a_cited_one_is() -> None:
+    from app.core.citations import substantive_sentences
+
+    assert substantive_sentences("I can create a support ticket for you.") == []
+    assert (
+        substantive_sentences("If you need further assistance, I can create a support ticket.")
+        == []
+    )
+    # a statement that carries a marker is a claim even if it mentions tickets
+    cited = "Tickets are created through the tool [2]."
+    assert substantive_sentences(cited) == [cited]
+
+
+def test_a_genuinely_uncited_claim_still_fails_the_postcheck() -> None:
+    """The exemption must not become a hole: prose that asserts something uncited still fails."""
+    from app.core.postcheck import check
+
+    answer = (
+        "Add the middleware to your app [1]. "
+        "The middleware also caches responses for ten minutes and rewrites headers. "
+        "Restart the server afterwards [1]. "
+        "It also rotates your TLS certificates automatically."
+    )
+    verdict = check(answer=answer, citations=build_citations(make_hits(2)), unsupported_max=0.2)
+    assert not verdict.passed
+    assert any(failure.startswith("unsupported_ratio") for failure in verdict.failures)

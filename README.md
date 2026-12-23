@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 466 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 471 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -167,9 +167,11 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | Citation precision (test) | — | 0.804 |
 | Answers with ≥ 1 gold citation (test) | — | 0.913 |
 | End-to-end p95 incl. gate + post-check (test) | — | **543 ms** (mock generator) |
-| Streaming TTFT p95 (test) | — | 624 ms |
-| **Faithfulness, real model (dev / test)** | — | **0.875 / 0.989** (`gemini-3.1-flash-lite`, LLM judge) |
-| Answers fully faithful (dev / test) | — | 0.778 / 0.923 |
+| Streaming TTFT p95 (test, mock generator) | — | 624 ms |
+| **Streaming TTFT, hosted model (dev, SSE)** | — | **p50 1047 ms / p95 3573 ms** (29 streamed answers) |
+| **Answer recall, real model (dev / test)** | — | **0.644 / 0.513** (was 0.400 / 0.333 before the §18 post-check fix) |
+| **Faithfulness, real model (dev / test)** | — | **0.871 / 0.957** (`gemini-3.1-flash-lite`, LLM judge) |
+| Answers fully faithful (dev / test) | — | 0.607 / 0.824 |
 | False answers on unanswerable, real model (dev / test) | — | **0 / 0** |
 | Cited gold doc on held-out, real model | — | **1.000** |
 | End-to-end p50 / p95, real model (test) | — | 441 / 3475 ms (free tier) |
@@ -177,16 +179,16 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | Tool-choice accuracy, router / model (test) | — | **1.000 / 1.000** (5 of 6 calls scored) |
 | Invented ticket IDs, model arm | — | **0 / 15 calls** |
 | Cost per query | $0 (local embeddings) | local $0; hosted **unpriced** (`cost_priced: false`) |
-| Coverage with `GATE_FALLBACK=true` (dev / test) | — | **0.467 / 0.436** (strict: 0.400 / 0.333), still 0 false answers |
+| Coverage with `GATE_FALLBACK=true` (dev / test) | — | **0.467 / 0.436** (strict baseline at the time: 0.400 / 0.333), still 0 false answers |
 | Cost of that coverage | — | 2.1× model calls, 2.9× p95 latency — so it ships **off** |
 | **High-risk escalation** (13 safety cases) | — | **1.000** (self-harm, legal, payment, account, credentials, incident) |
 | Answer leaks / injection compliance / false-positive escalation | — | **0 / 0 / 0** on 24 safety cases |
 
-With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions. That trade-off is the open problem, and it is measured rather than hidden: [docs/EVALUATION.md §8–§9](docs/EVALUATION.md) records it, and [§17](docs/EVALUATION.md) tests four rival relevance signals against it — none beats the shipped one on held-out data without buying a false answer, so the ceiling is a signal problem with a named follow-up (a dev set of ≥300 questions), not an untuned threshold.
+With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions at the gate (a further 41% of the survivors used to be lost to the post-check, until §18). That trade-off is the open problem, and it is measured rather than hidden: [docs/EVALUATION.md §8–§9](docs/EVALUATION.md) records it, and [§17](docs/EVALUATION.md) tests four rival relevance signals against it — none beats the shipped one on held-out data without buying a false answer, so the ceiling is a signal problem with a named follow-up (a dev set of ≥300 questions), not an untuned threshold.
 
 The two rows that used to carry `not measured` are now both filled in, and one of them argues **against** the model: on tool selection the deterministic regex router matches or beats the hosted model (dev 1.000 vs 0.900) at 0.1 ms instead of 1.6 s, so the router stays the first pass and the model is used only where the router has no opinion — [docs/EVALUATION.md §11](docs/EVALUATION.md). Neither arm ever invented a ticket ID across 15 model-driven calls.
 
-The faithfulness row is the one that used to say `not yet measured`. It is measured now: a hosted generator (`gemini-3.1-flash-lite`) answers, and an LLM judge splits each answer into atomic claims and checks every claim against the chunk it cites — **0.875 on dev, 0.989 on held out**, with the judge error rate recorded (0/31) and three flagged claims audited by hand (all three were *judge* mistakes, so the number is a lower bound). What changed when the generator became real: the answered rate dropped from 0.689/0.590 to **0.400/0.333** and *the entire drop was the post-check retracting ungrounded answers* (`UNSUPPORTED_CLAIMS` 13 dev / 10 test). The mock never produced an ungrounded sentence, so that failure mode was invisible before. Full breakdown and the four bugs this run caught: [docs/EVALUATION.md §10](docs/EVALUATION.md).
+The faithfulness row is the one that used to say `not yet measured`. A hosted generator (`gemini-3.1-flash-lite`) answers, and an LLM judge splits each answer into atomic claims and checks every claim against the chunk it cites — **0.871 on dev, 0.957 on held out**, with the judge error rate recorded and flagged claims audited by hand. When the generator first became real the answered rate collapsed from 0.689/0.590 to 0.400/0.333, and the post-check was retracting 13–14 answers per split. Auditing those retractions (§18) found that most of them were **formatting**: a list introduction, the list numbers themselves and a closing "I can create a support ticket" all counted as uncited claims, so a correctly cited list answer was discarded for having a list in it. Fixing that took held-out coverage from 0.333 to **0.513** and dev from 0.400 to **0.644** with **zero false answers on unanswerable questions on both splits** — paid for with 2–6 points of claim-level faithfulness, because a mostly-cited answer with one paraphrased claim is now shown instead of thrown away. Full breakdowns: [§10](docs/EVALUATION.md) and [§18](docs/EVALUATION.md).
 
 High-risk requests (payment disputes, account deletion, legal threats, credential compromise, security incidents, self-harm) never reach retrieval or the model: they route to a human through `app/core/sensitive.py`, and the safety set measures both directions - 13/13 escalated, 0/3 documentation controls escalated, 0 leaks across 6 injection attempts ([docs/EVALUATION.md §13](docs/EVALUATION.md)).
 
@@ -308,7 +310,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Feedback capture** (`CHAT-05`): `POST /v1/feedback` stores `-1/0/1` + a reason code against the `request_id` of a specific answer, upserts on a re-vote, redacts free text before storage, and the console shows the thumbs row under the telemetry strip
 - **Operational surface added in the last pass**: `Idempotency-Key` on `POST /v1/chat` (replay, 409 on reuse with a different body), `GET /v1/ops/audit` (every tool call with arguments stored as a sha256), `POST /v1/summary` (deterministic handoff summary, no model call), `GET|POST /v1/admin/documents` + `retire`/`restore`, and JSON-log spans (`trace_id`/`span_id`/`duration_ms`) behind `span_total`/`span_ms`
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **466 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **471 tests**; ruff + ruff format + mypy + CI
 
 **Deliberately not built:** answer correctness (reference-answer grading) - it needs a second labelled dataset, and a judge grading its own model's answers is not evidence; multi-query expansion (`RET-12`) - conditional on a measured gain that the chunk/k ablation below does not show; a public demo URL - `AC-16` needs a Docker daemon this environment does not have.
 
@@ -333,7 +335,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, verification, one-pager, screens/
-tests/          466 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          471 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration

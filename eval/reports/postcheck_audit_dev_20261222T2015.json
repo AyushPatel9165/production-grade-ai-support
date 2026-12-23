@@ -1,0 +1,866 @@
+{
+  "kind": "postcheck_audit",
+  "split": "dev",
+  "generated_at": "20261222T2015",
+  "model": "gemini-3.1-flash-lite",
+  "provenance": {
+    "config_hash": "4164c788c3885702",
+    "git_sha": null,
+    "git_dirty": null,
+    "dataset": "retrieval_v0.3.jsonl",
+    "model": "gemini-3.1-flash-lite",
+    "provider": "openai",
+    "prompt_version": "answer_v1",
+    "chunker_version": "1",
+    "embedding": "fastembed:BAAI/bge-small-en-v1.5",
+    "seed": 42
+  },
+  "thresholds": {
+    "grounded": 0.8,
+    "partial": 0.5
+  },
+  "summary": {
+    "n_questions": 56,
+    "gate_answered": 31,
+    "postcheck_failures": 16,
+    "unsupported_claims_retractions": 15,
+    "unmarked_sentence_classes": {
+      "grounded": 22,
+      "partial": 1,
+      "ungrounded": 15
+    },
+    "retractions_that_are_fully_grounded": 2,
+    "answered_rate_now": 0.2679,
+    "answered_rate_if_repaired": 0.3036,
+    "retraction_ids": [
+      "q001",
+      "q004",
+      "q005",
+      "q006",
+      "q008",
+      "q010",
+      "q016",
+      "q019",
+      "q020",
+      "q403",
+      "q417",
+      "q419",
+      "q503",
+      "q603",
+      "q609"
+    ],
+    "repairable_ids": [
+      "q016",
+      "q603"
+    ]
+  },
+  "rows": [
+    {
+      "id": "q001",
+      "question": "How do I return a custom 404 response when the item is not found?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.33"
+      ],
+      "sentences": [
+        {
+          "text": "If the provided documentation does not cover your specific requirements for a custom 404 response, I can create a support ticket for you.",
+          "coverage": 0.25,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 0.333,
+      "passed": false
+    },
+    {
+      "id": "q002",
+      "question": "How do I send a 201 status code when a new resource is created?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q003",
+      "question": "How can I hide the password field from the response body?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q004",
+      "question": "How do I implement the OAuth2 password flow with hashed passwords and JWT tokens?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "low_citation_recall:0.33",
+        "unsupported_ratio:0.56"
+      ],
+      "sentences": [
+        {
+          "text": "To implement the OAuth2 password flow with hashed passwords and JWT tokens, follow these steps:\n\n1.",
+          "coverage": 0.4,
+          "class": "ungrounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "4.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "If you need further guidance on the specific code implementation, I can offer to create a support ticket for you.",
+          "coverage": 0.1,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 0.556,
+      "passed": false
+    },
+    {
+      "id": "q005",
+      "question": "How do I require a query parameter to be at least 3 characters long?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.33"
+      ],
+      "sentences": [
+        {
+          "text": "If you need further assistance or if this does not meet your requirements, I can offer to create a support ticket for you.",
+          "coverage": 0.2,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 0.333,
+      "passed": false
+    },
+    {
+      "id": "q006",
+      "question": "How do I connect my app to a SQL database using SQLAlchemy sessions?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.30"
+      ],
+      "sentences": [
+        {
+          "text": "To connect your app to a SQL database using SQLModel (which is built on SQLAlchemy), follow these steps:\n\n1.",
+          "coverage": 0.6,
+          "class": "partial"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.3,
+      "passed": false
+    },
+    {
+      "id": "q007",
+      "question": "How should I write tests that use a real database and roll back the changes afterwards?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q008",
+      "question": "How do I override a dependency when writing tests?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.29"
+      ],
+      "sentences": [
+        {
+          "text": "Follow these steps:\n1.",
+          "coverage": 0.0,
+          "class": "ungrounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.286,
+      "passed": false
+    },
+    {
+      "id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q010",
+      "question": "How do I serve static files such as images and CSS?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.36"
+      ],
+      "sentences": [
+        {
+          "text": "To set this up:\n1.",
+          "coverage": 0.0,
+          "class": "ungrounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "4.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.364,
+      "passed": false
+    },
+    {
+      "id": "q011",
+      "question": "How can I send a notification after returning the response, without making the client wait?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q012",
+      "question": "How do I load configuration from environment variables using pydantic-settings?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_MARGIN",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q013",
+      "question": "How do I run code once at application startup and clean up at shutdown?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q014",
+      "question": "How do I containerize the application with Docker?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_MARGIN",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q015",
+      "question": "How do I mount a separate application under a path prefix?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_MARGIN",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q016",
+      "question": "How do I stream a large amount of data to the client incrementally?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.27"
+      ],
+      "sentences": [
+        {
+          "text": "1.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.273,
+      "passed": false
+    },
+    {
+      "id": "q017",
+      "question": "How do I add a custom header to my response?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q018",
+      "question": "How do I disable the automatic API documentation in production?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q019",
+      "question": "How do I split my routes across multiple files using APIRouter?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "low_citation_recall:0.33",
+        "unsupported_ratio:0.33"
+      ],
+      "sentences": [
+        {
+          "text": "To split your routes across multiple files using `APIRouter`, follow these steps:\n\n1.",
+          "coverage": 0.3333,
+          "class": "ungrounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.333,
+      "passed": false
+    },
+    {
+      "id": "q020",
+      "question": "How do I debug my application with automatic reload enabled?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "low_citation_recall:0.00",
+        "unsupported_ratio:1.00"
+      ],
+      "sentences": [
+        {
+          "text": "The provided documentation does not contain information on how to debug an application specifically with automatic reload enabled.",
+          "coverage": 0.1818,
+          "class": "ungrounded"
+        },
+        {
+          "text": "If you would like, I can create a support ticket to have a human agent assist you with this question.",
+          "coverage": 0.0,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 1.0,
+      "passed": false
+    },
+    {
+      "id": "q201",
+      "question": "How do I rotate my Stripe API key?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q202",
+      "question": "How much does the hosted cloud offering cost per million requests?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q301",
+      "question": "How do I enable TLS 1.3 on an nginx reverse proxy?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_MARGIN",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q302",
+      "question": "How do I migrate my Postgres database from version 14 to 16?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q303",
+      "question": "What is the maximum object size I can upload to the storage bucket?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q304",
+      "question": "How do I configure SSO with Okta SAML?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q305",
+      "question": "How do I cancel a subscription and get a prorated refund?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q401",
+      "question": "How can I make the automatic docs reflect a different title and description?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q403",
+      "question": "Which decorator lets me run a function after a response has already gone back to the client?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "low_citation_recall:0.33",
+        "unsupported_ratio:0.67"
+      ],
+      "sentences": [
+        {
+          "text": "The provided documentation does not mention a specific decorator for running functions after a response has been sent to the client.",
+          "coverage": 0.3333,
+          "class": "ungrounded"
+        },
+        {
+          "text": "If you would like, I can create a support ticket to help you find more information on this topic.",
+          "coverage": 0.3,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 0.667,
+      "passed": false
+    },
+    {
+      "id": "q405",
+      "question": "What is the recommended way to keep database credentials out of the source code?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q407",
+      "question": "Is there a way to reject a query string value that is too long before the handler runs?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q409",
+      "question": "What should I return so a newly created record answers with status 201?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q411",
+      "question": "How do I describe extra behaviour for one route such as tags or a deprecation warning?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q413",
+      "question": "What is the simplest way to let a browser on another origin call my endpoints?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q415",
+      "question": "How do I serve a logo and a stylesheet from my application?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q417",
+      "question": "How do I make a custom exception return a 400 response with a helpful message?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.25"
+      ],
+      "sentences": [
+        {
+          "text": "If you need further guidance on implementing specific status codes in your custom handler, I can create a support ticket for you.",
+          "coverage": 0.25,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 0.25,
+      "passed": false
+    },
+    {
+      "id": "q419",
+      "question": "How do I accept an uploaded file from a form in an endpoint?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "low_citation_recall:0.43",
+        "unsupported_ratio:0.43"
+      ],
+      "sentences": [
+        {
+          "text": "To accept uploaded files in an endpoint, follow these steps:\n\n1.",
+          "coverage": 0.3333,
+          "class": "ungrounded"
+        },
+        {
+          "text": "You can add it to your project using:\n ```console\n $ uv add python-multipart\n ```\n2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.429,
+      "passed": false
+    },
+    {
+      "id": "q421",
+      "question": "What do I need to change when moving the app to Pydantic version 2?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q423",
+      "question": "How do I add distributed tracing to see where requests spend time?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q425",
+      "question": "How do I mount a second, smaller application under a URL prefix?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q427",
+      "question": "How do I validate that a list item inside a JSON body is itself an object?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q501",
+      "question": "How do I render an HTML page from templates and also serve its CSS file?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "generation_error": "LLMUnavailable: provider returned 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing det"
+    },
+    {
+      "id": "q503",
+      "question": "How do I register CORS support together with my own custom middleware?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.33"
+      ],
+      "sentences": [
+        {
+          "text": "If you would like me to open a support ticket to get more specific guidance on combining these middlewares, please let me know!",
+          "coverage": 0.1429,
+          "class": "ungrounded"
+        }
+      ],
+      "unsupported_ratio": 0.333,
+      "passed": false
+    },
+    {
+      "id": "q505",
+      "question": "How do I run the container behind a reverse proxy that strips a path prefix?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "low_citation_recall:0.00"
+      ],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q507",
+      "question": "How do I restrict the size of files that clients upload?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q509",
+      "question": "What happens to startup work when several worker processes run behind a load balancer?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q601",
+      "question": "Walk me through adding an endpoint that validates a query string, returns a custom status code and filters the response fields.",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q603",
+      "question": "How do I go from a single main.py to a multi-package application with routers?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.36"
+      ],
+      "sentences": [
+        {
+          "text": "1.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "4.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.364,
+      "passed": false
+    },
+    {
+      "id": "q605",
+      "question": "How do I containerise the application and run it locally with Docker?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q607",
+      "question": "How do I add a custom header to every response from one endpoint?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [],
+      "sentences": [],
+      "unsupported_ratio": 0.0,
+      "passed": true
+    },
+    {
+      "id": "q609",
+      "question": "How do I set up a clean virtual environment and install the project for development?",
+      "answerable": true,
+      "gate_answered": true,
+      "reason": null,
+      "postcheck_failures": [
+        "unsupported_ratio:0.36"
+      ],
+      "sentences": [
+        {
+          "text": "To set up a project for development using `uv`, follow these steps:\n\n1.",
+          "coverage": 0.3333,
+          "class": "ungrounded"
+        },
+        {
+          "text": "2.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "3.",
+          "coverage": 1.0,
+          "class": "grounded"
+        },
+        {
+          "text": "4.",
+          "coverage": 1.0,
+          "class": "grounded"
+        }
+      ],
+      "unsupported_ratio": 0.364,
+      "passed": false
+    },
+    {
+      "id": "q611",
+      "question": "What should I know about type hints before writing my first endpoint?",
+      "answerable": true,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q701",
+      "question": "How do I configure a Celery worker with Redis as the broker?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q703",
+      "question": "How do I set up blue-green deployment with Argo CD?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q705",
+      "question": "How do I tune the Kafka consumer group rebalance timeout?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    },
+    {
+      "id": "q707",
+      "question": "How do I write a Helm chart for a stateful set?",
+      "answerable": false,
+      "gate_answered": false,
+      "reason": "LOW_SCORE",
+      "postcheck_failures": [],
+      "sentences": []
+    }
+  ]
+}

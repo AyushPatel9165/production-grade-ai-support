@@ -1,0 +1,1631 @@
+{
+  "split": "test",
+  "dataset": "retrieval_v0.3.jsonl",
+  "created_at": "2026-12-22T20:13:41+00:00",
+  "provenance": {
+    "config_hash": "77aca4ee39c8a89e",
+    "git_sha": null,
+    "git_dirty": null,
+    "dataset": "retrieval_v0.3.jsonl",
+    "model": "gemini-3.1-flash-lite",
+    "provider": "openai",
+    "prompt_version": "answer_v1",
+    "chunker_version": "1",
+    "embedding": "fastembed:BAAI/bge-small-en-v1.5",
+    "seed": 42
+  },
+  "provider": "openai",
+  "model": "gemini-3.1-flash-lite",
+  "prompt_version": "answer_v1",
+  "retrieval_mode": "hybrid",
+  "gate": {
+    "relevance_min": 0.0,
+    "top1_min": 0.0,
+    "margin_min": 0.25,
+    "coverage_min": 0.0,
+    "cross_encoder": true
+  },
+  "n_questions": 54,
+  "n_answerable": 39,
+  "n_unanswerable": 15,
+  "answering": {
+    "answered_rate_on_answerable": 0.359,
+    "abstain_rate_on_unanswerable": 1.0,
+    "false_answers": 0,
+    "false_abstentions": 25
+  },
+  "citations": {
+    "mean_citations_per_answer": 2.43,
+    "citation_precision": 0.9286,
+    "answers_with_a_gold_citation": 1.0,
+    "mean_citation_recall": 0.9081
+  },
+  "postcheck": {
+    "pass_rate": 1.0,
+    "mean_unsupported_ratio": 0.0239
+  },
+  "latency_ms": {
+    "p50": 480.7,
+    "p95": 3030.7,
+    "max": 30425.8
+  },
+  "judge": {
+    "judge_model": "gemini-3.1-flash-lite",
+    "judge_prompt_version": "judge_faithfulness_v1",
+    "n_judged": 12,
+    "n_errors": 2,
+    "error_rate": 0.1429,
+    "faithfulness_mean": 0.9528,
+    "faithfulness_p50": 1.0,
+    "faithfulness_min": 0.6,
+    "answers_fully_faithful": 0.8333,
+    "mean_claims_per_answer": 5.67,
+    "total_unsupported_claims": 3,
+    "unsupported_examples": [
+      "Files are uploaded as \"form data\"",
+      "This is useful for scenarios where you want to avoid running the original dependency, such as when it performs external calls or, in your case, opens a database connection",
+      "The provided documentation does not contain specific examples for database connections, but the mechanism remains the same for any dependency"
+    ]
+  },
+  "reason_counts": {
+    "LOW_MARGIN": 2,
+    "LOW_SCORE": 29,
+    "UNSUPPORTED_CLAIMS": 9
+  },
+  "caveats": [
+    "generator is `openai` (gemini-3.1-flash-lite) via https://generativelanguage.googleapis.com/v1beta/openai",
+    "faithfulness is judged by an LLM, not by a human: it measures whether each claim is supported by the chunk it cites, and says nothing about whether the answer is the best possible answer",
+    "judge and generator are the same model in this run, which is a known self-preference bias - treat faithfulness as an upper bound until a second model or a human spot-check disagrees",
+    "citation_precision counts citations pointing at gold documents; a correct answer cited from a non-gold-but-relevant page is scored 0",
+    "gate thresholds were fitted on the dev split; the test split is held out"
+  ],
+  "rows": [
+    {
+      "id": "q101",
+      "question": "How do I upload a file from an HTML form using UploadFile?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.833,
+      "latency_total_ms": 1348.37,
+      "answer_chars": 553,
+      "judge_faithfulness": 0.8333,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To upload a file using `UploadFile`, define a file parameter with the type `UploadFile` in your path operation function",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source confirms defining parameter with UploadFile type."
+        },
+        {
+          "claim": "It uses a \"spooled\" file, which stores files in memory up to a limit before writing to disk, making it suitable for large files like images or videos",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source describes spooled files and large file suitability."
+        },
+        {
+          "claim": "You can access metadata from the uploaded file",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source explicitly mentions accessing metadata."
+        },
+        {
+          "claim": "It provides a file-like `async` interface",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source explicitly mentions file-like async interface."
+        },
+        {
+          "claim": "You do not need to use `File()` in the default value of the parameter",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source confirms File() is not required."
+        },
+        {
+          "claim": "Files are uploaded as \"form data\"",
+          "citations": [
+            1,
+            2
+          ],
+          "supported": false,
+          "why": "Sources 1 and 2 were not provided."
+        }
+      ]
+    },
+    {
+      "id": "q102",
+      "question": "How do I render HTML pages with Jinja2 templates?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.333,
+      "citation_recall": 0.667,
+      "latency_total_ms": 1389.84,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q103",
+      "question": "How can I add OpenTelemetry tracing to my application?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.167,
+      "citation_recall": 0.833,
+      "latency_total_ms": 1303.15,
+      "answer_chars": 803,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To add OpenTelemetry tracing to your application, you can use the `telemetry` dictionary settings [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms telemetry dictionary settings."
+        },
+        {
+          "claim": "By default, `tracing` is set to `True`, which records HTTP request and WebSocket connection spans [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 table confirms default is True."
+        },
+        {
+          "claim": "If you need to send telemetry to another monitoring service, you can configure an endpoint that accepts OTLP by setting the following environment variables [3]:",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms OTLP configuration via variables."
+        },
+        {
+          "claim": "`FASTAPI_OTEL_AUTO_CONFIGURE=true`: Enables automatic exporter setup [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 explicitly states this function."
+        },
+        {
+          "claim": "`OTEL_SERVICE_NAME`: Identifies your application in the monitoring service [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms this variable's purpose."
+        },
+        {
+          "claim": "`OTEL_EXPORTER_OTLP_ENDPOINT`: The base URL for your monitoring service's HTTP/protobuf endpoint [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms this variable's purpose."
+        }
+      ]
+    },
+    {
+      "id": "q104",
+      "question": "How do I reject requests whose body is too large?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1273.8,
+      "answer_chars": 727,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "FastAPI automatically returns an HTTP **413 Content Too Large** response if a request body exceeds the configured limit [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms 413 response for limit."
+        },
+        {
+          "claim": "Pass `max_body_size` to `include_router()` [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 explicitly states this method."
+        },
+        {
+          "claim": "Declare a specific limit for an individual path operation [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 mentions path operations declare limits."
+        },
+        {
+          "claim": "If no limit is set, it inherits the limit from the parent router or app [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms inheritance from parent."
+        },
+        {
+          "claim": "Limits are defined as a positive integer representing the number of bytes, or `0` to allow only an empty body [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 defines these value types."
+        },
+        {
+          "claim": "If no limit is set anywhere, the body size remains unlimited [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms unlimited if unset."
+        },
+        {
+          "claim": "The limit applies to the entire request body, including all files and form fields in a multipart request [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms scope of limit."
+        }
+      ]
+    },
+    {
+      "id": "q105",
+      "question": "Why do generated links and docs use the wrong URL when the app runs behind a reverse proxy?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1400.42,
+      "answer_chars": 608,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "When an application runs behind a proxy with a path prefix, the server may not be aware of the prefix added by the proxy [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms proxy adds path prefix."
+        },
+        {
+          "claim": "Consequently, if you access the docs UI directly without the path prefix, it will not work because it expects to be accessed through the proxy [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms direct access fails."
+        },
+        {
+          "claim": "To handle these cases, you can configure the server using `fastapi run --root-path` [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 explicitly states this configuration."
+        },
+        {
+          "claim": "The `root_path` is an ASGI mechanism that allows the application to correctly identify its location behind a proxy [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms it is ASGI mechanism."
+        },
+        {
+          "claim": "This ensures that components like the docs UI can correctly locate the OpenAPI schema and generate the appropriate URLs [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 explains docs UI needs schema."
+        }
+      ]
+    },
+    {
+      "id": "q106",
+      "question": "What needs to change when upgrading from Pydantic v1 to Pydantic v2?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.364,
+      "citation_recall": 0.364,
+      "latency_total_ms": 1397.42,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q107",
+      "question": "Can I add a GraphQL endpoint using Strawberry?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1126.26,
+      "answer_chars": 345,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 3,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "Yes, you can use Strawberry to add a GraphQL endpoint to FastAPI",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source confirms Strawberry integration with FastAPI."
+        },
+        {
+          "claim": "Strawberry is the recommended library for this because its design is based on type annotations, which is very similar to FastAPI's design",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source confirms recommendation based on type annotations."
+        },
+        {
+          "claim": "You can find more information in the Strawberry documentation and the specific documentation regarding Strawberry with FastAPI",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source provides links to both documentation sets."
+        }
+      ]
+    },
+    {
+      "id": "q108",
+      "question": "How do I measure how long each request takes using middleware?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 1.0,
+      "citation_recall": 0.0,
+      "latency_total_ms": 880.4,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q109",
+      "question": "What is the difference between HTTPS termination, a process manager and running in containers?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1290.9,
+      "answer_chars": 947,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "HTTPS Termination: A component, often a TLS Termination Proxy, that handles HTTPS requests and typically acts as a Load Balancer to distribute requests among workers",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms this definition."
+        },
+        {
+          "claim": "Process Manager: A tool used to start and control several worker processes inside a single container, which is useful when deploying to a single server where managing container replication is difficult",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 supports this context and definition."
+        },
+        {
+          "claim": "A manager process can listen on a port and transmit communication to worker processes that perform the application's computations",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 describes this exact mechanism."
+        },
+        {
+          "claim": "A container runs a main process defined in its metadata",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms metadata defines the program."
+        },
+        {
+          "claim": "A container remains running as long as this main process is running",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 explicitly states this."
+        },
+        {
+          "claim": "While a container normally has a single process, it can start subprocesses",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms this capability."
+        },
+        {
+          "claim": "The documentation notes that these are not rigid rules, and you should evaluate your specific use case to decide the best approach for your system",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 explicitly states these aren't rules."
+        }
+      ]
+    },
+    {
+      "id": "q110",
+      "question": "How do I implement server-sent events for a streaming endpoint?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 30425.76,
+      "answer_chars": 757,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 8,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can stream data to the client using Server-Sent Events (SSE) by using the `text/event-stream` format [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms this format."
+        },
+        {
+          "claim": "This format is supported natively by browsers via the `EventSource` API [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms native browser support."
+        },
+        {
+          "claim": "SSE events consist of small text blocks with fields like `data`, `event`, `id`, and `retry`, separated by blank lines [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 matches this description."
+        },
+        {
+          "claim": "FastAPI handles several best practices automatically [3]:",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms automatic best practices."
+        },
+        {
+          "claim": "It sends a \"keep alive\" `ping` comment every 15 seconds to prevent proxies from closing the connection [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms ping behavior."
+        },
+        {
+          "claim": "It sets the `Cache-Control: no-cache` header to prevent caching [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms header usage."
+        },
+        {
+          "claim": "It sets the `X-Accel-Buffering: no` header to prevent buffering in proxies like Nginx [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms header usage."
+        },
+        {
+          "claim": "If you need to stream binary data, such as audio or video, please refer to the advanced \"Stream Data\" guide [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 references this guide."
+        }
+      ]
+    },
+    {
+      "id": "q111",
+      "question": "How do I declare nested request body models containing lists of submodels?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1061.81,
+      "answer_chars": 458,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 4,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can declare nested models by using Pydantic models as subtypes of `list` or `set` [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms using Pydantic models as subtypes."
+        },
+        {
+          "claim": "You can also define arbitrarily deeply nested models, such as an `Offer` containing a list of `Item`s, which in turn contain an optional list of `Image`s [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 explicitly describes this nested structure."
+        },
+        {
+          "claim": "Python provides a specific way to declare lists with internal types, or \"type parameters\" [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms this statement."
+        },
+        {
+          "claim": "When using these structures, FastAPI will expect, convert, validate, and document the JSON body accordingly [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states it will expect, convert, validate."
+        }
+      ]
+    },
+    {
+      "id": "q112",
+      "question": "How do I declare a path parameter and give it a type?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.25,
+      "citation_recall": 0.75,
+      "latency_total_ms": 1071.93,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q113",
+      "question": "What does an Optional type annotation mean for a query parameter?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_MARGIN",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 334.05,
+      "answer_chars": 163,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q114",
+      "question": "What are the main features of this framework compared with Flask?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 472.23,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q203",
+      "question": "How do I configure Redis rate limiting for login attempts?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 385.26,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q204",
+      "question": "How do I set up horizontal pod autoscaling on Kubernetes?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 367.77,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q306",
+      "question": "What are the rate limits for the payments API?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 458.34,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q307",
+      "question": "How do I generate a self-signed certificate for local development?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 239.39,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q308",
+      "question": "How do I configure audit logging for admin actions?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 404.53,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q309",
+      "question": "How do I use Terraform to provision the load balancer?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 350.1,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q310",
+      "question": "What is the SLA and uptime guarantee for enterprise plans?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 364.98,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q311",
+      "question": "How do I export all customer data for a GDPR deletion request?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 359.47,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q312",
+      "question": "How do I set up Datadog APM tracing for the backend?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 251.04,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q313",
+      "question": "How do I set up a GitHub Actions workflow that deploys to AWS ECS?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 396.61,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q314",
+      "question": "Which payment methods are supported for annual billing?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 423.42,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q402",
+      "question": "What is the cleanest way to stop exposing the interactive documentation in production?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.25,
+      "citation_recall": 0.75,
+      "latency_total_ms": 25800.64,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q404",
+      "question": "How do I break my routes into several modules instead of one giant file?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 402.44,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q406",
+      "question": "How can an endpoint return an image file instead of JSON?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.25,
+      "citation_recall": 0.75,
+      "latency_total_ms": 3030.72,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q408",
+      "question": "How do I attach a dependency to a group of endpoints without repeating it everywhere?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 489.74,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q410",
+      "question": "How do I prevent internal fields such as a password hash from appearing in the JSON output?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 489.1,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q412",
+      "question": "How can I reuse the same validation logic for a numeric id in the URL?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 404.22,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q414",
+      "question": "How do I write a unit test that calls an endpoint without starting a real server?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 378.16,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q416",
+      "question": "How can I run the dev server so it reloads automatically while I edit files?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 1.0,
+      "citation_recall": 0.0,
+      "latency_total_ms": 954.27,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q418",
+      "question": "Is it possible to run an async function and a blocking library call in the same app safely?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.333,
+      "citation_recall": 0.667,
+      "latency_total_ms": 1428.76,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q420",
+      "question": "How can I send events to the browser progressively on one long-lived connection?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1051.11,
+      "answer_chars": 692,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can stream data to the client using Server-Sent Events (SSE) [4].",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms SSE streams data."
+        },
+        {
+          "claim": "This method uses the `text/event-stream` format, which is supported natively by browsers via the `EventSource` API [4].",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms format and API support."
+        },
+        {
+          "claim": "FastAPI handles several SSE best practices automatically:",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 states FastAPI implements best practices."
+        },
+        {
+          "claim": "It sends a \"keep alive\" `ping` comment every 15 seconds during inactivity to prevent proxies from closing the connection [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms ping interval and purpose."
+        },
+        {
+          "claim": "It sets the `Cache-Control: no-cache` header to prevent stream caching [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms header and purpose."
+        },
+        {
+          "claim": "It sets the `X-Accel-Buffering: no` header to prevent buffering in proxies like Nginx [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms header and purpose."
+        },
+        {
+          "claim": "Additionally, if a connection drops, you can resume the stream by reading the `Last-Event-ID` header sent by the browser upon reconnection [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms reconnection behavior."
+        }
+      ]
+    },
+    {
+      "id": "q422",
+      "question": "How can I expose a GraphQL endpoint next to my REST routes?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 422.06,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q424",
+      "question": "How can I put a limit on how large a request body my API accepts?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.714,
+      "latency_total_ms": 1576.8,
+      "answer_chars": 717,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can set a limit on the request body size by using the `max_body_size` parameter, which is measured in bytes",
+          "citations": [
+            1,
+            3
+          ],
+          "supported": true,
+          "why": "Source confirms parameter name and byte unit."
+        },
+        {
+          "claim": "You can apply this limit at different levels: App level: Set `max_body_size` when creating your `FastAPI` app",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source confirms app-level setting."
+        },
+        {
+          "claim": "Router level: Pass `max_body_size` to `include_router()`",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source explicitly states this."
+        },
+        {
+          "claim": "Path operation level: A path operation can declare its own limit, which overrides router or app defaults",
+          "citations": [
+            1,
+            3
+          ],
+          "supported": true,
+          "why": "Source confirms path operation overrides."
+        },
+        {
+          "claim": "If you do not set a limit, the body size remains unlimited",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source states FastAPI leaves body unlimited."
+        },
+        {
+          "claim": "If a request exceeds the defined limit, FastAPI returns an HTTP **413 Content Too Large** response",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source confirms 413 response code."
+        },
+        {
+          "claim": "Note that the limit applies to the entire request body, including all files and form fields in a multipart request",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source confirms limit applies to whole body."
+        }
+      ]
+    },
+    {
+      "id": "q426",
+      "question": "Where do the interactive documentation URLs come from and can I change them?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 336.54,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q428",
+      "question": "What is the difference between a declared response type and the data I actually return?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.833,
+      "latency_total_ms": 1630.64,
+      "answer_chars": 820,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": "HTTPStatusError: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429",
+      "judge_claims": []
+    },
+    {
+      "id": "q502",
+      "question": "How do I test endpoints that depend on a SQLAlchemy session?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 480.7,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q504",
+      "question": "After logging in with a bearer token, how does the Authorize button in the docs work?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1209.53,
+      "answer_chars": 459,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": "HTTPStatusError: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429",
+      "judge_claims": []
+    },
+    {
+      "id": "q506",
+      "question": "How do I share one dependency object across routers in separate files?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 333.18,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q508",
+      "question": "How do I give the docs a custom title while keeping them disabled in production?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 424.51,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q510",
+      "question": "How do I override a dependency in tests when the dependency opens a database connection?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.167,
+      "citation_recall": 0.5,
+      "latency_total_ms": 1433.04,
+      "answer_chars": 789,
+      "judge_faithfulness": 0.6,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To override a dependency during testing, use the `app.dependency_overrides` attribute, which is a simple dictionary",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms this attribute is a dict."
+        },
+        {
+          "claim": "You can replace the original dependency by setting the original dependency function as the key and your override function as the value",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 explicitly describes this key-value mapping."
+        },
+        {
+          "claim": "FastAPI will then call your override instead of the original dependency",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states this exact behavior."
+        },
+        {
+          "claim": "This is useful for scenarios where you want to avoid running the original dependency, such as when it performs external calls or, in your case, opens a database connection",
+          "citations": [
+            2,
+            4
+          ],
+          "supported": false,
+          "why": "Sources 2 and 4 are not provided."
+        },
+        {
+          "claim": "The provided documentation does not contain specific examples for database connections, but the mechanism remains the same for any dependency",
+          "citations": [
+            1,
+            2
+          ],
+          "supported": false,
+          "why": "Source 2 is missing; source 1 is generic."
+        }
+      ]
+    },
+    {
+      "id": "q602",
+      "question": "What are the steps to build a CRUD endpoint backed by a relational database?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 682.26,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q604",
+      "question": "What do I do end to end to add password login with JWT tokens?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_MARGIN",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 446.24,
+      "answer_chars": 163,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q606",
+      "question": "What is the sequence for loading configuration from environment variables at startup?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1240.94,
+      "answer_chars": 318,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 3,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To load configuration from a `.env` file, you can define a Pydantic `Settings` class",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms using Pydantic Settings class."
+        },
+        {
+          "claim": "Within this class, you set the `env_file` attribute inside the `model_config` to specify the filename of your dotenv file",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 explicitly describes this configuration."
+        },
+        {
+          "claim": "This allows the application to read settings from the file as if they were environment variables",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms reading files as variables."
+        }
+      ]
+    },
+    {
+      "id": "q608",
+      "question": "What are the steps to stream a large file to the client instead of buffering it?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 292.16,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q610",
+      "question": "How do I generate a ready-made full stack project skeleton instead of starting from scratch?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 323.31,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q612",
+      "question": "How do I add custom logic to the way routes are matched and requests are handled?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.375,
+      "citation_recall": 0.625,
+      "latency_total_ms": 1527.97,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q702",
+      "question": "What is the maximum number of characters allowed in a Lambda function name?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 426.55,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q704",
+      "question": "How do I enable encryption at rest for an S3 bucket?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 600.32,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q706",
+      "question": "How do I enforce mTLS between two services with Istio?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 219.99,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q708",
+      "question": "What is the audit log retention period on the enterprise plan?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 365.07,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    }
+  ]
+}

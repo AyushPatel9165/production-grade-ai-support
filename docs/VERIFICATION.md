@@ -121,6 +121,20 @@ Pushed as `7dd76e0` and confirmed by the same pipelines that gate every other nu
 - `eval-nightly` run **51149581251** (`7dd76e0`, dispatched to check the floors on this exact
   tree) — **success**, all 11 gated metrics at or above floor
 
+## Live service with the hosted model (2026-12-23)
+
+Everything above was driven with `LLM_PROVIDER=mock`. The same routes were then exercised against
+a **real generator** (`gemini-3.1-flash-lite` over Gemini's OpenAI-compatible endpoint) on the real
+index, because a harness that only passes with the extractive stub is not evidence:
+
+| check | result |
+|---|---|
+| `POST /v1/chat` "How do I add CORS middleware?" | answered, **2 citations** (`tutorial/cors.md`), postcheck `passed` with `unsupported_ratio 0.0`, gate high (top1 7.9059) |
+| token accounting | `tokens_in 1357 / tokens_out 126`, `cost_priced: false` (the model has no price entry - *not* "free") |
+| the answer itself | a numbered list with `[4]` markers — the shape that used to be retracted before §18, now delivered |
+| unanswerable question | `abstained: true`, `LOW_SCORE`, 0 citations, gate top1 −11.36 |
+| `POST /v1/chat/stream` | `meta` → `citations` → `delta` … over SSE, first event at **530 ms** |
+
 ## Verdict
 
 The 160/160 audit holds on re-measurement. One real bug was found and fixed (`/v1/summary`

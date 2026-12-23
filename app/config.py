@@ -94,6 +94,13 @@ class Settings(BaseSettings):
     # Empty = judge with the generator model. Set it to a *different* model to
     # remove the self-preference bias the report warns about.
     judge_model: str = ""
+    # A second judge model is how the self-preference bias gets measured instead of assumed; free
+    # tiers rate-limit harder than the generator does, so the judge needs its own retry budget and
+    # enough output tokens to finish a JSON reply (a truncated reply is an unparseable one).
+    judge_max_output_tokens: int = Field(default=700, ge=200, le=8000)
+    judge_attempts: int = Field(default=4, ge=1, le=10)
+    judge_backoff_base_s: float = 2.0
+    judge_backoff_max_s: float = 30.0
     prompt_version: str = "answer_v1"
     retrieval_mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid"  # measured best
     # Abstention thresholds. Calibrated on the dev split by eval/gate.py and

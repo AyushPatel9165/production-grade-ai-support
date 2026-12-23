@@ -318,24 +318,25 @@
     <table>
       <thead><tr><th><code>gemini-3.1-flash-lite</code> + <code>judge_faithfulness_v1</code></th><th>dev (n=56)</th><th>test (n=54, held out)</th></tr></thead>
       <tbody>
-        <tr><td>answered rate on answerable</td><td class="num">0.400</td><td class="num">0.333</td></tr>
+        <tr><td>answered rate on answerable</td><td class="num">0.644</td><td class="num">0.513</td></tr>
         <tr><td>abstain rate on unanswerable</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
-        <tr><td>false answers / false abstentions</td><td class="num">0 / 27</td><td class="num">0 / 26</td></tr>
-        <tr><td><b>faithfulness (claim-level)</b></td><td class="num best">0.875</td><td class="num best">0.989</td></tr>
-        <tr><td>answers fully faithful</td><td class="num">0.778</td><td class="num">0.923</td></tr>
-        <tr><td>claims judged per answer</td><td class="num">4.33</td><td class="num">5.85</td></tr>
-        <tr><td>judge errors</td><td class="num">0 / 18</td><td class="num">0 / 13</td></tr>
-        <tr><td>citation precision</td><td class="num">0.741</td><td class="num">0.846</td></tr>
+        <tr><td>false answers / false abstentions</td><td class="num">0 / 16</td><td class="num">0 / 19</td></tr>
+        <tr><td><b>faithfulness (claim-level)</b></td><td class="num best">0.871</td><td class="num best">0.957</td></tr>
+        <tr><td>answers fully faithful</td><td class="num">0.607</td><td class="num">0.824</td></tr>
+        <tr><td>claims judged per answer</td><td class="num">4.54</td><td class="num">5.65</td></tr>
+        <tr><td>judge errors</td><td class="num">1 / 28</td><td class="num">3 / 17</td></tr>
+        <tr><td>citation precision</td><td class="num">0.782</td><td class="num">0.925</td></tr>
         <tr><td>answers containing a gold citation</td><td class="num">0.889</td><td class="num best">1.000</td></tr>
         <tr><td>latency p50 / p95</td><td class="num">1025 / 6230 ms</td><td class="num">441 / 3475 ms</td></tr>
       </tbody>
     </table>
     <div class="grid3" style="margin-top:18px">
-      <div class="card"><h4>The drop is the safety net</h4>
-        <p>Coverage fell from 0.689/0.590 to 0.400/0.333 — and the whole drop is the
-        post-check retracting ungrounded answers (<code>UNSUPPORTED_CLAIMS</code> 13 dev /
-        10 test). A real generator can write a fluent sentence the context does not support;
-        the extractive one could not.</p><span class="ref">eval/reports/chat_*_20261222T12*.json</span></div>
+      <div class="card"><h4>The drop was half a bug</h4>
+        <p>Coverage first fell from 0.689/0.590 to 0.400/0.333: the post-check retracting
+        answers. Auditing <i>what</i> it retracted (§18) found most of them were formatting — a
+        list introduction, the list numbers, a closing "I can create a support ticket". Counting
+        those as claims threw away correctly cited list answers. After the fix: 0.644/0.513 with
+        <b>still 0 false answers</b>.</p><span class="ref">eval/reports/chat_*_20261222T201{9,1}*.json</span></div>
       <div class="card"><h4>Audited by hand</h4>
         <p>Three flagged claims were opened against the corpus: <b>all three were judge
         mistakes</b> (it loses track of numbered sources), not hallucinations. The score is a
@@ -373,7 +374,7 @@
     <table>
       <thead><tr><th>Generate-then-verify</th><th>dev strict</th><th>dev fallback</th><th>test strict</th><th>test fallback</th></tr></thead>
       <tbody>
-        <tr><td>answered rate on answerable</td><td class="num">0.400</td><td class="num best">0.467</td><td class="num">0.333</td><td class="num best">0.436</td></tr>
+        <tr><td>answered rate on answerable (pre-§18)</td><td class="num">0.400</td><td class="num best">0.467</td><td class="num">0.333</td><td class="num best">0.436</td></tr>
         <tr><td>abstain rate on unanswerable</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td></tr>
         <tr><td>false answers</td><td class="num best">0</td><td class="num best">0</td><td class="num best">0</td><td class="num best">0</td></tr>
         <tr><td>faithfulness</td><td class="num">0.875</td><td class="num">0.957</td><td class="num best">0.989</td><td class="num">0.928</td></tr>

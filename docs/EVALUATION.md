@@ -233,6 +233,11 @@ Artifacts: [`chat_dev_20261222T1234.md`](../eval/reports/chat_dev_20261222T1234.
 | Claims judged per answer (mean) | 4.33 | 5.85 |
 | Unsupported claims flagged (total) | 8 | 1 |
 | Judge errors | 0 / 18 | 0 / 13 |
+
+**Superseded for coverage and faithfulness by §18.** The table above is the state of the pipeline
+before the post-check scaffolding bug was found and fixed; §18 keeps these rows as the "before"
+side of a measured trade (answered rate 0.400/0.333 → **0.644/0.513**, faithfulness
+0.875/0.989 → **0.871/0.957**, false answers 0 throughout).
 | Citation precision (on gold docs) | 0.741 | 0.846 |
 | Answers with >= 1 gold citation | 0.889 | **1.000** |
 | Citation recall | 0.856 | 0.915 |
@@ -467,12 +472,12 @@ from the response body?`, `How do I cancel a subscription and get a prorated ref
 |---|---|
 | ~~Faithfulness / answer correctness with a real model~~ | **measured in §10**: 0.875 dev / 0.989 held out, with a 3-claim hand audit |
 | ~~Tool-call accuracy (right tool, right arguments)~~ | **measured in §11**: router 1.000/1.000, model 0.900/1.000, zero invented IDs |
-| TTFT with a hosted model | fake stream now measures pipeline TTFT; the hosted run in §10 measures total latency, but SSE + hosted model together is still unmeasured |
+| ~~TTFT with a hosted model~~ | **measured in §19**: SSE with the hosted generator, TTFT p50 1047 ms / p95 3573 ms over 29 streamed answers |
 | Gate quality on paraphrase/multi-doc questions | measured and found wanting: 56% of answerable held-out questions escalate. §12 is the measured alternative (fallback recovers 10.3 pp at 2.4x p95) |
 | Cost per query with a hosted model | the §10 run is *unpriced* (`cost_priced: false`) - Gemini has no entry in the price table, so no cost is claimed |
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |
 | Answer correctness vs a reference answer | the dataset has gold *documents*, not gold *answers*; faithfulness is measured, correctness against a human-written answer is not |
-| Second judge model (self-preference bias) | judge and generator are the same model in §10; the free tier refuses every `*-pro` model with 429 |
+| Second judge model (self-preference bias) | judge and generator are the same model in §10. §19 records four attempts: two models 404 on the compatibility endpoint, two are 429-quota-blocked. Needs a paid key or a second provider; human labels (kappa 0.802) are the independence available today |
 | Tool accuracy on longer, multi-intent messages | §11 uses 16 one-intent cases; "open a ticket and then escalate it" is untested |
 | High-risk detection on paraphrase | §13 matches 13/13 written cases; "the money left my account twice" is not covered by the current rules |
 
@@ -609,3 +614,102 @@ fails if anyone flips a gate default without revisiting this section.
 Artifacts: `eval/reports/gate_v2_dev_20261222T1951.{json,md}`,
 `eval/reports/gate_v2_test_20261222T1951.{json,md}`, plus the expansion variants
 `gate_v2_dev_20261222T1952` and `gate_v2_test_20261222T1953`.
+
+## 18. The post-check was taxing formatting, not just fabricating (ANS-10, measured 2026-12-22)
+
+With a real generator the second-biggest loss after the gate was `UNSUPPORTED_CLAIMS`: 13–14
+answers per split were discarded **after** the gate had let them through. §10 treated that as
+honesty working. It was worth asking *what* was being discarded, so `eval/postcheck_audit.py`
+captures the draft every retraction throws away and classifies each marker-less sentence by how
+much of it is actually present in the cited chunks.
+
+What the drafts contained, on dev: 15 of 16 unmarked sentences were judged ungrounded by lexical
+overlap — but reading them is what made the cause obvious. They were **scaffolding**:
+
+```
+"To implement the OAuth2 password flow ..., follow these steps:  1."   <- introduction + list number
+"2."   "3."   "4."                                                     <- the list numbers themselves
+"If you need further assistance, I can create a support ticket."        <- closing offer
+```
+
+The post-check asks "does this substantive sentence carry a `[n]` marker". Every one of those
+fragments was counted as a claim and pushed `unsupported_ratio` over 0.2, so a correctly cited
+list answer was retracted *for having a list in it*. Re-running the same audit after the fix
+counts **4** retractions instead of 15 and **4** unmarked sentences instead of 38 - and the four
+that remain are genuinely ungrounded or half-supported, which is exactly what the check is for. `substantive_sentences()` now excludes bare
+list artefacts, list introductions and uncited closing boilerplate; a sentence that carries a
+marker is still checked, and uncited prose that asserts something still fails (both pinned in
+`tests/test_citations_postcheck.py`).
+
+**Measured, before → after, same model, same splits, same thresholds:**
+
+| metric | dev before | dev after | held-out before | held-out after |
+|---|---:|---:|---:|---:|
+| answered rate on answerable | 0.3778 | **0.6444** | 0.3590 | **0.5128** |
+| false answers on unanswerable | 0 | **0** | 0 | **0** |
+| `UNSUPPORTED_CLAIMS` retractions | 14 | **2** | 9 | **3** |
+| citation precision | 0.667 | **0.782** | 0.929 | 0.925 |
+| answers with ≥1 gold citation | 0.882 | **0.966** | 1.000 | 1.000 |
+| faithfulness (LLM judge, claim-level) | 0.904 | 0.871 | 0.953 | 0.957 |
+| answers fully faithful | 0.824 | 0.607 | 0.833 | 0.824 |
+| judge errors / judged | 0 / 17 | 1 / 28 | 2 / 12 | 3 / 17 |
+
+**The trade, stated plainly.** Coverage on dev rises 27 points and on held-out 15 points, with
+zero false answers on unanswerable questions in both. In exchange, dev's share of *fully* faithful
+answers falls (0.824 → 0.607) while mean claim-level faithfulness moves only 0.904 → 0.871: answers
+that used to be thrown away whole are now shown with one or two paraphrased claims in them. The
+claims the judge flags are true statements the cited chunk does not literally contain ("`Query`
+accepts `min_length`" - documented one section away, not in the retrieved chunk). That is the
+product's real policy question, and it is now a number rather than a guess: **strict whole-answer
+retraction versus showing a mostly-cited answer with its weak claim included**. This project keeps
+the retraction *threshold* unchanged (0.2) and only stops counting formatting as a claim.
+
+Also worth recording: with a free-tier key, a first dev run lost 3 questions to `UPSTREAM_FAILURE`
+and reported an answered rate of 0.311. Raising `LLM_MAX_ATTEMPTS` to 6 and the backoff to 2 s /
+30 s removed them. Any published coverage number is therefore also a statement about retry
+configuration - reported here so nobody re-measures 0.311 and concludes the pipeline regressed.
+
+The faithfulness numbers above come from an LLM judge, so the judge was re-scored against the
+same 40 blind human labels on the same day: agreement **0.900**, Cohen's kappa **0.802** - exactly
+the kappa published before these runs, which is the check that the instrument did not move
+underneath the measurement (`eval/reports/judge_calibration_v1_rescore.md`).
+
+Artifacts: `eval/reports/chat_dev_20261222T2011.{json,md}` (before),
+`chat_test_20261222T2013` (before), `chat_dev_20261222T2019` (after),
+`chat_test_20261222T2021` (after), and the audit behind the diagnosis,
+`postcheck_audit_dev_20261222T2015.{json,md}` (before) and `postcheck_audit_dev_20261222T2025` (after).
+
+## 19. A second judge, attempted and blocked - plus the streaming latency that came free (2026-12-22)
+
+§10's faithfulness numbers are produced by the same model family that generates the answers, so
+they carry a self-preference bias. The fix is a second, independent judge; the free tier does not
+allow it yet, and the attempt is recorded here rather than left as an assumption.
+
+**What was tried.** `JUDGE_MODEL` was pointed at other models on the same OpenAI-compatible
+endpoint, each run on the dev split:
+
+| judge model | outcome |
+|---|---|
+| `gemini-2.5-flash` | HTTP **404** on every call - not exposed on the compatibility endpoint for this key |
+| `gemini-2.5-flash-lite` | HTTP **404**, same reason |
+| `gemini-3-flash-preview` | HTTP **429 on 25 of 26** judge calls, 1 truncated reply; 0 verdicts usable |
+| `gemini-flash-latest` | HTTP **429** on every call; abandoned after 15 minutes |
+
+The harness could not previously tell a retryable error from a fatal one, so this also produced a
+real fix: the judge now retries **429 and 5xx** with exponential backoff (honouring `Retry-After`)
+and fails fast on other 4xx, with `JUDGE_MAX_OUTPUT_TOKENS` / `JUDGE_ATTEMPTS` exposed because a
+truncated JSON reply is an unparseable one. Pinned by `tests/test_judge.py`.
+
+**What independence there is, regardless.** The judge has been scored against 40 *blind human*
+labels: agreement 0.900, Cohen's kappa 0.802, and it was re-scored on the same day as §18 for the
+same number (`eval/reports/judge_calibration_v1_rescore.md`). Human labels are the stronger form
+of independence; a second model would be the cheaper one. Closing this needs a paid key or a
+second provider - it is a budget line, not an engineering gap.
+
+**Free win from the same session: hosted-model streaming latency.** §14 listed "TTFT with a hosted
+model" as unmeasured. It is measured now (`--stream` on the dev split with the hosted generator,
+29 streamed answers): **TTFT p50 1047 ms / p95 3573 ms**, whole-response p50 1272 ms / p95
+12576 ms. The mock-generator figure in §9 (p50 360 ms) was the pipeline without a real model; this
+is the pipeline with one, and the gap - roughly 690 ms - is what a hosted model's first token
+costs. Artifact: `eval/reports/chat_dev_20261223T0441.{json,md}` (its `judge` block is empty
+because of the 429s above; the `streaming` and `answering` blocks are the measurement).

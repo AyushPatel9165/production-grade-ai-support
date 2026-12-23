@@ -12,7 +12,14 @@ from eval.judge import JudgeError, LLMJudge, parse_verdict
 
 
 def _judge() -> LLMJudge:
-    return LLMJudge(base_url="https://example.invalid/v1", api_key="k", model="judge-under-test")
+    # backoff is zeroed: the retry *shape* is what these tests pin, not how long CI waits for it
+    return LLMJudge(
+        base_url="https://example.invalid/v1",
+        api_key="k",
+        model="judge-under-test",
+        backoff_base_s=0.0,
+        backoff_max_s=0.0,
+    )
 
 
 def test_parses_a_clean_verdict() -> None:
@@ -95,3 +102,25 @@ def test_retry_asks_for_json_only() -> None:
     verdict = judge.judge("q", "Answer [1].", [{"n": 1, "title": "t", "quote": "q"}])
     assert seen == [False, True]
     assert verdict.faithfulness == 1.0
+
+
+def test_a_404_is_not_retried_but_a_429_is() -> None:
+    """Retrying a wrong model name burns the budget and reports the error minutes later.
+
+    Found while trying to run a *second* judge model: the free tier answered 404 for one model
+    name and 429 for the next, and the harness could not tell "this will never work" from
+    "wait a minute". 429 and 5xx are worth backing off; other 4xx are configuration errors.
+    """
+    import httpx
+    from eval.judge import _retryable
+
+    def status_error(code: int) -> httpx.HTTPStatusError:
+        request = httpx.Request("POST", "https://example.invalid/chat/completions")
+        response = httpx.Response(code, request=request)
+        return httpx.HTTPStatusError("boom", request=request, response=response)
+
+    assert _retryable(status_error(429)) is True
+    assert _retryable(status_error(503)) is True
+    assert _retryable(status_error(404)) is False
+    assert _retryable(status_error(400)) is False
+    assert _retryable(JudgeError("unparseable reply")) is True

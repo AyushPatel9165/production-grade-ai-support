@@ -30,8 +30,8 @@ leak), not a fitted threshold, so there is nothing to hold out.
 | Recall@5 | ≥ 0.85 | 1.000 (45) | 1.000 (39) | **met** |
 | MRR@5 | ≥ 0.70 | 0.8333 (45) | 0.8739 (39) | **met** |
 | Answer correctness | ≥ 0.80 | — | — | **not measured** — the dataset carries gold *documents*, not gold answers, so no correctness scorer exists |
-| Answer faithfulness | ≥ 0.90 | 0.8750 (18 judged) | 0.9890 (13 judged) | **miss on dev**, met on test — judge itself validated: kappa 0.8020 on 40 blind human labels (`eval/reports/judge_calibration_v1.md`) |
-| Citation precision | ≥ 0.90 | 0.7407 | 0.8462 | **miss on both splits** |
+| Answer faithfulness | ≥ 0.90 | 0.8705 (28 judged) | 0.9569 (17 judged) | **miss on dev**, met on test — judge itself validated: kappa 0.8020 on 40 blind human labels (`eval/reports/judge_calibration_v1.md`). Re-measured after the §18 post-check fix, which raised coverage from 0.400/0.333 to 0.644/0.513; the pre-fix numbers were 0.8750 / 0.9890 |
+| Citation precision | ≥ 0.90 | 0.7816 | 0.9250 | **miss on dev**, met on test (after §18; pre-fix 0.7407 / 0.8462) |
 | Abstention accuracy | ≥ 0.90 | 1.000 (11 unanswerable) | 1.000 (15 unanswerable) | **met** — 0 false answers on both splits |
 | Tool-call success rate | ≥ 0.95 | 1.000 router / 0.900 model | 1.000 router / 1.000 model | **met by router** (the shipped path); model-bound arm dips on dev |
 | Unauthorized tool actions | 0 | 0 | 0 | **met** — 0 invented identifiers, 0 unauthorized tool calls in `tools_*.json` and `tests/test_tools.py` |
@@ -41,12 +41,14 @@ Score: **5 met, 2 missed, 1 partly met, 1 not measured.**
 
 Why the two misses are structural, not cosmetic:
 
-- **Faithfulness (dev 0.875).** Judge and generator are the same model, which biases the
-  score *upward* — so 0.875 is an upper bound, and a human spot check would likely move it
-  down, not up. 8 unsupported claims out of ~78, all of them "helpful extra detail" style
-  claims (`--root-path`, `HTTPException` usage) rather than invented facts. Planned
-  improvement: a second judge model (currently blocked — no second provider key), and a
-  stricter `answer_v2` prompt that forbids advice beyond the chunk.
+- **Faithfulness (dev 0.871).** Judge and generator are the same model, which biases the
+  score *upward* — so 0.871 is an upper bound, and a human spot check would likely move it
+  down, not up. 16 unsupported claims out of ~127, all of the "helpful extra detail" kind
+  (`Query(min_length=…)`, `--root-path`) rather than invented facts; they are claims that are true
+  but not literally in the cited chunk. Planned improvement: a second judge model (currently
+  blocked — no second provider key), and a stricter `answer_v2` prompt that forbids advice beyond
+  the chunk. Note the direction: fixing the post-check's scaffolding bug (§18 of the evaluation)
+  traded 2–6 points of this metric for 15–27 points of coverage, with false answers still at 0.
 - **Citation precision (dev 0.741, test 0.846).** The scorer counts a citation as correct
   only if it points at a *gold* document; a correct answer cited from a different but
   relevant page scores 0. `answers_with_a_gold_citation` is 0.889 dev / 1.000 test and mean

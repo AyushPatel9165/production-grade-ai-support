@@ -2,7 +2,7 @@
 PY ?= python3
 PIP ?= $(PY) -m pip
 
-.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-gate-v2 eval-chat eval-chat-judge eval-chat-judge-test eval-tools eval-safety eval-tools-model check clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
+.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-gate-v2 eval-postcheck-audit eval-chat eval-chat-judge eval-chat-judge-test eval-tools eval-safety eval-tools-model check clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
@@ -60,6 +60,9 @@ eval-gate:  ## calibrate the grounding gate on dev, then verify on the held-out 
 eval-gate-v2:  ## compare rival gate signals on dev, then the winner on held-out test
 	$(PY) -m eval.gate_v2 --split dev
 	$(PY) -m eval.gate_v2 --split test
+
+eval-postcheck-audit:  ## what the post-check retracts, and whether it was a claim or formatting
+	$(PY) -m eval.postcheck_audit --split dev
 
 eval-chat:  ## chat-level eval (citations, abstention, latency) on dev + test
 	$(PY) -m eval.chat_eval --split dev
