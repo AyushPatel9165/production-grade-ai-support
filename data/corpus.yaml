@@ -6,7 +6,7 @@
 set_id: fastapi-docs-en
 title: FastAPI documentation
 origin_url: https://github.com/fastapi/fastapi
-ref: master
+ref: 7cc661ea2f63568045e62e654fb1f5dc7beabc71  # pinned commit (55 docs, 662 chunks, 90,440 tokens)
 base_url: https://fastapi.tiangolo.com/
 licence: MIT
 licence_url: https://github.com/fastapi/fastapi/blob/master/LICENSE

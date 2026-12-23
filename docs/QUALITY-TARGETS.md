@@ -138,7 +138,7 @@ and the artifact says so.
 | Citation and abstention behaviour (§10.4) | met | per-response `citations[]` + `abstained` flag; `abstentions_total{reason}` and `sensitive_intents_total{category}` counters; measured in chat and safety evals |
 | Evaluation results by version (§10.4) | met | `run_id`/`git_sha`/config hash in every report under `eval/reports/` |
 | Business logic separated from providers (§10.5) | met | `app/llm/base.py` protocol + `openai_compatible` implementation |
-| Core services independently testable (§10.5) | met | 522 tests, services injected via dependency injection |
+| Core services independently testable (§10.5) | met | 525 tests, services injected via dependency injection |
 | Config validated at startup (§10.5) | met | pydantic-settings; `/readyz` fails fast with a clear message |
 | Consistent formatting and linting (§10.5) | met | `ruff check`, `ruff format --check`, `mypy --strict` in CI |
 | Public functions and API contracts documented (§10.5) | met | docstrings, FastAPI OpenAPI at `/docs` |

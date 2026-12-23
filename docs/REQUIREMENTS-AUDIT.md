@@ -41,7 +41,7 @@ _None._
 | AC-09 | P0 | The system never claims that a tool succeeded when it failed. | **DONE** | `failure-semantics tests` | - |
 | AC-10 | P0 | A versioned evaluation dataset contains at least 100 questions. | **DONE** | `110 questions >= 100` | - |
 | AC-11 | P0 | Retrieval, answer, citation, abstention, tool, latency, and cost results are documented. | **DONE** | `docs/EVALUATION.md` | - |
-| AC-12 | P0 | Automated tests cover critical application behavior. | **DONE** | `215 tests` | - |
+| AC-12 | P0 | Automated tests cover critical application behavior. | **DONE** | `525 tests` | - |
 | AC-13 | P0 | The application can run through a documented Docker setup. | **DONE** | `Dockerfile + compose + smoke target` | - |
 | AC-14 | P0 | Health checks, structured logs, and tracing are available. | **DONE** | `healthz/readyz + JSON logs + log-based spans (OBS-03)` | tracing is log-based, not an OTLP backend |
 | AC-15 | P0 | The repository includes setup, architecture, limitations, and deployment documentation. | **DONE** | `README, ARCHITECTURE, DEPLOY, EVALUATION` | - |
@@ -119,7 +119,7 @@ _None._
 | EVAL-08 | P0 | Measure tool-call accuracy and safety. | **DONE** | `eval/tool_eval.py, EVALUATION §11` | 16 cases, router vs model |
 | EVAL-09 | P0 | Measure latency, failure rate, and estimated cost. | **DONE** | `latency percentiles + usage block` | cost priced: $0.00053/answer (EVALUATION §21) |
 | EVAL-10 | P0 | Compare baseline and improved configurations. | **DONE** | `E0-E5 ablations in EVALUATION §3` | - |
-| EVAL-11 | P1 | Run selected evaluations automatically in CI. | **DONE** | `eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 10 metrics` | no public dashboard; reports are CI artifacts |
+| EVAL-11 | P1 | Run selected evaluations automatically in CI. | **DONE** | `eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 17 metrics` | no public dashboard; reports are CI artifacts |
 | EVAL-12 | P0 | *(v1.1)* Dataset MUST have a locked **held-out test split** never used for tuning, and a separat | **DONE** | `dev/test split discipline` | - |
 | EVAL-13 | P0 | *(v1.1)* Every eval run MUST be reproducible from a config hash: seeds, model names + versions,  | **DONE** | `eval/provenance.py: config_hash + git_sha per artifact` | - |
 | EVAL-14 | P0 | *(v1.1)* The LLM judge MUST be validated against a human-labelled calibration sample and its agr | **DONE** | `40 hand-labelled claims: agreement 0.9000, kappa 0.8020, unsupported recall 1.000` | single annotator; labels are the author's own reading |

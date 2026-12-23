@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -30,12 +31,18 @@ def _run(cmd: list[str], cwd: Path | None = None) -> str:
     return result.stdout.strip()
 
 
+_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+
+
 def resolve_commit(origin_url: str, ref: str) -> str:
-    """Pin the exact commit for this ref so the corpus is reproducible."""
-    out = _run(["git", "ls-remote", origin_url, f"refs/heads/{ref}"])
-    if not out:
-        raise RuntimeError(f"could not resolve ref {ref!r} on {origin_url}")
-    return out.split()[0]
+    """Pin the exact commit for this ref (SHA, branch, or tag) so the corpus is reproducible."""
+    if _SHA_RE.match(ref):
+        return ref.lower()
+    for pattern in (f"refs/heads/{ref}", f"refs/tags/{ref}"):
+        out = _run(["git", "ls-remote", origin_url, pattern])
+        if out:
+            return out.split()[0]
+    raise RuntimeError(f"could not resolve ref {ref!r} on {origin_url}")
 
 
 def main() -> int:
@@ -56,21 +63,32 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         clone = Path(tmp) / "repo"
-        _run(
-            [
-                "git",
-                "clone",
-                "--depth",
-                "1",
-                "--filter=blob:none",
-                "--sparse",
-                "--branch",
-                ref,
-                origin_url,
-                str(clone),
-            ]
-        )
-        _run(["git", "sparse-checkout", "set", "docs/en/docs"], cwd=clone)
+        if _SHA_RE.match(ref):
+            clone.mkdir(parents=True, exist_ok=True)
+            _run(["git", "init"], cwd=clone)
+            _run(["git", "remote", "add", "origin", origin_url], cwd=clone)
+            _run(["git", "sparse-checkout", "init", "--cone"], cwd=clone)
+            _run(["git", "sparse-checkout", "set", "docs/en/docs"], cwd=clone)
+            _run(
+                ["git", "fetch", "--depth", "1", "--filter=blob:none", "origin", commit], cwd=clone
+            )
+            _run(["git", "checkout", "--detach", "FETCH_HEAD"], cwd=clone)
+        else:
+            _run(
+                [
+                    "git",
+                    "clone",
+                    "--depth",
+                    "1",
+                    "--filter=blob:none",
+                    "--sparse",
+                    "--branch",
+                    ref,
+                    origin_url,
+                    str(clone),
+                ]
+            )
+            _run(["git", "sparse-checkout", "set", "docs/en/docs"], cwd=clone)
         actual_commit = _run(["git", "rev-parse", "HEAD"], cwd=clone)
 
         src_root = clone / "docs" / "en" / "docs"

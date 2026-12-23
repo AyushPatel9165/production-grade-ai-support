@@ -188,7 +188,7 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "EVAL-10": (DONE, "E0-E5 ablations in EVALUATION §3", ""),
     "EVAL-11": (
         DONE,
-        "eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 10 metrics",
+        "eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 17 metrics",
         "no public dashboard; reports are CI artifacts",
     ),
     "EVAL-12": (DONE, "dev/test split discipline", ""),
@@ -315,7 +315,7 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "AC-09": (DONE, "failure-semantics tests", ""),
     "AC-10": (DONE, "110 questions >= 100", ""),
     "AC-11": (DONE, "docs/EVALUATION.md", ""),
-    "AC-12": (DONE, "215 tests", ""),
+    "AC-12": (DONE, "525 tests", ""),
     "AC-13": (DONE, "Dockerfile + compose + smoke target", ""),
     "AC-14": (
         DONE,
