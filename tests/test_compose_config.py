@@ -51,7 +51,18 @@ def test_compose_documents_the_documented_smoke_path() -> None:
     """AC-16 is about documented steps: the compose file and Makefile must agree on them."""
     makefile = Path("Makefile").read_text(encoding="utf-8")
     assert "docker-up:" in makefile
-    assert re.search(r"docker compose --profile init up -d --build", makefile)
+    # Dependencies first, then exactly one ingest, then the API. The old order brought up
+    # the `init` profile (which *starts* the ingest service) and then ran a second
+    # ingester: two writers, one database, and a `chunks_doc_id_content_hash_key`
+    # violation in the AC-16 smoke.
+    assert re.search(r"docker compose up -d --build db redis", makefile)
+    recipe = makefile.split("docker-up:")[1].split("docker-ingest:")[0]
+    commands = [line for line in recipe.splitlines() if line.startswith("\t")]
+    ingest_calls = [line for line in commands if "run --rm ingest" in line]
+    assert len(ingest_calls) == 1, "the corpus is ingested exactly once"
+    assert not any("--profile init up" in line for line in commands), (
+        "bringing up the init profile starts a second ingester"
+    )
     assert re.search(r"docker compose up -d app", makefile)
     env_example = Path(".env.example").read_text(encoding="utf-8")
     assert "AUTH_API_KEYS=" in env_example

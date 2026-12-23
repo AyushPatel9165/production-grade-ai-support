@@ -10,6 +10,7 @@ database is reachable (see tests/integration/test_pg_store.py).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Sequence
@@ -161,6 +162,10 @@ def _vec_literal(vector: np.ndarray) -> str:
     return "[" + ",".join(f"{float(x):.7f}" for x in vector) + "]"
 
 
+# Arbitrary but constant: the lock is per database, not per process.
+_INGEST_LOCK_KEY = 726_314
+
+
 class PgStore:
     backend = "postgres"
 
@@ -201,6 +206,22 @@ class PgStore:
             cur.execute(
                 "CREATE INDEX IF NOT EXISTS idx_chunks_current ON chunks(chunk_id) WHERE is_current"
             )
+
+    @contextlib.contextmanager
+    def ingest_lock(self):
+        """Postgres advisory lock so two ingests queue instead of colliding.
+
+        The AC-16 compose smoke ran two ingests at once and one died on
+        `chunks_doc_id_content_hash_key`; the same thing happens when an operator runs
+        `make docker-ingest` while a deploy is still ingesting.
+        """
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(%s)", (_INGEST_LOCK_KEY,))
+        try:
+            yield
+        finally:
+            with self._conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock(%s)", (_INGEST_LOCK_KEY,))
 
     def reset(self) -> None:
         with self._conn.cursor() as cur:
@@ -250,6 +271,21 @@ class PgStore:
             for c, v in zip(chunks, vectors, strict=True)
         ]
         with self._conn.cursor() as cur:
+            # A chunk id we are about to write wins over any *other* row that still holds
+            # the same (doc_id, content_hash). Without this the unique constraint fires on a
+            # re-ingest whose chunk boundaries moved, on a retired row that comes back, and
+            # when two ingests overlap - observed as a `chunks_doc_id_content_hash_key`
+            # violation during the AC-16 compose smoke. `existing_hashes` only looks at
+            # current rows, so it cannot see the retired half of that collision.
+            cur.execute(
+                "DELETE FROM chunks WHERE doc_id = ANY(%s) AND content_hash = ANY(%s) "
+                "AND NOT (chunk_id = ANY(%s))",
+                (
+                    list({c.doc_id for c in chunks}),
+                    list({c.content_hash for c in chunks}),
+                    list({c.chunk_id for c in chunks}),
+                ),
+            )
             cur.executemany(
                 """INSERT INTO chunks (chunk_id, doc_id, ordinal, text, section_path,
                        heading, char_start, char_end, token_count, content_hash,

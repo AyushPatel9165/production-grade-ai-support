@@ -14,7 +14,13 @@ jobs:
     name: lint + type + test
     runs-on: ubuntu-latest
     steps:
+      # fetch-depth: 0 because gitleaks-action scans the commit range of the push
+      # (`<before>^..<after>`); on a shallow clone those objects do not exist and the
+      # action exits 1 *after* reporting "no leaks found in partial scan" - a red build
+      # that says nothing about the code.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:

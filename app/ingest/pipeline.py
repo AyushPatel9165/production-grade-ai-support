@@ -208,6 +208,13 @@ def ingest_corpus(
     if corpus_file.is_file():
         base_url = str(yaml.safe_load(corpus_file.read_text(encoding="utf-8")).get("base_url", ""))
 
+    with store.ingest_lock():
+        return _ingest_locked(
+            settings, store, embedder, reset, started, params, set_id, data_dir, base_url
+        )
+
+
+def _ingest_locked(settings, store, embedder, reset, started, params, set_id, data_dir, base_url):
     if reset:
         store.reset()
 

@@ -7,6 +7,7 @@ this backend *and* re-checked against Postgres once the integration job runs.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import sqlite3
@@ -169,6 +170,14 @@ class SqliteStore:
         )
         self._conn.commit()
 
+    def ingest_lock(self):
+        """No-op: a SQLite file is single-writer, so there is nothing to serialise.
+
+        Deliberately still present - `ingest_corpus` calls it unconditionally, and a store
+        without the method fails at the call site instead of skipping the guard.
+        """
+        return contextlib.nullcontext()
+
     def upsert_chunks(self, chunks: Sequence[ChunkRecord], vectors: np.ndarray) -> int:
         if not chunks:
             return 0
@@ -192,6 +201,22 @@ class SqliteStore:
             )
             for c, v in zip(chunks, vectors, strict=True)
         ]
+        # Same defence as the Postgres path: release any *other* row holding a
+        # (doc_id, content_hash) we are about to write, including retired rows that
+        # `existing_hashes` cannot see. Keeping both backends behaviourally identical is
+        # what makes the SQLite test suite evidence about the production path.
+        doc_ids = sorted({c.doc_id for c in chunks})
+        hashes = sorted({c.content_hash for c in chunks})
+        chunk_ids = sorted({c.chunk_id for c in chunks})
+        self._conn.execute(
+            "DELETE FROM chunks WHERE doc_id IN ({}) AND content_hash IN ({}) "
+            "AND chunk_id NOT IN ({})".format(
+                ",".join("?" * len(doc_ids)),
+                ",".join("?" * len(hashes)),
+                ",".join("?" * len(chunk_ids)),
+            ),
+            (*doc_ids, *hashes, *chunk_ids),
+        )
         self._conn.executemany(
             """INSERT INTO chunks (chunk_id, doc_id, ordinal, text, section_path, heading,
                    char_start, char_end, token_count, content_hash, embedding_model,

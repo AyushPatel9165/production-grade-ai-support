@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -68,6 +69,16 @@ class Store(Protocol):
     backend: str
 
     def reset(self) -> None: ...
+
+    def ingest_lock(self):
+        """Serialise corpus ingestion. No-op unless the backend supports it.
+
+        Two ingests against one database interleave their reads of `existing_hashes`
+        and then write the same rows; the Postgres backend takes an advisory lock so
+        the second one waits instead of racing.
+        """
+        return contextlib.nullcontext()
+
     def upsert_document(self, doc: DocRecord) -> None: ...
     def upsert_chunks(self, chunks: Sequence[ChunkRecord], vectors: np.ndarray) -> int: ...
     def existing_hashes(self, doc_id: str) -> set[str]: ...

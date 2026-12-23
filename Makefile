@@ -99,7 +99,11 @@ docker-build:  ## build the production image
 
 docker-up:  ## db + redis, ingest once, then the API (production-shaped, fetches first)
 	@test -d data/raw/fastapi-docs-en || $(MAKE) fetch
-	docker compose --profile init up -d --build
+# `up --profile init` starts the ingest *service* as well, so following it with
+# `run --rm ingest` ran two ingesters against one database. That is what produced the
+# `chunks_doc_id_content_hash_key` failure in the AC-16 compose smoke. Bring up only the
+# dependencies here, then ingest exactly once.
+	docker compose up -d --build db redis
 	docker compose --profile init run --rm ingest
 	docker compose up -d app
 
