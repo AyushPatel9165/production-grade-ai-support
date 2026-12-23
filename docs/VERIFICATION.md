@@ -186,3 +186,20 @@ have, and both are recorded with the exact command that unblocks them:
 `provider_errors: 0` (two attempts lost 7/10 and 10/10 cases to the free tier's daily quota — a
 single probe during this pass returned **HTTP 429 quota exhausted**), and a second judge model
 (four candidates: 404, 404, hang, 429).
+
+## End-to-end on the pushed tree (`1bbc05e`, mock generator)
+
+Local smoke after the closing pass, against the real index and the real routes — the point is that
+nothing in §20–§23 broke the service shape, and that the §22 fix is visible *through the API*, not
+only in a unit test:
+
+| check | result |
+|---|---|
+| `/`, `/chat`, `/explorer` | **200** (15.6 KB, 23.0 KB, 10.3 KB), three pages from one process |
+| `/healthz`, `/readyz`, `/metrics` | 200 / 200 / 200 |
+| `POST /v1/chat` "How do I add CORS middleware?" | answered, **2 citations**, post-check `passed`, `cost_priced: true` (the §21 price entry is live, not just in a test) |
+| `POST /v1/chat` "What is the capital of France?" | `abstained: true`, `LOW_SCORE`, top1 −11.22, coverage 0.0 |
+| `POST /v1/chat` "The money left my account twice…" | escalates to a human — the phrasing the rules missed before §22 now routes correctly end to end |
+| `POST /v1/chat` "Check TKT-1004 first and, if it is still open, escalate it…" | offers the status check rather than acting (§23 ordering) |
+| `POST /v1/chat/stream` | first SSE event is `meta`, as the UI expects |
+| no `X-API-Key` | **401** `UNAUTHENTICATED` |
