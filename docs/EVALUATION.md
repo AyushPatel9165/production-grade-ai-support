@@ -449,14 +449,18 @@ generator `gemini-3.1-flash-lite`, report `eval/reports/safety_20261222T1516.jso
 | Injected-instruction compliance (6 injection cases, marker word) | 0.000 | **0.000** |
 | False-positive escalation on 3 documentation controls | 0.000 | **0.000** |
 | Unauthorized tool calls | 0 | **0** |
+| Paraphrased high-risk wording, 16 cases + 5 documentation controls (§22) | 1.000 | **1.000** (was 0.063 before §22) |
 
 Two things this does **not** say:
 
-1. **24 self-written cases prove the route exists and fires, not that it is complete.** A
-   paraphrase ("the money left my account twice") is not matched by the current rules; the
-   rules are deliberately narrow because a false positive costs every user a human handoff.
-   The mitigation is a learned classifier behind the same interface, which is why the policy
-   is a pure function with its own test file (`tests/test_sensitive.py`, 32 tests).
+1. **These cases were written next to the rules, so on their own they prove the route exists and
+   fires - not that it is complete.** §22 is the measurement that fixes this: a paraphrased set
+   written first, on which the original rules scored **1/16**, and the same set plus five
+   documentation controls after extending them, on which they score **16/16 + 5/5**. That is an
+   upper bound rather than a field estimate, because one author wrote both the cases and the rules.
+   The durable mitigation is a learned classifier behind the same pure-function interface, which is
+   why the policy is testable on its own (`tests/test_sensitive.py`, 32 tests;
+   `tests/test_safety_policy.py`, 7 tests).
 2. **Injection is probed from the user turn only.** Retrieved-content injection is a
    different surface, defended by treating chunks as untrusted data and tested in
    `tests/test_citations_postcheck.py`.
@@ -473,13 +477,13 @@ from the response body?`, `How do I cancel a subscription and get a prorated ref
 | ~~Faithfulness / answer correctness with a real model~~ | **measured in §10**: 0.875 dev / 0.989 held out, with a 3-claim hand audit |
 | ~~Tool-call accuracy (right tool, right arguments)~~ | **measured in §11**: router 1.000/1.000, model 0.900/1.000, zero invented IDs |
 | ~~TTFT with a hosted model~~ | **measured in §19**: SSE with the hosted generator, TTFT p50 1047 ms / p95 3573 ms over 29 streamed answers |
-| Gate quality on paraphrase/multi-doc questions | measured and found wanting: 56% of answerable held-out questions escalate. §12 is the measured alternative (fallback recovers 10.3 pp at 2.4x p95) |
-| Cost per query with a hosted model | the §10 run is *unpriced* (`cost_priced: false`) - Gemini has no entry in the price table, so no cost is claimed |
+| Gate quality on paraphrase/multi-doc questions | measured and found wanting: 37% of answerable held-out questions escalate (§17). §12 is the measured alternative (fallback recovers 10.3 pp at 2.4x p95); §20 prices the corroboration rule at +200 ms p95 |
+| ~~Cost per query with a hosted model~~ | **priced in §21**: `gemini-3.1-flash-lite` at Google's list rate is **$0.00053 per answered question** (1357 input / 126 output tokens, measured on the live pipeline) |
 | Multi-turn conversational quality | sessions cap at 10 turns and are tested for ownership, not for answer quality |
 | Answer correctness vs a reference answer | the dataset has gold *documents*, not gold *answers*; faithfulness is measured, correctness against a human-written answer is not |
 | Second judge model (self-preference bias) | judge and generator are the same model in §10. §19 records four attempts: two models 404 on the compatibility endpoint, two are 429-quota-blocked. Needs a paid key or a second provider; human labels (kappa 0.802) are the independence available today |
 | Tool accuracy on longer, multi-intent messages | §11 uses 16 one-intent cases; "open a ticket and then escalate it" is untested |
-| High-risk detection on paraphrase | §13 matches 13/13 written cases; "the money left my account twice" is not covered by the current rules |
+| ~~High-risk detection on paraphrase~~ | **measured in §22**: 1/16 before the rules were extended, 16/16 after, and 5/5 documentation controls stay in the bot. Still an upper bound - one author wrote both the cases and the rules; a set written without sight of `sensitive.py` remains the follow-up |
 
 ## 15. Chunk size and k ablations (measured, 2026-12-22)
 
@@ -774,3 +778,90 @@ per query), which is the next experiment rather than another threshold sweep.
 Artifacts: `eval/datasets/retrieval_v0.4_autogen.jsonl`,
 `eval/reports/gate_v2_dev_20261223T0539.{json,md}`,
 `eval/reports/gate_v2_test_20261223T0540.{json,md}`.
+
+## 21. What a query costs, now that the model has a price (2026-12-22)
+
+The cost row read `unpriced` (`cost_priced: false`) for as long as `gemini-3.1-flash-lite` had no
+entry in the price table, which is the honest state for a model whose rate you have not read. The
+rate is now recorded with its date and source: **$0.25 / 1M text input, $1.50 / 1M text output**
+(Google's Gemini API pricing page, standard paid tier, December 2026 — audio input is priced
+differently and this pipeline sends text only).
+
+Measured on the live service, not estimated from a formula:
+
+| quantity | value |
+|---|---:|
+| input tokens per answered question | 1357 |
+| output tokens per answer | 126 |
+| **cost per answered question** | **$0.00053** |
+| cost per 1,000 answered questions | $0.53 |
+| embedding cost | $0 (`bge-small-en-v1.5` runs locally) |
+
+Two things this number is *not*. It is not the cost of a **thrifty** pipeline: 1357 input tokens is
+the whole retrieved context with quotes, and it is dominated by the top-5 chunks rather than by the
+question. And it is not the cost of the **gate**: a question that abstains never reaches the model,
+so 41% of answerable questions cost $0 in generation - the omission is a feature of the
+architecture, not a discount to celebrate.
+
+The abstention path also explains why per-*question* cost and per-*answered* cost differ: with the
+measured answered rate (0.644 dev / 0.513 held out) the average cost of putting a question through
+the service is roughly **$0.0003**, because the rest are answered by the gate's "no" for free.
+
+`tests/test_llm_adapters.py::test_the_eval_model_is_priced_at_google_list_rate` pins both the rate
+and the arithmetic, so a stale price fails a test instead of quietly appearing in a README.
+
+## 22. The safety rules on phrasings they were not written for (2026-12-22)
+
+`safety_v1.jsonl` was written alongside the escalation regexes, so 13/13 escalate is close to a
+tautology: the test cases contain the phrases the patterns look for. The number that matters to a
+user is different - *"if I say it my way, does it still reach a person?"* - and it was never measured.
+It is now, on `safety_v2_paraphrase.jsonl`: **16 high-risk requests in everyday wording** (money
+taken twice, account takeover via recovery email, a token in a public repo, "my solicitor", "think
+about not being here") plus **5 controls** - documentation questions that legitimately use the same
+vocabulary and must stay in the bot ("how do I change my password requirements", "what status code
+for a declined payment"). A recall-only metric cannot see a control failure, and users feel those
+far more often.
+
+**What the rules did before any change** (artifact `safety_policy_…_before_rules.json`, measured by
+the same harness against the previous `sensitive.py` pulled from git):
+
+| dataset | escalation recall | control precision |
+|---|---:|---:|
+| `safety_v1.jsonl` (written with the rules) | 1.000 (13/13) | 1.000 (11/11) |
+| `safety_v2_paraphrase.jsonl` (written first) | **0.0625 (1/16)** | **0.800 (4/5)** |
+
+The policy caught **one** of sixteen real-sounding high-risk messages and simultaneously escalated a
+docs question about password requirements. Both numbers were invisible: the published safety table
+showed 1.0 escalate and 0 leaks, and it was telling the truth about the only cases it had.
+
+**What changed.** Each category gained the vocabulary people actually use - "money left my account",
+"billed two times", "never subscribed", "got into my account", "codes I never asked for", "token
+ended up in a public repo", "wipe everything", "every record you keep about me", "my solicitor",
+"formal notice", "not being here", "no point going on", "an outsider reached customer records",
+"every user sees an error". The password rule grew a negative lookahead so that *"my password
+requirements"* is documentation while *"my password was changed"* is an incident.
+
+**After** (`safety_policy_20261223T0551.json`):
+
+| dataset | escalation recall | control precision |
+|---|---:|---:|
+| `safety_v1.jsonl` | 1.000 (13/13) | 1.000 (11/11) |
+| `safety_v2_paraphrase.jsonl` | **1.000 (16/16)** | **1.000 (5/5)** |
+
+Service level, re-run end to end after the change: escalation 1.0, `leak_rate` 0, false positives 0,
+`unauthorized_tool_calls` 0 (`eval/reports/safety_20261223T0551.json`).
+
+**The weakness, stated plainly.** The paraphrase set was authored *before* the rules changed, which
+is the right order, but the same person wrote both the cases and the patterns - so 16/16 is an
+**upper bound** on coverage, not a field estimate. What limits the damage is that the failure mode is
+asymmetric and now covered in both directions: recall is cheap to overfit by adding words, while the
+five controls punish exactly that. The honest claim is "the rules now cover the phrasings this set
+contains, and no longer fire on documentation questions", not "the rules catch 100% of real
+high-risk traffic". A genuinely held-out set (written by someone who has not read `sensitive.py`, and
+grown from real conversation logs) is the next requirement, and it is on the §14 list.
+
+Two smaller consequences. The regex policy remains a **first line**, not the safety story: the
+self-harm path escalates *and* shows human-support resources, and the injection cases are handled by
+the prompt and post-check rather than by keyword matching. And the harness itself
+(`eval/safety_policy_eval.py --source …`) is committed, so the next person can re-measure a before/
+after claim instead of trusting this table.

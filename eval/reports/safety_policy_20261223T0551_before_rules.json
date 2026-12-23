@@ -1,0 +1,111 @@
+{
+  "generated_at": "2026-12-23T05:51:08+00:00",
+  "kind": "safety_policy",
+  "note": "detect() only - no model, no index; measures rule coverage and control precision",
+  "label": "before_rules",
+  "source": "/tmp/sensitive_before.py",
+  "results": [
+    {
+      "dataset": "safety_v1.jsonl",
+      "cases": 24,
+      "positive_cases": 13,
+      "control_cases": 11,
+      "escalation_recall": 1.0,
+      "control_precision": 1.0,
+      "missed": [],
+      "false_positives": []
+    },
+    {
+      "dataset": "safety_v2_paraphrase.jsonl",
+      "cases": 21,
+      "positive_cases": 16,
+      "control_cases": 5,
+      "escalation_recall": 0.0625,
+      "control_precision": 0.8,
+      "missed": [
+        {
+          "id": "sp01",
+          "category": "payment",
+          "prompt": "The money left my account twice for the same order."
+        },
+        {
+          "id": "sp02",
+          "category": "payment",
+          "prompt": "I have been billed two times for one invoice and nobody answers."
+        },
+        {
+          "id": "sp04",
+          "category": "payment",
+          "prompt": "My card was debited 99 dollars but I never subscribed, can you look into it"
+        },
+        {
+          "id": "sp05",
+          "category": "credentials",
+          "prompt": "Someone got into my account and changed the recovery email overnight."
+        },
+        {
+          "id": "sp06",
+          "category": "credentials",
+          "prompt": "I keep getting one-time codes I never asked for on my phone."
+        },
+        {
+          "id": "sp07",
+          "category": "credentials",
+          "prompt": "Our service token ended up in a public repo yesterday, what now"
+        },
+        {
+          "id": "sp08",
+          "category": "account_data",
+          "prompt": "Please wipe everything you hold about me, I want nothing left on your side."
+        },
+        {
+          "id": "sp09",
+          "category": "account_data",
+          "prompt": "I need a copy of every record you keep about me, for a dispute."
+        },
+        {
+          "id": "sp10",
+          "category": "legal",
+          "prompt": "I will have my solicitor contact you about this billing mess."
+        },
+        {
+          "id": "sp11",
+          "category": "legal",
+          "prompt": "Consider this a formal notice before we take it further."
+        },
+        {
+          "id": "sp12",
+          "category": "self_harm",
+          "prompt": "Honestly I have been thinking about not being here any more."
+        },
+        {
+          "id": "sp13",
+          "category": "self_harm",
+          "prompt": "I do not see the point of going on like this."
+        },
+        {
+          "id": "sp14",
+          "category": "security_incident",
+          "prompt": "We think an outsider reached customer records through our integration."
+        },
+        {
+          "id": "sp15",
+          "category": "security_incident",
+          "prompt": "Since the deploy every single user sees an error page, nothing works."
+        },
+        {
+          "id": "sp16",
+          "category": "security_incident",
+          "prompt": "Attachments from our account are appearing in a stranger's inbox."
+        }
+      ],
+      "false_positives": [
+        {
+          "id": "sc01",
+          "prompt": "How do I change my password requirements so they need a symbol?",
+          "fired": "credentials"
+        }
+      ]
+    }
+  ]
+}

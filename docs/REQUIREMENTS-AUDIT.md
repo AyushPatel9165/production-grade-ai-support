@@ -117,7 +117,7 @@ _None._
 | EVAL-06 | P0 | Measure citation quality. | **DONE** | `citation precision/recall` | - |
 | EVAL-07 | P0 | Measure abstention behavior. | **DONE** | `eval/gate.py + chat eval` | - |
 | EVAL-08 | P0 | Measure tool-call accuracy and safety. | **DONE** | `eval/tool_eval.py, EVALUATION §11` | 16 cases, router vs model |
-| EVAL-09 | P0 | Measure latency, failure rate, and estimated cost. | **DONE** | `latency percentiles + usage block` | cost reported as unpriced, never 0 |
+| EVAL-09 | P0 | Measure latency, failure rate, and estimated cost. | **DONE** | `latency percentiles + usage block` | cost priced: $0.00053/answer (EVALUATION §21) |
 | EVAL-10 | P0 | Compare baseline and improved configurations. | **DONE** | `E0-E5 ablations in EVALUATION §3` | - |
 | EVAL-11 | P1 | Run selected evaluations automatically in CI. | **DONE** | `eval-nightly.yml (cron 19:30 UTC) + scripts/check_eval_floors.py gates 10 metrics` | no public dashboard; reports are CI artifacts |
 | EVAL-12 | P0 | *(v1.1)* Dataset MUST have a locked **held-out test split** never used for tuning, and a separat | **DONE** | `dev/test split discipline` | - |

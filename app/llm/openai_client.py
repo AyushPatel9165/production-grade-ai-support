@@ -22,6 +22,11 @@ PRICES: dict[str, tuple[float, float]] = {
     "gpt-4o-mini": (0.15, 0.60),
     "gpt-4o": (2.50, 10.00),
     "gpt-4.1-mini": (0.40, 1.60),
+    # Standard paid-tier text rate, read from Google's Gemini API pricing page (Dec 2026):
+    # $0.25 / 1M input, $1.50 / 1M output. Audio input is priced differently and this pipeline
+    # sends text only. A rate that changes with a date or a tier is a rate that will be wrong
+    # eventually - it is recorded here with its date so the error is visible rather than silent.
+    "gemini-3.1-flash-lite": (0.25, 1.50),
 }
 
 

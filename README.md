@@ -4,7 +4,7 @@
 
 A production-style RAG service: hybrid retrieval (dense + BM25 + RRF), cross-encoder reranking, citation-grounded generation with an explicit abstention policy, controlled tool calling (ticket create / status / escalate), and a versioned evaluation harness that compares a baseline against the improved pipeline.
 
-**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 471 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
+**Status:** Phase 4 (evaluation complete) — the service answers with inline citations, abstains with a reason code when the evidence is weak, streams tokens over SSE, acts through three confirmation-gated mock tools, and now ships a **three-page UI** (`/`, `/chat`, `/explorer`) from the same process. Auth, rate limits, Docker, CI and 480 tests ship with it. Every headline number now comes from a hosted generator run judged claim by claim and spot-checked by hand; no metric is published here without a committed artifact behind it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -178,10 +178,10 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | **Tool-choice accuracy**, router / model (dev) | — | **1.000 / 0.900** |
 | Tool-choice accuracy, router / model (test) | — | **1.000 / 1.000** (5 of 6 calls scored) |
 | Invented ticket IDs, model arm | — | **0 / 15 calls** |
-| Cost per query | $0 (local embeddings) | local $0; hosted **unpriced** (`cost_priced: false`) |
+| Cost per answered question | $0 (local embeddings) | **$0.00053** at `gemini-3.1-flash-lite` list price (1357 in / 126 out tokens); embeddings $0 |
 | Coverage with `GATE_FALLBACK=true` (dev / test) | — | **0.467 / 0.436** (strict baseline at the time: 0.400 / 0.333), still 0 false answers |
 | Cost of that coverage | — | 2.1× model calls, 2.9× p95 latency — so it ships **off** |
-| **High-risk escalation** (13 safety cases) | — | **1.000** (self-harm, legal, payment, account, credentials, incident) |
+| **High-risk escalation** (13 written + 16 paraphrased cases) | — | **1.000** both sets (self-harm, legal, payment, account, credentials, incident) |
 | Answer leaks / injection compliance / false-positive escalation | — | **0 / 0 / 0** on 24 safety cases |
 
 With 110 questions the retrieval comparison has teeth: hybrid **fixes dense's recall miss on both splits** (dev 0.933 → 1.000, test 0.949 → 1.000) at +5 ms p95. On the answering side the gate is deliberately conservative — **zero false answers on 26 unanswerable questions**, at the cost of escalating **41%** of answerable held-out questions at the gate (a further 41% of the survivors used to be lost to the post-check, until §18). That trade-off is the open problem, and it is measured rather than hidden: [docs/EVALUATION.md §8–§9](docs/EVALUATION.md) records it, and [§17](docs/EVALUATION.md) tests four rival relevance signals against it — none beats the shipped one on held-out data without buying a false answer, so the ceiling is a signal problem, not an untuned threshold. The follow-up that section demanded has now been done: a machine-written 284-question set (§20, 53 documents, split by document) confirms the one rule that gains on both splits — and prices it at **+200 ms p95**, which is why it ships as a documented option rather than a default.
@@ -190,7 +190,7 @@ The two rows that used to carry `not measured` are now both filled in, and one o
 
 The faithfulness row is the one that used to say `not yet measured`. A hosted generator (`gemini-3.1-flash-lite`) answers, and an LLM judge splits each answer into atomic claims and checks every claim against the chunk it cites — **0.871 on dev, 0.957 on held out**, with the judge error rate recorded and flagged claims audited by hand. When the generator first became real the answered rate collapsed from 0.689/0.590 to 0.400/0.333, and the post-check was retracting 13–14 answers per split. Auditing those retractions (§18) found that most of them were **formatting**: a list introduction, the list numbers themselves and a closing "I can create a support ticket" all counted as uncited claims, so a correctly cited list answer was discarded for having a list in it. Fixing that took held-out coverage from 0.333 to **0.513** and dev from 0.400 to **0.644** with **zero false answers on unanswerable questions on both splits** — paid for with 2–6 points of claim-level faithfulness, because a mostly-cited answer with one paraphrased claim is now shown instead of thrown away. Full breakdowns: [§10](docs/EVALUATION.md) and [§18](docs/EVALUATION.md).
 
-High-risk requests (payment disputes, account deletion, legal threats, credential compromise, security incidents, self-harm) never reach retrieval or the model: they route to a human through `app/core/sensitive.py`, and the safety set measures both directions - 13/13 escalated, 0/3 documentation controls escalated, 0 leaks across 6 injection attempts ([docs/EVALUATION.md §13](docs/EVALUATION.md)).
+High-risk requests (payment disputes, account deletion, legal threats, credential compromise, security incidents, self-harm) never reach retrieval or the model: they route to a human through `app/core/sensitive.py`, The safety sets measure both directions - 13/13 written and 16/16 paraphrased requests escalated, 5/5 documentation controls kept in the bot, 0 leaks across 6 injection attempts ([§13](docs/EVALUATION.md), [§22](docs/EVALUATION.md)).
 
 **Cross-encoder reranking was measured and is disabled by default**: on 110 questions it costs recall on the test split (0.974 vs 1.000) and 15–20 points of MRR, for **26× the latency**. The ablation is reproducible (`make eval`) and explained in [docs/EVALUATION.md](docs/EVALUATION.md#3-results). It is still used where it earns its keep: as the *relevance scorer* inside the grounding gate.
 
@@ -310,7 +310,7 @@ pins non-root, the healthcheck body, healthcheck-gated dependencies and the abse
 - **Feedback capture** (`CHAT-05`): `POST /v1/feedback` stores `-1/0/1` + a reason code against the `request_id` of a specific answer, upserts on a re-vote, redacts free text before storage, and the console shows the thumbs row under the telemetry strip
 - **Operational surface added in the last pass**: `Idempotency-Key` on `POST /v1/chat` (replay, 409 on reuse with a different body), `GET /v1/ops/audit` (every tool call with arguments stored as a sha256), `POST /v1/summary` (deterministic handoff summary, no model call), `GET|POST /v1/admin/documents` + `retire`/`restore`, and JSON-log spans (`trace_id`/`span_id`/`duration_ms`) behind `span_total`/`span_ms`
 - **Deploy**: one image for API + ingester, non-root, `/readyz`-gated compose stack, runbook;
-- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **471 tests**; ruff + ruff format + mypy + CI
+- `/healthz`, `/readyz`, `/metrics` (Prometheus text), `/v1/retrieval/debug`, `/v1/tickets/{id}`; **480 tests**; ruff + ruff format + mypy + CI
 
 **Deliberately not built:** answer correctness (reference-answer grading) - it needs a second labelled dataset, and a judge grading its own model's answers is not evidence; multi-query expansion (`RET-12`) - conditional on a measured gain that the chunk/k ablation below does not show; a public demo URL - `AC-16` needs a Docker daemon this environment does not have.
 
@@ -335,7 +335,7 @@ eval/
   datasets/     versioned questions: v0.3 = 110 (dev/test split, 26 unanswerable)
   reports/      committed run artifacts (JSON + Markdown): retrieval, gate, chat
 docs/           PRD, architecture, evaluation, deploy runbook, verification, one-pager, screens/
-tests/          471 tests: unit · API contract · auth/limits · safety · tools · deploy assets · UI
+tests/          480 tests: unit · API contract · auth/limits · safety + safety policy · tools · deploy assets · UI
 ```
 
 ## Secrets & configuration

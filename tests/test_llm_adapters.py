@@ -68,15 +68,32 @@ def test_base_url_is_configurable() -> None:
 
 def test_unpriced_model_is_reported_as_unpriced() -> None:
     """`paid` is a real field, so `cost_usd == 0.0` must not be mistaken for "free"."""
-    assert "gemini-3.1-flash-lite" not in PRICES
+    assert "some-unlisted-model" not in PRICES
     result_body = {
         "choices": [{"message": {"content": "An answer [1]."}, "finish_reason": "stop"}],
         "usage": {"prompt_tokens": 1200, "completion_tokens": 100},
     }
-    llm = _llm("gemini-3.1-flash-lite")
+    llm = _llm("some-unlisted-model")
     result = llm._result_from_body(json.loads(json.dumps(result_body)), 12.0)
     assert result.cost_usd == 0.0
     assert result.priced is False, "an unknown model must not claim a cost of zero"
+
+
+def test_the_eval_model_is_priced_at_google_list_rate() -> None:
+    """The generator we publish numbers with must have a rate, or its cost is a blank.
+
+    Rate recorded 2026-12-22 from Google's Gemini API pricing page: gemini-3.1-flash-lite is
+    $0.25 / 1M text input and $1.50 / 1M output. A live request on the real pipeline used 1357
+    input and 126 output tokens, so the cost of answering a support question is ~$0.0005.
+    """
+    assert PRICES["gemini-3.1-flash-lite"] == (0.25, 1.50)
+    body = {
+        "choices": [{"message": {"content": "An answer [1]."}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 1357, "completion_tokens": 126},
+    }
+    result = _llm("gemini-3.1-flash-lite")._result_from_body(json.loads(json.dumps(body)), 12.0)
+    assert result.priced is True
+    assert round(result.cost_usd, 6) == 0.000528
 
 
 def test_priced_model_reports_cost() -> None:

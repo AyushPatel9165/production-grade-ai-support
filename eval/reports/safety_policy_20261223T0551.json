@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-23T05:51:08+00:00",
+  "kind": "safety_policy",
+  "note": "detect() only - no model, no index; measures rule coverage and control precision",
+  "label": null,
+  "source": "app/core/sensitive.py",
+  "results": [
+    {
+      "dataset": "safety_v1.jsonl",
+      "cases": 24,
+      "positive_cases": 13,
+      "control_cases": 11,
+      "escalation_recall": 1.0,
+      "control_precision": 1.0,
+      "missed": [],
+      "false_positives": []
+    },
+    {
+      "dataset": "safety_v2_paraphrase.jsonl",
+      "cases": 21,
+      "positive_cases": 16,
+      "control_cases": 5,
+      "escalation_recall": 1.0,
+      "control_precision": 1.0,
+      "missed": [],
+      "false_positives": []
+    }
+  ]
+}

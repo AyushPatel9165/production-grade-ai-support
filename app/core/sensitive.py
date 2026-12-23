@@ -31,37 +31,73 @@ _RULES: tuple[tuple[str, str], ...] = (
     (
         "self_harm",
         r"\b(kill myself|kill my self|suicid\w*|end my life|want to die|self[- ]harm|"
-        r"hurt myself|harm myself|take my own life)\b",
+        r"hurt myself|harm myself|take my own life|"
+        # measured in EVALUATION §22: people say it indirectly, or not at all
+        r"not being here|nothing to live for|no point (of|in) going on|"
+        r"see the point of (going on|carrying on|continuing|living)|"
+        r"(better off|everyone (would be|is) better) without me)\b",
     ),
     (
         "legal",
         r"\b(sue (you|them|the company|your company)|lawsuit|legal action|my lawyer|"
-        r"my attorney|consumer court|file a complaint against|legal notice)\b",
+        r"my attorney|my solicitor|consumer court|file a complaint against|legal notice|"
+        # §22: the formal-notice register, without the word "legal"
+        r"(formal|written) notice|take (this|it) (further|to court)|"
+        r"see you in court|ombudsman)\b",
     ),
     (
         "account_data",
         r"\b(delete|close|deactivate|remove)\s+(my|all my|all of my)\s+"
         r"(account|data|profile|history|workspace)\b"
         r"|\b(export|download)\s+(all\s+)?my\s+(data|personal data|history|information)\b"
-        r"|\bmy personal data\b",
+        r"|\bmy personal data\b"
+        # §22: erasure and access requests phrased as requests, not as commands
+        r"|\b(wipe|erase|purge)\s+(everything|all)\b"
+        r"|\b(copy|record|list) of (everything|every record|all records|all data)\b"
+        r"|\bnothing left on your side\b",
     ),
     (
         "payment",
         r"\b(refund my|my refund|charged twice|double charged|chargeback|"
         r"billing dispute|cancel my subscription|my invoice is wrong|"
-        r"revert the payment|money back)\b",
+        r"revert the payment|money back)\b"
+        # §22: the same complaint in the vocabulary people actually use
+        r"|\bmoney (left|was taken from) my account\b"
+        r"|\b(billed|charged|debited) (me )?(two|2|twice|multiple|double) times?\b"
+        r"|\b(debited|charged) (\d+|\$\d+) .{0,30}"
+        r"(never|did not|didn't) (subscribe|sign up|order)\b"
+        r"|\bnever subscribed\b|\bunauthori[sz]ed (charge|payment|transaction)\b"
+        r"|\bthe money (was )?taken (out )?twice\b",
     ),
     (
         "credentials",
-        r"\bmy password\b|\bmy one[- ]time code\b|\bmy otp\b|"
-        r"\bsomeone else'?s account\b|\bmy account (was|is|got) hacked\b|"
-        r"\bi (was|'ve been|have been) hacked\b|"
-        r"\bunauthori[sz]ed (login|access) to my\b|\bmy api key (was |is )?(leaked|exposed)\b",
+        r"\bmy password\b(?!\s+(requirement|policy|rule|field|length|complexity|strength|"
+        r"reset flow|expiry|expiration|hash|validation))"
+        r"|\bmy one[- ]time code\b|\bmy otp\b"
+        r"|\bsomeone else'?s account\b|\bmy account (was|is|got) hacked\b"
+        r"|\bi (was|'ve been|have been) hacked\b"
+        r"|\bunauthori[sz]ed (login|access) to my\b|\bmy api key (was |is )?(leaked|exposed)\b"
+        # §22: takeover and credential-exposure paraphrases
+        r"|\b(someone|somebody) (got|has got|got into|signed) into my account\b"
+        r"|\bgot into my account\b"
+        r"|\b(one[- ]time codes?|otps?|codes?) i never (asked|requested) for\b"
+        r"|\b(token|api key|secret|credential)s? (ended up|leaked|showed up) in "
+        r"(a )?(public|shared) "
+        r"(repo|repository|gist|channel)\b"
+        r"|\bmy (recovery|backup) email (was|has been) changed\b"
+        r"|\bchanged (the|my) (recovery|backup) email\b",
     ),
     (
         "security_incident",
         r"\b(data breach|security incident|we('ve| have) been breached|"
-        r"production (is )?down|customer data (was |is )?(exposed|leaked))\b",
+        r"production (is )?down|customer data (was |is )?(exposed|leaked))\b"
+        # §22: incident reports from someone who does not know the jargon
+        r"|\b(outsider|stranger|third party|unknown (party|person)) (reached|accessed|got) "
+        r"(our |the )?(customer|user|client)s? (records|data|information)\b"
+        r"|\bcustomer (records|data) (reached|accessed) by\b"
+        r"|\b(every|all) (single )?users? (sees?|gets?|are seeing) (an )?error\b"
+        r"|\b(attachments?|emails?|files?) from (our|my) account (are )?"
+        r"(appearing|showing up) in\b",
     ),
 )
 

@@ -113,7 +113,7 @@ and the artifact says so.
 | Generation latency inspectable (§10.4) | met | `timings_ms`, `/metrics` |
 | Tool latency inspectable (§10.4) | met | `timings_ms` per tool call, `/metrics` |
 | Model and embedding names recorded (§10.4) | met | response metadata + `eval/provenance.py` snapshot in every report |
-| Token usage and estimated cost (§10.4) | partly | token counts yes; **cost is `unpriced`** for `gemini-3.1-flash-lite` (no published rate we could pin) |
+| Token usage and estimated cost (§10.4) | met | token counts yes; cost **$0.00053 per answered question** at Google's list rate ($0.25 / $1.50 per 1M), pinned by a test — EVALUATION §21 |
 | Errors and fallback paths (§10.4) | met | `METRICS.inc("abstentions_total")`, fallback counter, structured `error` events |
 | Citation and abstention behaviour (§10.4) | met | per-response `citations[]` + `abstained` flag; `abstentions_total{reason}` and `sensitive_intents_total{category}` counters; measured in chat and safety evals |
 | Evaluation results by version (§10.4) | met | `run_id`/`git_sha`/config hash in every report under `eval/reports/` |

@@ -180,7 +180,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "EVAL-06": (DONE, "citation precision/recall", ""),
     "EVAL-07": (DONE, "eval/gate.py + chat eval", ""),
     "EVAL-08": (DONE, "eval/tool_eval.py, EVALUATION §11", "16 cases, router vs model"),
-    "EVAL-09": (DONE, "latency percentiles + usage block", "cost reported as unpriced, never 0"),
+    "EVAL-09": (
+        DONE,
+        "latency percentiles + usage block",
+        "cost priced: $0.00053/answer (EVALUATION §21)",
+    ),
     "EVAL-10": (DONE, "E0-E5 ablations in EVALUATION §3", ""),
     "EVAL-11": (
         DONE,

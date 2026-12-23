@@ -86,7 +86,9 @@ def check(report_dir: str = "eval/reports") -> tuple[list[FloorRow], list[str]]:
                 ok = value is not None and float(value) >= float(floor)  # type: ignore[arg-type]
             rows.append((f"chat/{dotted}", value, floor, ok))
 
-    safety_path = _newest(report_dir, "safety_*.json")
+    # `safety_policy_*` is the policy-only coverage run (EVALUATION §22) and has no summary block;
+    # it must not be picked up as the newest service-level safety report.
+    safety_path = _newest(report_dir, "safety_2026*.json")
     if safety_path is None:
         missing.append("safety_*.json")
     else:
