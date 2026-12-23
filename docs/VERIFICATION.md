@@ -135,6 +135,12 @@ index, because a harness that only passes with the extractive stub is not eviden
 | unanswerable question | `abstained: true`, `LOW_SCORE`, 0 citations, gate top1 −11.36 |
 | `POST /v1/chat/stream` | `meta` → `citations` → `delta` … over SSE, first event at **530 ms** |
 
+## CI on the newest tree
+
+- `ci` run **51254798321** (`a101300`) — **success**
+- `eval-nightly` run **51254798254** (`a101300`) — **success**, all 11 gated metrics at or above
+  floor
+
 ## Verdict
 
 The 160/160 audit holds on re-measurement. One real bug was found and fixed (`/v1/summary`
