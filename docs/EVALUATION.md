@@ -917,3 +917,26 @@ about the traffic it will actually see.** The fix was an ordering rule, not a bi
 deterministic fallback can be good at this precisely because it is boring about dependencies - and
 the value showed up as one fewer invented identifier, which is the kind of number that is invisible
 until it is a customer's ticket on the wrong escalation.
+
+## 24. What is left, and what unblocks each item (2026-12-22)
+
+Every row of §14 that could be closed with a measurement available in this environment is closed.
+This is the register of what is genuinely not measured yet, why, and the smallest thing that would
+change it - so the next session starts from a list instead of from a search.
+
+| open item | why it is open | smallest thing that unblocks it |
+|---|---|---|
+| Model arm on two-intent tool messages (§23) | two runs lost 7/10 and 10/10 cases to the free tier's quota; a partial block is not evidence | one clean `python -m eval.tool_eval --dataset tools_v2_multiintent.jsonl --split dev --model` with `provider_errors: 0` |
+| Second judge model (§19) | four models: two 404 on the OpenAI-compatible endpoint, one hangs, one is 429; the free tier cannot carry a second judge | a paid key or a second provider. Human labels (κ 0.802) are the independence available today |
+| Answer correctness against reference answers (§14) | the dataset has gold *documents*, not gold answers; generating references with the same model would measure self-agreement | ~40 human-written reference answers on the dev split, then extend `chat_eval` with a correctness field |
+| Held-out paraphrase safety set (§22) | §22's cases and rules share an author, so 16/16 is an upper bound | someone who has not read `app/core/sensitive.py` writes 20 more high-risk phrasings |
+| Multi-turn conversational quality (§14) | sessions are tested for ownership and caps, not for answer quality | a 10-conversation set (follow-ups that need the previous turn) plus a hosted run |
+| Gate coverage ceiling (§17, §20) | on both the human set and the 284-question machine set, no rival signal separates; the corroboration rule is safe but costs +200 ms p95 | the next experiment is a *cheaper* relevance signal (smaller cross-encoder, cached scores), not another threshold sweep |
+| Paraphrase retrieval quality (§17 last row) | the §22 set is a safety set; the gate has no machine-written paraphrase set the way it now has §20 | extend `eval/autogen_dataset.py` with a paraphrase mode and run `gate_v2` on it |
+| Cost at scale (§21) | $0.00053/answer is list price for one request shape; batch is 50% cheaper and implicit caching could cut the input side | a 200-question hosted run with usage totals per request |
+
+Two properties of this list are deliberate. Every row names the **measurement**, not the effort - "a
+paid key" is not a task, "one clean run of this command" is. And nothing here is a quality claim
+waiting to be made: §20 and §22 already report their results *including* the reason to distrust
+them (machine-written questions, shared authorship), which is the only way a ceiling or an upper
+bound can be useful to whoever reads it next.
