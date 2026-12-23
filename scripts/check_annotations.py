@@ -311,6 +311,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"NOT READY: {total_problems} problem(s). Fill the rows, then run this again.")
         return 1
     suffix = f" {total_warnings} warning(s) above." if total_warnings else ""
+    if not ids_checked:
+        print(
+            "UNVERIFIED: every row is complete and attributed, but no gold_doc_ids value was "
+            f"checked against the corpus (--allow-unchecked-ids).{suffix}"
+        )
+        return 0
     print(f"READY: every row is complete, attributed and points at a real document.{suffix}")
     return 0
 

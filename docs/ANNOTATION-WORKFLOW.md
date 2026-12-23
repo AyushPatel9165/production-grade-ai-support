@@ -60,9 +60,9 @@ Exit codes:
 
 | code | meaning |
 |---|---|
-| `0` | `READY` — every row complete, attributed, dated, and pointing at a real document |
+| `0` | `READY` — every row complete, attributed, dated, and pointing at a real document (or `UNVERIFIED` when `--allow-unchecked-ids` skips document-id checks) |
 | `1` | `NOT READY: n problem(s)` — each problem names the row and the field |
-| `2` | `CANNOT VERIFY` — no index and no corpus, so no `gold_doc_ids` was checked. Build the index (`python -m production-grade-ai-support ingest`) or fetch `data/raw`, then run again; `--allow-unchecked-ids` accepts the gap on purpose (CI) |
+| `2` | `CANNOT VERIFY` — no index and no corpus, so no `gold_doc_ids` was checked. Build the index (`python -m app.cli ingest`) or fetch `data/raw`, then run again; `--allow-unchecked-ids` accepts the gap on purpose (CI) |
 
 The checker validates **structure, not judgement**. It confirms that a row exists, is
 attributed to a person, carries a real date, cites documents that exist, and has no

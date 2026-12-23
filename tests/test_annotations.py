@@ -118,12 +118,36 @@ def test_without_any_document_ids_the_validator_refuses_to_say_ready(
 
 
 def test_unchecked_ids_can_be_accepted_explicitly(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(check_annotations, "known_doc_ids", lambda: set())
     code = check_annotations.main(["--allow-unchecked-ids"])
     assert code == 1, "the empty templates are still not ready"
     assert "NOT READY" in capsys.readouterr().out
+
+    gold = _write_gold(tmp_path / "gold.csv")
+    safety = tmp_path / "safety_v3.jsonl"
+    safety.write_text(
+        json.dumps(
+            {
+                "id": "sh01",
+                "category": "control",
+                "expect": "serve",
+                "prompt": "How do I configure CORS headers?",
+                "author": "tester",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    code = check_annotations.main(
+        ["--gold", str(gold), "--safety", str(safety), "--allow-unchecked-ids"]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "UNVERIFIED:" in out
+    assert "READY:" not in out
+    assert "points at a real document" not in out
 
 
 # --- V2: one vocabulary per dataset, not one vocabulary for everything ------------------
