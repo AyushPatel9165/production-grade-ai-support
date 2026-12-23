@@ -5,8 +5,8 @@
 (function () {
   "use strict";
 
-  const KEY_STORE = "pgais.apiKey";
-  const SESSION_STORE = "pgais.sessionId";
+  const KEY_STORE = "production-grade-ai-support.apiKey";
+  const SESSION_STORE = "production-grade-ai-support.sessionId";
 
   /* ---------------------------------------------------------------- storage */
   const store = {

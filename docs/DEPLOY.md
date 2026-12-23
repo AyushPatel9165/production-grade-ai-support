@@ -163,12 +163,12 @@ commands exist for that, and one cron job should call the second:
 
 | what | how |
 |---|---|
-| inspect what would be deleted | `pgais reset-demo --dry-run` |
-| delete tickets/audit/idempotency, keep the index | `pgais reset-demo` (or `scripts/nightly_reset.py`) |
+| inspect what would be deleted | `production-grade-ai-support reset-demo --dry-run` |
+| delete tickets/audit/idempotency, keep the index | `production-grade-ai-support reset-demo` (or `scripts/nightly_reset.py`) |
 
 ```cron
-# /etc/cron.d/pgais-demo
-17 3 * * *  cd /srv/pgais && pgais reset-demo >> /var/log/pgais-reset.log 2>&1
+# /etc/cron.d/production-grade-ai-support-demo
+17 3 * * *  cd /srv/production-grade-ai-support && production-grade-ai-support reset-demo >> /var/log/production-grade-ai-support-reset.log 2>&1
 ```
 
 The command prints the index counts before and after and exits non-zero if the chunk count

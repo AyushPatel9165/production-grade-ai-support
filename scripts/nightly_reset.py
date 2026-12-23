@@ -5,8 +5,10 @@ The public demo allows ticket creation. That is useful - "escalate to a human" i
 convincing if it really creates something - and it means the store collects strangers'
 partial problem descriptions. This script is the cron job that clears them:
 
-    # /etc/cron.d/pgais-demo
-    17 3 * * *  cd /srv/pgais && pgais reset-demo >> /var/log/pgais-reset.log 2>&1
+    # /etc/cron.d/production-grade-ai-support-demo
+    17 3 * * *  cd /srv/production-grade-ai-support && \
+        production-grade-ai-support reset-demo \
+        >> /var/log/production-grade-ai-support-reset.log 2>&1
 
 `--dry-run` reports what would be deleted. `--keep-days N` prunes by age instead of wiping,
 for a deployment that wants a short but non-zero retention window.

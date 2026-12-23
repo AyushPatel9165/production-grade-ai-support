@@ -154,7 +154,7 @@ _None._
 | OD-01 | P0 | Exact corpus: which 25–60 docs and licence confirmation | **DONE** | `data/corpus.yaml` | FastAPI docs subset, MIT |
 | OD-02 | P1 | Hosted vs local embeddings for the final reported numbers | **DONE** | `local bge-small for reported numbers` | - |
 | OD-03 | P3 | Second-annotator availability for judge calibration | **DONE** | `single-annotator limitation documented in PRD §26 + artifact annotators block` | no second human annotator available |
-| OD-04 | P4 | Whether the public demo allows ticket creation | **DONE** | `pgais reset-demo + scripts/nightly_reset.py cron, tests/test_nightly_reset.py` | no public demo URL yet |
+| OD-04 | P4 | Whether the public demo allows ticket creation | **DONE** | `production-grade-ai-support reset-demo + scripts/nightly_reset.py cron, tests/test_nightly_reset.py` | no public demo URL yet |
 | OD-05 | P4 | Streaming UI: Streamlit native vs custom SSE client | **DONE** | `custom SSE client instead of Streamlit` | - |
 | OD-06 | P4 | Include `docs/ARCHITECTURE.md` diagram as Mermaid only, or also an exported PNG | **DONE** | `Mermaid flowchart in docs/ARCHITECTURE.md; no exported PNG (renders on GitHub)` | - |
 | RET-01 | P0 | Perform dense vector retrieval over indexed chunks. | **DONE** | `dense retriever, eval E0` | - |

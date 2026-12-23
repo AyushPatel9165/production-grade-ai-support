@@ -293,7 +293,8 @@ STATUS: dict[str, tuple[str, str, str]] = {
     ),
     "OD-04": (
         DONE,
-        "pgais reset-demo + scripts/nightly_reset.py cron, tests/test_nightly_reset.py",
+        "production-grade-ai-support reset-demo + scripts/nightly_reset.py cron, "
+        "tests/test_nightly_reset.py",
         "no public demo URL yet",
     ),
     "OD-05": (DONE, "custom SSE client instead of Streamlit", ""),

@@ -75,7 +75,7 @@ jobs:
         run: python scripts/fetch/fastapi_docs.py --manifest data/corpus.yaml --out data/raw
 
       - name: Ingest corpus
-        run: pgais ingest --reset
+        run: production-grade-ai-support ingest --reset
 
       - name: Retrieval eval
         run: python -m eval.run --split "$SPLIT" --modes dense hybrid hybrid_rerank

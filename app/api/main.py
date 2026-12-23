@@ -342,7 +342,7 @@ def readyz() -> ReadyOut:
         chunks=counts["chunks"],
         embedding_model=str(settings.embedding_model),
         llm_provider=str(settings.llm_provider),
-        detail=None if ready else "index is empty - run `pgais ingest`",
+        detail=None if ready else "index is empty - run `production-grade-ai-support ingest`",
     )
 
 

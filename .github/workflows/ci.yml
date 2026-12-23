@@ -68,11 +68,11 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       - name: Build image (lean)
-        run: docker build --build-arg WITH_EXTRAS=0 -t pgais:ci .
+        run: docker build --build-arg WITH_EXTRAS=0 -t production-grade-ai-support:ci .
 
       - name: Image runs as non-root
         run: |
-          uid=$(docker run --rm --entrypoint id pgais:ci -u)
+          uid=$(docker run --rm --entrypoint id production-grade-ai-support:ci -u)
           test "$uid" = "10001" || { echo "unexpected uid: $uid"; exit 1; }
 
       - name: Boot the API and exercise API + UI
@@ -84,7 +84,7 @@ jobs:
             -e STORE_BACKEND=sqlite \
             -e EMBEDDING_BACKEND=hash \
             -e LLM_PROVIDER=mock \
-            pgais:ci
+            production-grade-ai-support:ci
           for i in $(seq 1 30); do
             if curl -fsS localhost:8000/healthz >/dev/null 2>&1; then break; fi
             sleep 2

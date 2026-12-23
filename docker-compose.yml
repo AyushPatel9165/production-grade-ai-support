@@ -59,7 +59,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: pgais:local
+    image: production-grade-ai-support:local
     profiles: ["init"]
     environment:
       <<: *app-env
@@ -81,7 +81,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: pgais:local
+    image: production-grade-ai-support:local
     restart: unless-stopped
     environment:
       <<: *app-env

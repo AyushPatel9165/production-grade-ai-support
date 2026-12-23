@@ -50,7 +50,7 @@ dev = [
 load = ["locust>=2.29,<3.0"]
 
 [project.scripts]
-pgais = "app.cli:main"
+production-grade-ai-support = "app.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["app*"]

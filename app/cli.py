@@ -1,4 +1,8 @@
-"""Command line entry points: `python -m app.cli <command>` or `pgais <command>`."""
+"""Command line entry points.
+
+Run them as `python -m app.cli <command>` or with the installed script,
+`production-grade-ai-support <command>`.
+"""
 
 from __future__ import annotations
 
@@ -163,7 +167,9 @@ def cmd_reset_demo(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="pgais", description="Production-Grade AI Support CLI")
+    parser = argparse.ArgumentParser(
+        prog="production-grade-ai-support", description="Production-Grade AI Support CLI"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_ingest = sub.add_parser("ingest", help="chunk + embed the corpus into the store")

@@ -95,7 +95,7 @@ eval-tools-model:  ## same, plus the provider's own tool selection (needs a real
 	$(PY) -m eval.tool_eval --split test --model
 
 docker-build:  ## build the production image
-	docker build -t pgais:local .
+	docker build -t production-grade-ai-support:local .
 
 docker-up:  ## db + redis, ingest once, then the API (production-shaped, fetches first)
 	@test -d data/raw/fastapi-docs-en || $(MAKE) fetch
@@ -114,13 +114,13 @@ docker-logs:  ## follow API logs
 	docker compose logs -f app
 
 docker-smoke:  ## boot the image without a database and probe liveness + readiness
-	docker run --rm -d --name pgais-smoke -p 8123:8000 \
+	docker run --rm -d --name production-grade-ai-support-smoke -p 8123:8000 \
 	  -e STORE_BACKEND=sqlite -e EMBEDDING_BACKEND=hash -e APP_ENV=dev \
-	  -e AUTH_API_KEYS= pgais:local && sleep 6 \
+	  -e AUTH_API_KEYS= production-grade-ai-support:local && sleep 6 \
 	 ; curl -fsS http://127.0.0.1:8123/healthz \
 	 ; echo "readyz (expects 200 + status=not_ready: the index is empty)" \
 	 ; curl -s http://127.0.0.1:8123/readyz ; echo \
-	 ; docker rm -f pgais-smoke
+	 ; docker rm -f production-grade-ai-support-smoke
 
 docker-down:  ## stop the stack (volumes survive)
 	docker compose down

@@ -8,7 +8,7 @@ unanswerable question abstains, that a state-changing tool refuses to act withou
 that a scope cannot reach another scope's route, that the rate limiter pushes back, and that the
 stream ends with a `done` event.
 
-    pgais serve &                                   # or: make serve
+    production-grade-ai-support serve &                                   # or: make serve
     python scripts/e2e_verify.py --base-url http://127.0.0.1:8112 \
         --chat-key dev-chat-key --ticket-key dev-ticket-key --admin-key dev-admin-key
 
