@@ -12,6 +12,7 @@ make the ablation honest:
 from __future__ import annotations
 
 import copy
+import logging
 import threading
 import time
 from collections import OrderedDict
@@ -24,6 +25,8 @@ from app.embed.base import Embedder
 from app.retrieval.fusion import contributions, rrf_fuse
 from app.retrieval.rerank import get_reranker
 from app.store.base import SearchHit, Store
+
+log = logging.getLogger(__name__)
 
 Mode = Literal["dense", "hybrid", "hybrid_rerank"]
 
@@ -80,11 +83,27 @@ class Retriever:
         self.store = store
         self.embedder = embedder
         self._reranker = None
+        self._rerank_mismatch_logged = False
         # Small, bounded, per-process: support traffic repeats the same questions, and a
         # cache that cannot be invalidated is worse than none, so the key carries the index
         # signature (RET-07).
         self.cache_enabled = bool(getattr(settings, "retrieval_cache", True))
         self._cache = _LruCache(int(getattr(settings, "retrieval_cache_size", 256)))
+
+    def _warn_if_mode_needs_rerank(self, mode: str) -> None:
+        """`hybrid_rerank` + `FEATURE_RERANK=false` is a silent downgrade; say so.
+
+        Measured on dev v0.3: the gate's answer recall is 0.711 with reranking and
+        0.689 without, so this mismatch costs real coverage while the response
+        still claims the reranking mode.
+        """
+        if mode == "hybrid_rerank" and not bool(self.settings.feature_rerank):
+            if not self._rerank_mismatch_logged:
+                self._rerank_mismatch_logged = True
+                log.warning(
+                    "retrieval_mode=hybrid_rerank but FEATURE_RERANK=false: serving the "
+                    "fused baseline (degraded=True). Set FEATURE_RERANK=true to rerank."
+                )
 
     @property
     def reranker(self):
@@ -124,6 +143,7 @@ class Retriever:
         serving chunks from a document that no longer exists. Debug requests bypass the
         cache: they exist to show the machinery, not to be fast.
         """
+        self._warn_if_mode_needs_rerank(mode)
         with span("retrieval", mode=mode, top_k=top_k or 0) as fields:
             result = self._cached_retrieve(
                 query, mode=mode, top_k=top_k, include_debug=include_debug

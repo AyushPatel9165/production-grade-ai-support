@@ -172,7 +172,7 @@ Dataset **v0.3: 110 questions** (84 answerable / 26 unanswerable), dev 56 / test
 | Streaming TTFT p95 (test, mock generator) | — | 624 ms |
 | **Streaming TTFT, hosted model (dev, SSE)** | — | **p50 1047 ms / p95 3573 ms** (29 streamed answers) |
 | **Answer recall, real model (dev / test)** | — | **0.644 / 0.513** (was 0.400 / 0.333 before the §18 post-check fix) |
-| **Faithfulness, real model (dev / test)** | — | **0.871 / 0.957** (`gemini-3.1-flash-lite`, LLM judge) |
+| **Faithfulness, real model (dev / test)** | — | **0.899 / 0.904** (`gemini-3.1-flash-lite`, judged by `gemini-3.5-flash-lite` — a different model, §25) |
 | Answers fully faithful (dev / test) | — | 0.607 / 0.824 |
 | False answers on unanswerable, real model (dev / test) | — | **0 / 0** |
 | Cited gold doc on held-out, real model | — | **1.000** |

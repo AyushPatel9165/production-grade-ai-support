@@ -68,7 +68,22 @@ def client(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def corpus_client(tmp_path, monkeypatch):
-    """Real corpus, hash embeddings, in a throwaway database - for the reindex contract."""
+    """Real corpus, hash embeddings, in a throwaway database - for the reindex contract.
+
+    Skips when the corpus has not been fetched: `data/raw` is gitignored, so a fresh
+    clone has no documents to ingest and `/v1/admin/reindex` answers 503. Failing here
+    would make a clean clone look broken; passing silently would pretend the contract
+    had been exercised. `scripts/fetch/fastapi_docs.py` is what CI runs first.
+    """
+    from pathlib import Path as _Path
+
+    from app.config import Settings as _Settings
+
+    corpus_root = _Path("data/raw") / _Settings().corpus_set_id
+    if not corpus_root.is_dir() or not any(corpus_root.rglob("*.md")):
+        import pytest
+
+        pytest.skip(f"corpus not fetched at {corpus_root}: run scripts/fetch/fastapi_docs.py")
     # DATA_DIR points at the fetched corpus root (data/raw), matching Settings.data_dir and
     # .env.example. data/ is the parent: the corpus lives in data/raw/fastapi-docs-en.
     _set_env(monkeypatch, sqlite_path=str(tmp_path / "corpus.db"), data_dir="data/raw")

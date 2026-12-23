@@ -153,6 +153,23 @@ prerequisite (a dev set of ≥300 questions) is written down. Suite after both: 
 2 skipped**; ruff and mypy clean; `scripts/audit_requirements.py --check` consistent at 160
 requirements / 100.0%.
 
+## Second judge + the rerank that was not running (2026-12-23)
+
+| check | command | result |
+|---|---|---|
+| model catalogue probed instead of guessing | `GET /v1beta/models` (54 `generateContent` models) | `gemini-2.5-flash` retired → 404 "no longer available to new users"; `gemini-3.5-flash-lite` usable |
+| dev chat eval, rerank on, second judge | `FEATURE_RERANK=true RETRIEVAL_MODE=hybrid_rerank JUDGE_MODEL=gemini-3.5-flash-lite python -m eval.chat_eval --split dev --judge` | answered 0.644, **0 false answers**, faithfulness **0.8991**, judge errors **0/29**, citation precision 0.796 → `eval/reports/chat_dev_20261223T1059.json` |
+| held-out chat eval, same config | same command with `--split test` | answered 0.487, 0 false answers, faithfulness **0.9039**, judge errors **0/19**, citation precision **0.886** → `eval/reports/chat_test_20261223T1104.json` |
+| gate calibration on the *shipping* mode | `python -m eval.gate --split dev --mode hybrid_rerank` | answer recall 0.689 → **0.711**, false abstentions 14 → 13, abstain recall 1.000, 0 false answers → `eval/reports/gate_calibration_dev.json` |
+| identity reranker honesty | `pytest -q tests/test_retrieval.py` | `degraded=True` + reason pinned |
+| full suite | `PYTHONPATH=/tmp/nofe python -m pytest -q` | **501 passed, 0 failed, 0 skipped** |
+| lint / types / audit / floors | `ruff check`, `ruff format --check`, `mypy app`, `audit_requirements.py --check`, `check_eval_floors.py` | clean · 44 files · **160/160 (100.0%)** · **17/17 floors** |
+
+What this pass fixed: the gate calibration hardcoded `mode="hybrid"` (so it never scored the mode
+that ships), and `hybrid_rerank` with `FEATURE_RERANK=false` served the fused baseline while
+reporting `degraded=False`. Both are the same class of bug — a number describing something the
+service was not doing. Details and the honest reads: [EVALUATION §25](EVALUATION.md).
+
 ## Closing pass, 2026-12-22/23 — the four measurements §14 was waiting for
 
 Four gaps from the "not measured yet" table were closed with measurements rather than arguments,

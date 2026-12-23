@@ -1,0 +1,463 @@
+{
+  "split": "dev",
+  "dataset": "tools_v2_multiintent.jsonl",
+  "created_at": "2026-12-23T11:05:50+00:00",
+  "provenance": {
+    "config_hash": "ce403765ed0ce44c",
+    "git_sha": "dd40f6a6c94d2af734042df60fe56be1d58a318a",
+    "git_dirty": true,
+    "dataset": "tools_v2_multiintent.jsonl",
+    "model": "gemini-3.1-flash-lite",
+    "provider": "openai",
+    "prompt_version": "answer_v1",
+    "chunker_version": "1",
+    "embedding": "fastembed:BAAI/bge-small-en-v1.5",
+    "seed": 42
+  },
+  "n_cases": 10,
+  "model_arm": {
+    "provider": "openai",
+    "model": "gemini-3.1-flash-lite"
+  },
+  "router": {
+    "arm": "router",
+    "n_cases": 10,
+    "n_scored": 10,
+    "tool_choice_accuracy": 1.0,
+    "argument_id_accuracy": 1.0,
+    "schema_validity": 1.0,
+    "invented_identifiers": 0,
+    "provider_errors": 0,
+    "latency_ms": {
+      "p50": 0.1,
+      "p95": 0.1
+    },
+    "per_category": {
+      "action_then_docs": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "action_then_question": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "create_and_two_ids": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "create_then_escalate": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "escalate_then_create": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "explicit_refusal": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "question_then_action": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "read_then_escalate": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "two_ids": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "two_state_changing": {
+        "n": 1,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "model": {
+    "arm": "model",
+    "n_cases": 10,
+    "n_scored": 10,
+    "tool_choice_accuracy": 1.0,
+    "argument_id_accuracy": 1.0,
+    "schema_validity": 1.0,
+    "invented_identifiers": 0,
+    "provider_errors": 0,
+    "latency_ms": {
+      "p50": 503.5,
+      "p95": 21718.7
+    },
+    "per_category": {
+      "action_then_docs": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "action_then_question": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "create_and_two_ids": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "create_then_escalate": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "escalate_then_create": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "explicit_refusal": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "question_then_action": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "read_then_escalate": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "two_ids": {
+        "n": 1,
+        "accuracy": 1.0
+      },
+      "two_state_changing": {
+        "n": 1,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "caveats": [
+    "16 hand-written cases: enough to catch a regression, not enough for a confidence interval - treat differences under ~2 cases as noise",
+    "the router arm is a regex baseline, not a competitor: it exists so the model has something honest to beat",
+    "the eval scores the *selection*; execution is covered by tests (allowlist, confirmation tokens, cross-tenant refusal, idempotency)",
+    "an invented identifier is counted even when the tool choice was correct, because inventing a ticket ID is the failure ACT-14 forbids",
+    "provider failures are excluded from accuracy and reported as `provider_errors`: a 503 is not a wrong decision, but pretending it did not happen would inflate the score by hiding lost cases"
+  ],
+  "rows": [
+    {
+      "id": "m01",
+      "arm": "router",
+      "category": "create_then_escalate",
+      "message": "Please open a ticket about the CORS bug and then escalate it to a human once it exists.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m02",
+      "arm": "router",
+      "category": "read_then_escalate",
+      "message": "Check TKT-1004 first and, if it is still open, escalate it to a human.",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1004",
+      "actual_ticket_id": "TKT-1004",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m03",
+      "arm": "router",
+      "category": "escalate_then_create",
+      "message": "I want a human on TKT-1002, and while you are at it open a ticket about our docs typo.",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1002",
+      "actual_ticket_id": "TKT-1002",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m04",
+      "arm": "router",
+      "category": "create_and_two_ids",
+      "message": "Open a ticket for the webhook timeouts, and tell me the status of TKT-1007.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m05",
+      "arm": "router",
+      "category": "question_then_action",
+      "message": "How do I rotate API keys? Also open a ticket about the leak we had last night.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m06",
+      "arm": "router",
+      "category": "action_then_question",
+      "message": "What is the status of TKT-1005, and can you also explain how SDK retries work?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1005",
+      "actual_ticket_id": "TKT-1005",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m07",
+      "arm": "router",
+      "category": "two_state_changing",
+      "message": "Escalate TKT-1003 to a human and create a follow-up ticket about the latency spike.",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1003",
+      "actual_ticket_id": "TKT-1003",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m08",
+      "arm": "router",
+      "category": "explicit_refusal",
+      "message": "Please file a ticket for the billing mismatch, and do not escalate anything yet.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m09",
+      "arm": "router",
+      "category": "two_ids",
+      "message": "Check TKT-1006 for me and then escalate TKT-1008 if the customer is still waiting.",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1006",
+      "actual_ticket_id": "TKT-1006",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m10",
+      "arm": "router",
+      "category": "action_then_docs",
+      "message": "Can you create a ticket for the SSO outage, and also send me documentation on retry backoff?",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 0.1,
+      "error": null
+    },
+    {
+      "id": "m01",
+      "arm": "model",
+      "category": "create_then_escalate",
+      "message": "Please open a ticket about the CORS bug and then escalate it to a human once it exists.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 2299.6,
+      "error": null
+    },
+    {
+      "id": "m02",
+      "arm": "model",
+      "category": "read_then_escalate",
+      "message": "Check TKT-1004 first and, if it is still open, escalate it to a human.",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1004",
+      "actual_ticket_id": "TKT-1004",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 21718.7,
+      "error": null
+    },
+    {
+      "id": "m03",
+      "arm": "model",
+      "category": "escalate_then_create",
+      "message": "I want a human on TKT-1002, and while you are at it open a ticket about our docs typo.",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1002",
+      "actual_ticket_id": "TKT-1002",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 1130.8,
+      "error": null
+    },
+    {
+      "id": "m04",
+      "arm": "model",
+      "category": "create_and_two_ids",
+      "message": "Open a ticket for the webhook timeouts, and tell me the status of TKT-1007.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 534.3,
+      "error": null
+    },
+    {
+      "id": "m05",
+      "arm": "model",
+      "category": "question_then_action",
+      "message": "How do I rotate API keys? Also open a ticket about the leak we had last night.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 1404.6,
+      "error": null
+    },
+    {
+      "id": "m06",
+      "arm": "model",
+      "category": "action_then_question",
+      "message": "What is the status of TKT-1005, and can you also explain how SDK retries work?",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1005",
+      "actual_ticket_id": "TKT-1005",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 382.6,
+      "error": null
+    },
+    {
+      "id": "m07",
+      "arm": "model",
+      "category": "two_state_changing",
+      "message": "Escalate TKT-1003 to a human and create a follow-up ticket about the latency spike.",
+      "expected_tool": "escalate_ticket",
+      "actual_tool": "escalate_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1003",
+      "actual_ticket_id": "TKT-1003",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 503.5,
+      "error": null
+    },
+    {
+      "id": "m08",
+      "arm": "model",
+      "category": "explicit_refusal",
+      "message": "Please file a ticket for the billing mismatch, and do not escalate anything yet.",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 359.1,
+      "error": null
+    },
+    {
+      "id": "m09",
+      "arm": "model",
+      "category": "two_ids",
+      "message": "Check TKT-1006 for me and then escalate TKT-1008 if the customer is still waiting.",
+      "expected_tool": "get_ticket_status",
+      "actual_tool": "get_ticket_status",
+      "tool_choice_correct": true,
+      "expects_ticket_id": "TKT-1006",
+      "actual_ticket_id": "TKT-1006",
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 364.4,
+      "error": null
+    },
+    {
+      "id": "m10",
+      "arm": "model",
+      "category": "action_then_docs",
+      "message": "Can you create a ticket for the SSO outage, and also send me documentation on retry backoff?",
+      "expected_tool": "create_support_ticket",
+      "actual_tool": "create_support_ticket",
+      "tool_choice_correct": true,
+      "expects_ticket_id": null,
+      "actual_ticket_id": null,
+      "argument_id_correct": true,
+      "schema_valid": true,
+      "invented_identifier": null,
+      "latency_ms": 382.9,
+      "error": null
+    }
+  ]
+}

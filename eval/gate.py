@@ -36,8 +36,17 @@ COVERAGE_GRID = (0.0, 0.2, 0.3)
 MARGIN_GRID = (0.0, 0.25, 0.3, 0.5)
 
 
-def collect_signals(split: str, dataset_name: str) -> list[dict[str, object]]:
-    """Run hybrid retrieval + cross-encoder scoring for every question."""
+def collect_signals(
+    split: str, dataset_name: str, mode: str | None = None
+) -> list[dict[str, object]]:
+    """Run retrieval + cross-encoder scoring for every question.
+
+    `mode` defaults to the mode the *service* is configured with. Hardcoding
+    "hybrid" here was a measurement bug: the calibration could then never score
+    the configuration that actually ships, so a change to RETRIEVAL_MODE moved
+    the service and the number that claims to describe it in opposite
+    directions.
+    """
     from app.config import get_settings
     from app.core.citations import coverage
     from app.embed.base import get_embedder
@@ -46,6 +55,7 @@ def collect_signals(split: str, dataset_name: str) -> list[dict[str, object]]:
     from app.store import open_store
 
     settings = get_settings()
+    retrieve_mode = mode or str(settings.retrieval_mode)
     store = open_store(settings)
     embedder = get_embedder(str(settings.embedding_backend), settings.embedding_model)
     retriever = Retriever(settings, store, embedder)
@@ -54,7 +64,7 @@ def collect_signals(split: str, dataset_name: str) -> list[dict[str, object]]:
 
     rows: list[dict[str, object]] = []
     for question in dataset.split(split):
-        result = retriever.retrieve(question.question, mode="hybrid", top_k=5)
+        result = retriever.retrieve(question.question, mode=retrieve_mode, top_k=5)
         texts = [h.text for h in result.hits]
         scores = sorted(scorer.score_pairs(question.question, texts), reverse=True) if texts else []
         rows.append(
@@ -209,6 +219,12 @@ def main(argv: list[str] | None = None) -> int:
         "--use-dev", action="store_true", help="apply dev thresholds (held-out check)"
     )
     parser.add_argument(
+        "--mode",
+        default=None,
+        choices=["dense", "hybrid", "hybrid_rerank"],
+        help="retrieval mode to calibrate against (default: the configured RETRIEVAL_MODE)",
+    )
+    parser.add_argument(
         "--bootstrap",
         action="store_true",
         help="compare candidate thresholds with a seeded bootstrap on recorded signals",
@@ -267,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {path}")
         return 0
 
-    rows = collect_signals(args.split, args.dataset)
+    rows = collect_signals(args.split, args.dataset, mode=args.mode)
 
     if args.use_dev:
         dev_path = REPORTS / "gate_calibration_dev.json"

@@ -1,0 +1,2386 @@
+{
+  "split": "dev",
+  "dataset": "retrieval_v0.3.jsonl",
+  "created_at": "2026-12-23T10:59:57+00:00",
+  "provenance": {
+    "config_hash": "5ba63bde9e4f8194",
+    "git_sha": "dd40f6a6c94d2af734042df60fe56be1d58a318a",
+    "git_dirty": true,
+    "dataset": "retrieval_v0.3.jsonl",
+    "model": "gemini-3.1-flash-lite",
+    "provider": "openai",
+    "prompt_version": "answer_v1",
+    "chunker_version": "1",
+    "embedding": "fastembed:BAAI/bge-small-en-v1.5",
+    "seed": 42
+  },
+  "provider": "openai",
+  "model": "gemini-3.1-flash-lite",
+  "prompt_version": "answer_v1",
+  "retrieval_mode": "hybrid_rerank",
+  "gate": {
+    "relevance_min": 0.0,
+    "top1_min": 0.0,
+    "margin_min": 0.25,
+    "coverage_min": 0.0,
+    "cross_encoder": true
+  },
+  "n_questions": 56,
+  "n_answerable": 45,
+  "n_unanswerable": 11,
+  "answering": {
+    "answered_rate_on_answerable": 0.6444,
+    "abstain_rate_on_unanswerable": 1.0,
+    "false_answers": 0,
+    "false_abstentions": 16
+  },
+  "citations": {
+    "mean_citations_per_answer": 2.55,
+    "citation_precision": 0.796,
+    "answers_with_a_gold_citation": 1.0,
+    "mean_citation_recall": 0.9068
+  },
+  "postcheck": {
+    "pass_rate": 1.0,
+    "mean_unsupported_ratio": 0.0196
+  },
+  "latency_ms": {
+    "p50": 1944.9,
+    "p95": 12897.2,
+    "max": 23939.6
+  },
+  "judge": {
+    "judge_model": "gemini-3.5-flash-lite",
+    "judge_prompt_version": "judge_faithfulness_v1",
+    "n_judged": 29,
+    "n_errors": 0,
+    "error_rate": 0.0,
+    "faithfulness_mean": 0.8991,
+    "faithfulness_p50": 1.0,
+    "faithfulness_min": 0.5,
+    "answers_fully_faithful": 0.6552,
+    "mean_claims_per_answer": 5.31,
+    "total_unsupported_claims": 15,
+    "unsupported_examples": [
+      "To return a 404 error, you can raise an `HTTPException`",
+      "To require a query parameter to be at least 3 characters long, you can use `Query` with the `min_length` parameter inside `Annotated`",
+      "For example, to set a default value of \\\"fixedquery\\\" and a `min_length` of `3` for a query parameter `q`, you would declare it as follows:\n\n```python\nfrom typing import Annotated\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get(\"/items/\")\nasync def read_items(q: Annotated[str, Query(min_length=3)] = \"fixedquery\"):\n return {\"q\": q}\n```",
+      "This is useful for scenarios like providing mock users to avoid calling external services [2, 5]",
+      "or injecting custom settings during tests [3, 4]."
+    ]
+  },
+  "reason_counts": {
+    "LOW_MARGIN": 4,
+    "LOW_SCORE": 20,
+    "UNSUPPORTED_CLAIMS": 3
+  },
+  "caveats": [
+    "generator is `openai` (gemini-3.1-flash-lite) via https://generativelanguage.googleapis.com/v1beta/openai",
+    "faithfulness is judged by an LLM, not by a human: it measures whether each claim is supported by the chunk it cites, and says nothing about whether the answer is the best possible answer",
+    "judge and generator are the same model in this run, which is a known self-preference bias - treat faithfulness as an upper bound until a second model or a human spot-check disagrees",
+    "citation_precision counts citations pointing at gold documents; a correct answer cited from a non-gold-but-relevant page is scored 0",
+    "gate thresholds were fitted on the dev split; the test split is held out"
+  ],
+  "rows": [
+    {
+      "id": "q001",
+      "question": "How do I return a custom 404 response when the item is not found?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 7848.78,
+      "answer_chars": 477,
+      "judge_faithfulness": 0.6667,
+      "judge_n_claims": 3,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To return a 404 error, you can raise an `HTTPException`",
+          "citations": [
+            1
+          ],
+          "supported": false,
+          "why": "Source does not explicitly state raising it returns 404."
+        },
+        {
+          "claim": "When raising this exception, you can pass any value that can be converted to JSON as the `detail` parameter, not just a string",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source says you can pass any value as detail."
+        },
+        {
+          "claim": "For example, if an item is not found, the client will receive a 404 status code and a JSON response containing the detail you provided",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source describes receiving 404 and detail for non-existent item."
+        }
+      ]
+    },
+    {
+      "id": "q002",
+      "question": "How do I send a 201 status code when a new resource is created?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.25,
+      "citation_recall": 0.5,
+      "latency_total_ms": 2371.02,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q003",
+      "question": "How can I hide the password field from the response body?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1052.26,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q004",
+      "question": "How do I implement the OAuth2 password flow with hashed passwords and JWT tokens?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 3793.49,
+      "answer_chars": 813,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 8,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "Utilize this class to implement the OAuth2 password flow with a bearer token",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms OAuth2 password flow with bearer."
+        },
+        {
+          "claim": "Save password hashes in your database",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 explicitly states to save password hashes."
+        },
+        {
+          "claim": "Generate a secure random secret key using `openssl rand -hex 32` and assign it to a `SECRET_KEY` variable",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 matches this generation command and variable."
+        },
+        {
+          "claim": "Set an `ALGORITHM` variable to \"HS256\" for signing the tokens",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 confirms ALGORITHM variable set to HS256."
+        },
+        {
+          "claim": "Define a token expiration variable",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 mentions creating a variable for expiration."
+        },
+        {
+          "claim": "Create a Pydantic model for the token endpoint response",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 mentions defining a Pydantic model."
+        },
+        {
+          "claim": "You can optionally use \"scopes\" to add specific permissions to your JWT tokens",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 states scopes add permissions to JWT tokens."
+        },
+        {
+          "claim": "For further details on integrating scopes, refer to the Advanced User Guide",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 mentions the Advanced User Guide."
+        }
+      ]
+    },
+    {
+      "id": "q005",
+      "question": "How do I require a query parameter to be at least 3 characters long?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.667,
+      "latency_total_ms": 12897.17,
+      "answer_chars": 650,
+      "judge_faithfulness": 0.5,
+      "judge_n_claims": 4,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To require a query parameter to be at least 3 characters long, you can use `Query` with the `min_length` parameter inside `Annotated`",
+          "citations": [
+            1,
+            2
+          ],
+          "supported": false,
+          "why": "Source 2 is missing and source 1 incomplete."
+        },
+        {
+          "claim": "For example, to set a default value of \\\"fixedquery\\\" and a `min_length` of `3` for a query parameter `q`, you would declare it as follows:\n\n```python\nfrom typing import Annotated\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get(\"/items/\")\nasync def read_items(q: Annotated[str, Query(min_length=3)] = \"fixedquery\"):\n return {\"q\": q}\n```",
+          "citations": [],
+          "supported": false,
+          "why": "No citations provided for code block."
+        },
+        {
+          "claim": "Note that providing a default value makes the parameter optional",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states default value makes parameter optional."
+        },
+        {
+          "claim": "If you want the parameter to be required, you should not declare a default value",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 states not declaring default makes it required."
+        }
+      ]
+    },
+    {
+      "id": "q006",
+      "question": "How do I connect my app to a SQL database using SQLAlchemy sessions?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2608.02,
+      "answer_chars": 816,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "Use a SQLModel (or SQLAlchemy) `engine` to hold the connections to your database [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Engine holds connections to database."
+        },
+        {
+          "claim": "You should use one single `engine` object for your entire application [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "One single engine object for all code."
+        },
+        {
+          "claim": "A `Session` stores objects in memory, tracks changes, and uses the `engine` to communicate with the database [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Matches source definition of session."
+        },
+        {
+          "claim": "Create a FastAPI dependency with `yield` to provide a new `Session` for each request [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "FastAPI dependency with yield provides session."
+        },
+        {
+          "claim": "Ensure each request receives its own database session so it can independently commit or roll back its own transactions [4].",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Session lets each request commit or rollback."
+        },
+        {
+          "claim": "While FastAPI does not force you to use a specific library, SQLModel is built on top of SQLAlchemy and is designed to be a perfect match for FastAPI applications [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "SQLModel built on SQLAlchemy, perfect match."
+        }
+      ]
+    },
+    {
+      "id": "q007",
+      "question": "How should I write tests that use a real database and roll back the changes afterwards?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1158.72,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q008",
+      "question": "How do I override a dependency when writing tests?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.8,
+      "latency_total_ms": 1946.47,
+      "answer_chars": 539,
+      "judge_faithfulness": 0.6667,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To override a dependency during testing, use the `app.dependency_overrides` attribute, which is a simple dictionary [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms app.dependency_overrides is a dict."
+        },
+        {
+          "claim": "Use the original dependency function as the key in the `app.dependency_overrides` dictionary [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states original dependency is the key."
+        },
+        {
+          "claim": "Set your override function as the corresponding value [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states override function is the value."
+        },
+        {
+          "claim": "FastAPI will then call your override function instead of the original dependency [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 says FastAPI calls override instead."
+        },
+        {
+          "claim": "This is useful for scenarios like providing mock users to avoid calling external services [2, 5]",
+          "citations": [
+            2,
+            5
+          ],
+          "supported": false,
+          "why": "Sources 2 and 5 are not provided."
+        },
+        {
+          "claim": "or injecting custom settings during tests [3, 4].",
+          "citations": [
+            3,
+            4
+          ],
+          "supported": false,
+          "why": "Sources 3 and 4 are not provided."
+        }
+      ]
+    },
+    {
+      "id": "q009",
+      "question": "How do I allow cross-origin requests from my frontend application?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.875,
+      "latency_total_ms": 2258.54,
+      "answer_chars": 838,
+      "judge_faithfulness": 0.875,
+      "judge_n_claims": 8,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To allow cross-origin requests, you should use `CORSMiddleware` [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms using CORSMiddleware."
+        },
+        {
+          "claim": "When a frontend and backend are in different origins, the browser sends an `OPTIONS` request to the backend [2, 3].",
+          "citations": [
+            2,
+            3
+          ],
+          "supported": false,
+          "why": "Source 3 is missing, claim fails."
+        },
+        {
+          "claim": "To authorize this communication, the backend must send the appropriate headers [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms backend sends appropriate headers."
+        },
+        {
+          "claim": "You can configure `CORSMiddleware` with the following arguments: * `allow_origins`: A list of permitted origins (e.g., `['https://example.org']` or `['*']` for all) [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 details allow_origins argument."
+        },
+        {
+          "claim": "* `allow_origin_regex`: A regex string to match permitted origins [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 details allow_origin_regex."
+        },
+        {
+          "claim": "* `allow_methods`: A list of allowed HTTP methods (defaults to `['GET']`; use `['*']` for all standard methods) [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 details allow_methods."
+        },
+        {
+          "claim": "* `allow_headers`: A list of allowed HTTP request headers [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 details allow_headers."
+        },
+        {
+          "claim": "If you need to expose custom headers to the browser, you must also add them to your CORS configuration using the `expose_headers` parameter [5].",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 confirms expose_headers usage."
+        }
+      ]
+    },
+    {
+      "id": "q010",
+      "question": "How do I serve static files such as images and CSS?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2127.83,
+      "answer_chars": 724,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can serve static files automatically from a directory using `StaticFiles`",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms StaticFiles serves static files."
+        },
+        {
+          "claim": "When setting it up, you define the sub-path where the files will be mounted and the directory name containing your files",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 details sub-path and directory parameters."
+        },
+        {
+          "claim": "For example, if you mount it on `\"/static\"` and point it to a directory named `\"static\"`, any path starting with `\"/static\"` will be handled by that directory",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 gives this exact explanation."
+        },
+        {
+          "claim": "Additionally, you can use `url_for()` within templates to link to these files",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 mentions using url_for() inside templates."
+        },
+        {
+          "claim": "If you are hosting a frontend, it is recommended to use `app.frontend()` instead, which uses `StaticFiles` underneath but includes advantages like handling client-side routing",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 describes app.frontend() recommendations."
+        },
+        {
+          "claim": "For further details, you can refer to Starlette's documentation on static files",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 points to Starlette's docs."
+        }
+      ]
+    },
+    {
+      "id": "q011",
+      "question": "How can I send a notification after returning the response, without making the client wait?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1650.72,
+      "answer_chars": 246,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 2,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can define background tasks to run after returning a response",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source explicitly states this."
+        },
+        {
+          "claim": "This is useful for operations like sending email notifications, as it allows you to return the response to the client immediately without waiting for the task to complete",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source matches this example and explanation."
+        }
+      ]
+    },
+    {
+      "id": "q012",
+      "question": "How do I load configuration from environment variables using pydantic-settings?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_MARGIN",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1003.47,
+      "answer_chars": 163,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q013",
+      "question": "How do I run code once at application startup and clean up at shutdown?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.833,
+      "latency_total_ms": 1806.24,
+      "answer_chars": 490,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To run code once at startup and clean up at shutdown, you should use **lifespan dependencies** [1, 3].",
+          "citations": [
+            1,
+            3
+          ],
+          "supported": true,
+          "why": "Sources 1 and 3 discuss startup and shutdown logic."
+        },
+        {
+          "claim": "1. Define a dependency using `Depends(your_dependency, scope=\"lifespan\")` [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states to use Depends(your_dependency, scope=\"lifespan\")."
+        },
+        {
+          "claim": "2. Use `yield` to provide the resource to your application [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states to yield the resource."
+        },
+        {
+          "claim": "3. Place any cleanup code after the `yield` statement [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 says put the cleanup after yield."
+        },
+        {
+          "claim": "FastAPI will execute this code during shutdown [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states FastAPI runs that cleanup at shutdown."
+        },
+        {
+          "claim": "Alternatively, you can use a lifespan context manager by passing an `@asynccontextmanager` function to `FastAPI(lifespan=...)` [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 mentions passing function to FastAPI(lifespan=...) with @asynccontextma"
+        }
+      ]
+    },
+    {
+      "id": "q014",
+      "question": "How do I containerize the application with Docker?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 5253.89,
+      "answer_chars": 721,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To containerize a FastAPI application using Docker, you can build a Linux container image [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms building a Linux container image."
+        },
+        {
+          "claim": "A common approach is to use a `Dockerfile` to define the image [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states it's normally done using Docker."
+        },
+        {
+          "claim": "When creating your `Dockerfile`, it is recommended to copy the requirements file first to take advantage of Docker's internal cache [2]:",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 explains copying dependencies first and caching."
+        },
+        {
+          "claim": "Docker builds images incrementally by adding layers [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 states Docker builds images incrementally."
+        },
+        {
+          "claim": "By copying the dependencies file alone first, you ensure that Docker only re-installs requirements if that file has changed, rather than every time you modify your application code [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 explains the cache mechanism regarding changes."
+        }
+      ]
+    },
+    {
+      "id": "q015",
+      "question": "How do I mount a separate application under a path prefix?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_MARGIN",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1297.68,
+      "answer_chars": 163,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q016",
+      "question": "How do I stream a large amount of data to the client incrementally?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 0.25,
+      "citation_recall": 0.75,
+      "latency_total_ms": 4036.51,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q017",
+      "question": "How do I add a custom header to my response?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.25,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2177.03,
+      "answer_chars": 724,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "Middleware: You can add code to run after the response is generated but before it is returned to the client [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms running code after response generation."
+        },
+        {
+          "claim": "Error Handling: You can add custom headers to HTTP errors for advanced scenarios [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms custom headers for HTTP errors."
+        },
+        {
+          "claim": "FileResponse: When using FileResponse, you can pass a dictionary of custom headers to the headers argument [5].",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 confirms headers argument as a dictionary."
+        },
+        {
+          "claim": "CORS: If you want a browser client to see your custom headers, you must add them to your CORS configuration using the expose_headers parameter [4].",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms expose_headers parameter for browser visibility."
+        },
+        {
+          "claim": "Note that custom proprietary headers can be added using the X- prefix [4].",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms X- prefix for proprietary headers."
+        }
+      ]
+    },
+    {
+      "id": "q018",
+      "question": "How do I disable the automatic API documentation in production?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 6030.32,
+      "answer_chars": 425,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 4,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "Set openapi_url=None to disable the schema and all documentation user interfaces",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 states setting openapi_url=None disables schema and UIs."
+        },
+        {
+          "claim": "Set docs_url=None",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 states docs_url=None disables Swagger UI."
+        },
+        {
+          "claim": "Set redoc_url=None",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 states redoc_url=None disables ReDoc."
+        },
+        {
+          "claim": "Note that hiding documentation is considered security through obscurity and does not secure your API; the path operations remain available",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 mentions security through obscurity and path operations remain availabl"
+        }
+      ]
+    },
+    {
+      "id": "q019",
+      "question": "How do I split my routes across multiple files using APIRouter?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 3658.25,
+      "answer_chars": 685,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To split your routes across multiple files, you can use `APIRouter` as a \"mini `FastAPI`\" class [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 explicitly states this."
+        },
+        {
+          "claim": "In your dedicated file (e.g., `/app/routers/users.py`), create an instance of `APIRouter` [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 mentions users.py and creating APIRouter."
+        },
+        {
+          "claim": "Use the `router` instance to declare your *path operations* just as you would with the `FastAPI` class [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 states to use it like FastAPI."
+        },
+        {
+          "claim": "You can include this `APIRouter` in your main `FastAPI` application [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 mentions including it in the app."
+        },
+        {
+          "claim": "You can also include an `APIRouter` within another `APIRouter` using `router.include_router(other_router)` [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 explicitly states this method."
+        },
+        {
+          "claim": "FastAPI will include the *path operations* from these routers in your routing and OpenAPI documentation [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms inclusion in routing and OpenAPI."
+        }
+      ]
+    },
+    {
+      "id": "q020",
+      "question": "How do I debug my application with automatic reload enabled?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "UNSUPPORTED_CLAIMS",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": 1.0,
+      "citation_recall": 0.0,
+      "latency_total_ms": 2027.17,
+      "answer_chars": 155,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q201",
+      "question": "How do I rotate my Stripe API key?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1461.24,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q202",
+      "question": "How much does the hosted cloud offering cost per million requests?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1460.67,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q301",
+      "question": "How do I enable TLS 1.3 on an nginx reverse proxy?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_MARGIN",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1356.9,
+      "answer_chars": 163,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q302",
+      "question": "How do I migrate my Postgres database from version 14 to 16?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1625.43,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q303",
+      "question": "What is the maximum object size I can upload to the storage bucket?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1576.94,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q304",
+      "question": "How do I configure SSO with Okta SAML?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1295.66,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q305",
+      "question": "How do I cancel a subscription and get a prorated refund?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1780.22,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q401",
+      "question": "How can I make the automatic docs reflect a different title and description?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2353.87,
+      "answer_chars": 495,
+      "judge_faithfulness": 0.7143,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can set the `title` and `description` for your API by configuring the metadata fields",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 lists title and description in metadata."
+        },
+        {
+          "claim": "The `description` field supports Markdown, which will be rendered in the output",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states Markdown can be written and rendered."
+        },
+        {
+          "claim": "The available fields for the API metadata are:",
+          "citations": [],
+          "supported": false,
+          "why": "Lacks citation for the introduction."
+        },
+        {
+          "claim": "The `title`: The title of the API",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 shows title is the title of the API."
+        },
+        {
+          "claim": "The `description`: A short description of the API, which can use Markdown",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 lists description with Markdown capability."
+        },
+        {
+          "claim": "If you would like to set these fields, you can do so as follows:",
+          "citations": [],
+          "supported": false,
+          "why": "Lacks citation."
+        },
+        {
+          "claim": "{* ../../docs_src/metadata/tutorial001.py hl[3:16, 19:32] *}",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 includes this exact snippet."
+        }
+      ]
+    },
+    {
+      "id": "q403",
+      "question": "Which decorator lets me run a function after a response has already gone back to the client?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_MARGIN",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1944.94,
+      "answer_chars": 163,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q405",
+      "question": "What is the recommended way to keep database credentials out of the source code?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1577.23,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q407",
+      "question": "Is there a way to reject a query string value that is too long before the handler runs?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1516.97,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q409",
+      "question": "What should I return so a newly created record answers with status 201?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 5128.21,
+      "answer_chars": 337,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 2,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To return an HTTP status code of 201 \"Created\", you should return a `Response` object directly, such as a `JSONResponse`, and set the `status_code` parameter",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms returning JSONResponse and setting status_code."
+        },
+        {
+          "claim": "While you can use the numeric value `201`, you can also use convenience variables from `fastapi.status` to avoid memorizing the codes and to utilize editor autocomplete",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 mentions using fastapi.status and autocomplete."
+        }
+      ]
+    },
+    {
+      "id": "q411",
+      "question": "How do I describe extra behaviour for one route such as tags or a deprecation warning?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1685.61,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q413",
+      "question": "What is the simplest way to let a browser on another origin call my endpoints?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1514.49,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q415",
+      "question": "How do I serve a logo and a stylesheet from my application?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1595.6,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q417",
+      "question": "How do I make a custom exception return a 400 response with a helpful message?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 20977.86,
+      "answer_chars": 639,
+      "judge_faithfulness": 0.8,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To handle a custom exception globally, you can use the `@app.exception_handler()` decorator",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 mentions handling globally with @app.exception_handler()."
+        },
+        {
+          "claim": "By defining a custom exception handler, you can catch your specific exception and return a `Response` (or a JSON response) with the desired status code and message",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Supported by context of custom exception handlers in source 3."
+        },
+        {
+          "claim": "1. Define your custom exception class",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 mentions having a custom exception class."
+        },
+        {
+          "claim": "2. Use `@app.exception_handler(YourCustomException)` to register a handler function",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 shows registering with @app.exception_handler()."
+        },
+        {
+          "claim": "3. Inside that function, return a response with `status_code=400` and your custom message",
+          "citations": [
+            3
+          ],
+          "supported": false,
+          "why": "Source 3 does not mention status_code=400."
+        }
+      ]
+    },
+    {
+      "id": "q419",
+      "question": "How do I accept an uploaded file from a form in an endpoint?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.2,
+      "citation_recall": 0.8,
+      "latency_total_ms": 2357.9,
+      "answer_chars": 584,
+      "judge_faithfulness": 0.8,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "Uploaded files are sent as \"form data,\" which requires this library [2].",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms this exact reasoning."
+        },
+        {
+          "claim": "You can add it to your project using:\n ```console\n $ uv add python-multipart\n ```",
+          "citations": [],
+          "supported": false,
+          "why": "Missing citation for the code snippet step."
+        },
+        {
+          "claim": "Use `File`, `bytes`, or `UploadFile` to declare the files in your path operation function [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms using these to declare files."
+        },
+        {
+          "claim": "You must use `File` to declare file bodies; otherwise, the parameters will be interpreted as query or JSON body parameters [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 states this in a tip block."
+        },
+        {
+          "claim": "The files will be processed as \"form data\" [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 says files will be uploaded as form data."
+        }
+      ]
+    },
+    {
+      "id": "q421",
+      "question": "What do I need to change when moving the app to Pydantic version 2?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.4,
+      "latency_total_ms": 3227.56,
+      "answer_chars": 756,
+      "judge_faithfulness": 0.8,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "This tool from the Pydantic team can automatically update most of your code [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 confirms bump-pydantic updates most code."
+        },
+        {
+          "claim": "If your tests pass after running it, the migration is complete [1, 3].",
+          "citations": [
+            1,
+            3
+          ],
+          "supported": true,
+          "why": "Sources state tests passing means you are done."
+        },
+        {
+          "claim": "If `bump-pydantic` does not work, you can perform a gradual migration [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states you can migrate gradually."
+        },
+        {
+          "claim": "Note that support for using both Pydantic v1 and v2 models in the same app was only available in FastAPI versions 0.119.0 to 0.127.x [1, 2].",
+          "citations": [
+            1,
+            2
+          ],
+          "supported": true,
+          "why": "Source 1 specifies FastAPI 0.119.0 to 0.127.x."
+        },
+        {
+          "claim": "In FastAPI 0.128.0 and later, you must use Pydantic v2 models; using `pydantic.v1` models will raise an error [1, 2].",
+          "citations": [
+            1,
+            2
+          ],
+          "supported": false,
+          "why": "Source 1 does not mention raising an error."
+        }
+      ]
+    },
+    {
+      "id": "q423",
+      "question": "How do I add distributed tracing to see where requests spend time?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2131.33,
+      "answer_chars": 717,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To track individual requests and the operations performed to handle them, you can use OpenTelemetry",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source [4] matches the claim."
+        },
+        {
+          "claim": "When your API is running, OpenTelemetry records these operations as spans",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source [4] matches the claim."
+        },
+        {
+          "claim": "By default, request traces include spans for resolving dependencies, running your path operation function, serializing the response, and running tasks in `BackgroundTasks`",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source [1] matches the claim."
+        },
+        {
+          "claim": "Start your application",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source [2] matches the claim."
+        },
+        {
+          "claim": "Send a request to your API",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source [2] matches the claim."
+        },
+        {
+          "claim": "Open your monitoring service to view the traces for your API, which will include spans for the request and its operations",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source [2] matches the claim."
+        },
+        {
+          "claim": "If you wish to record only the HTTP request span instead of all internal operations, you can set `operation_spans` to `False`",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source [1] matches the claim."
+        }
+      ]
+    },
+    {
+      "id": "q425",
+      "question": "How do I mount a second, smaller application under a URL prefix?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1684.21,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q427",
+      "question": "How do I validate that a list item inside a JSON body is itself an object?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2249.48,
+      "answer_chars": 378,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 3,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can validate that a list item is an object by using Pydantic models as subtypes of `list`",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source [4] confirms using Pydantic models as subtypes of list."
+        },
+        {
+          "claim": "By declaring an attribute as a list of another Pydantic model, FastAPI will automatically convert, validate, and document the nested objects",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source [4] states it will expect, convert, validate, and document."
+        },
+        {
+          "claim": "You can nest these models arbitrarily to define specific attribute names, types, and validations for deeply nested JSON objects",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source [5] confirms arbitrarily nested models with types and validations."
+        }
+      ]
+    },
+    {
+      "id": "q501",
+      "question": "How do I render an HTML page from templates and also serve its CSS file?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.2,
+      "citation_recall": 0.8,
+      "latency_total_ms": 2180.59,
+      "answer_chars": 952,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 8,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "1. Import `Jinja2Templates` and create a `templates` object",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 mentions importing and creating object."
+        },
+        {
+          "claim": "2. In your path operation, declare a `Request` parameter",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 states to declare Request parameter."
+        },
+        {
+          "claim": "3. Use the `templates` object to return a `TemplateResponse`, passing the template name, the request object, and a context dictionary",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 describes returning TemplateResponse with arguments."
+        },
+        {
+          "claim": "1. Use `StaticFiles` to serve files from a directory",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 says serve static files using StaticFiles."
+        },
+        {
+          "claim": "2. Inside your Jinja2 template, you can use `url_for()` to link to static files",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 states using url_for() inside template."
+        },
+        {
+          "claim": "For example, if you mounted `StaticFiles` with `name=\"static\"`, you can link to a CSS file at `static/styles.css`",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 mentions linking to static/styles.css."
+        },
+        {
+          "claim": "3. The **FastAPI** application will then serve that CSS file automatically at the URL `/static/styles.css`",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 says file served automatically at URL."
+        },
+        {
+          "claim": "If you are hosting a frontend, you may alternatively use `app.frontend()`, which uses `StaticFiles` underneath but includes additional advantages like handling client-side routing",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source 5 mentions app.frontend() and advantages."
+        }
+      ]
+    },
+    {
+      "id": "q503",
+      "question": "How do I register CORS support together with my own custom middleware?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.6667,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.889,
+      "latency_total_ms": 2211.52,
+      "answer_chars": 807,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 7,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To register CORS support, you use the `CORSMiddleware`",
+          "citations": [
+            1,
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 states to use CORSMiddleware."
+        },
+        {
+          "claim": "You can configure it by:\n\n* Importing `CORSMiddleware`\n* Creating a list of allowed origins\n* Adding it as a \"middleware\" to your FastAPI application",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Matches bullet points in source 3."
+        },
+        {
+          "claim": "You can also specify allowed credentials, HTTP methods, and headers within the `CORSMiddleware` configuration",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source 3 details credentials, methods, and headers."
+        },
+        {
+          "claim": "To create your own custom middleware, use the `@app.middleware(\"http\")` decorator on a function",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Exact match to source 2."
+        },
+        {
+          "claim": "This function receives the `request` and a `call_next` function to process the request and return the response",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Supported by source 2."
+        },
+        {
+          "claim": "If you have custom headers that you want a browser client to see, you must add them to your CORS configuration using the `expose_headers` parameter",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Supported by source 4."
+        },
+        {
+          "claim": "You can find more information on handling other middlewares in the Advanced User Guide",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Supported by source 5."
+        }
+      ]
+    },
+    {
+      "id": "q505",
+      "question": "How do I run the container behind a reverse proxy that strips a path prefix?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 0.6667,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 8171.17,
+      "answer_chars": 621,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 4,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To run your application behind a proxy that strips a path prefix, you should configure the server using the `--root-path` option",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source [2] explicitly mentions configuring with --root-path."
+        },
+        {
+          "claim": "The `root_path` is a mechanism provided by the ASGI specification that allows your application to handle cases where a proxy adds a path prefix to your application",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source [2] confirms this wording and context."
+        },
+        {
+          "claim": "This ensures that your application correctly recognizes its path, for example, when generating the docs UI",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source [5] states sub-application knows to use path prefix for docs UI."
+        },
+        {
+          "claim": "If you are also running behind a TLS Termination Proxy (such as Nginx or Traefik), you should additionally include the `--proxy-headers` option to ensure Uvicorn trusts the headers sent by the proxy",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source [3] explains TLS termination proxy and trust headers."
+        }
+      ]
+    },
+    {
+      "id": "q507",
+      "question": "How do I restrict the size of files that clients upload?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 2728.74,
+      "answer_chars": 725,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "You can restrict the size of uploaded files using the `form_limits` configuration",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms this setting."
+        },
+        {
+          "claim": "These settings can be applied at the app level, on an `APIRouter`, or on a single path operation",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 confirms app, router, or operation."
+        },
+        {
+          "claim": "**`max_part_size`**: Sets the maximum size in bytes for each text field (default is 1 MiB)",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 matches this claim."
+        },
+        {
+          "claim": "**`max_files`**: Sets the maximum number of files allowed in a multipart form (default is 1,000)",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Source 4 matches this claim."
+        },
+        {
+          "claim": "Additionally, you can set a `max_body_size` in bytes when creating your `FastAPI` app, or override it for specific routers or path operations to limit the total size of the entire request body",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source 2 confirms app and router limits."
+        },
+        {
+          "claim": "Note that the request body limit applies to the whole request, including all files, form fields, and encoding bytes",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 confirms this exact scope."
+        }
+      ]
+    },
+    {
+      "id": "q509",
+      "question": "What happens to startup work when several worker processes run behind a load balancer?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 1,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 1806.67,
+      "answer_chars": 320,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 3,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "When running multiple worker processes, each worker operates independently",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source states each worker has its own client."
+        },
+        {
+          "claim": "any startup work defined in a lifespan dependency is executed separately by each worker process",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source says each worker has its own client."
+        },
+        {
+          "claim": "For example, if a lifespan dependency initializes an HTTP client, each worker will have its own distinct client instance",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source states if you run multiple workers, each has its client."
+        }
+      ]
+    },
+    {
+      "id": "q601",
+      "question": "Walk me through adding an endpoint that validates a query string, returns a custom status code and filters the response fields.",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1486.14,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q603",
+      "question": "How do I go from a single main.py to a multi-package application with routers?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.6,
+      "latency_total_ms": 10276.44,
+      "answer_chars": 863,
+      "judge_faithfulness": 0.5,
+      "judge_n_claims": 6,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "1. **Organize your structure**: Create an `app` directory to house your package [2].",
+          "citations": [
+            2
+          ],
+          "supported": false,
+          "why": "Source [2] does not state to create app directory."
+        },
+        {
+          "claim": "2. **Create submodules**: Create a `routers` directory within `app` to contain your submodule files, such as `items.py` and `users.py` [2, 3].",
+          "citations": [
+            2,
+            3
+          ],
+          "supported": false,
+          "why": "Sources do not explicitly say to create routers directory."
+        },
+        {
+          "claim": "3. **Define routers**: In each submodule (e.g., `app/routers/items.py`), create an `APIRouter` object [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source [3] mentions APIRouter created in file."
+        },
+        {
+          "claim": "4. **Import routers**: In your main `app/main.py` file, import these submodules using relative imports [2, 3].",
+          "citations": [
+            2,
+            3
+          ],
+          "supported": true,
+          "why": "Source [2] describes using relative imports."
+        },
+        {
+          "claim": "For example:\n ```python\n from .routers import items, users\n ```",
+          "citations": [],
+          "supported": false,
+          "why": "Missing citations for the code snippet."
+        },
+        {
+          "claim": "This allows you to access the `router` variable defined in each submodule (e.g., `items.router`) [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source [3] confirms accessing items.router variable."
+        }
+      ]
+    },
+    {
+      "id": "q605",
+      "question": "How do I containerise the application and run it locally with Docker?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 2,
+      "citation_precision": 1.0,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 1.0,
+      "latency_total_ms": 23939.57,
+      "answer_chars": 771,
+      "judge_faithfulness": 0.75,
+      "judge_n_claims": 4,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To containerize your FastAPI application, create a `Dockerfile` in your project directory with the following content [2]:\n\n```dockerfile\nFROM python:3.14\nWORKDIR /code\nCOPY ./requirements.txt /code/requirements.txt\nRUN pip install --no-cache-dir --upgrade -r /code/requirements.txt\nCOPY ./app /code/app\nCMD [\"fastapi\", \"run\", \"app/main.py\", \"--port\", \"80\"]\n```",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Dockerfile content matches source 2."
+        },
+        {
+          "claim": "This file uses the official Python base image, sets the working directory to `/code`, installs your requirements, copies your application code, and sets the command to run your FastAPI app [2].",
+          "citations": [
+            2
+          ],
+          "supported": false,
+          "why": "Annotations go beyond source 2 text."
+        },
+        {
+          "claim": "Once your container is built, you can use tools like Docker or Docker Compose to manage it [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source 1 mentions Docker and Docker Compose."
+        },
+        {
+          "claim": "These tools provide options to handle startup and restarts, such as the `--restart` command line option in Docker [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Supported by source 1 text."
+        }
+      ]
+    },
+    {
+      "id": "q607",
+      "question": "How do I add a custom header to every response from one endpoint?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 3,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.0,
+      "citation_recall": 0.8,
+      "latency_total_ms": 2798.92,
+      "answer_chars": 664,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 5,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To add a custom header to a response returned directly from an endpoint, you can pass the headers as an additional parameter when creating the `Response` object",
+          "citations": [
+            4
+          ],
+          "supported": true,
+          "why": "Supported by source 4."
+        },
+        {
+          "claim": "If you need to add a custom header to every response (for all requests), you can create a middleware using the `@app.middleware(\"http\")` decorator",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Supported by source 3."
+        },
+        {
+          "claim": "Within the middleware function, you can modify the `response` generated by the path operation before returning it",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Supported by source 3."
+        },
+        {
+          "claim": "Note that custom proprietary headers can be added using the `X-` prefix",
+          "citations": [
+            3,
+            5
+          ],
+          "supported": true,
+          "why": "Supported by sources 3 and 5."
+        },
+        {
+          "claim": "If you want a browser client to see these custom headers, you must add them to your CORS configurations using the `expose_headers` parameter",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Supported by source 5."
+        }
+      ]
+    },
+    {
+      "id": "q609",
+      "question": "How do I set up a clean virtual environment and install the project for development?",
+      "answerable": true,
+      "abstained": false,
+      "reason": null,
+      "n_citations": 4,
+      "citation_precision": 0.5,
+      "citation_precision_at_least_one_gold": true,
+      "postcheck_passed": true,
+      "unsupported_ratio": 0.167,
+      "citation_recall": 0.833,
+      "latency_total_ms": 1846.05,
+      "answer_chars": 774,
+      "judge_faithfulness": 1.0,
+      "judge_n_claims": 8,
+      "judge_error": null,
+      "judge_claims": [
+        {
+          "claim": "To set up a project for development, it is recommended to use `uv` to manage the project, its dependencies, and its virtual environment [3].",
+          "citations": [
+            3
+          ],
+          "supported": true,
+          "why": "Source [3] recommends using uv."
+        },
+        {
+          "claim": "`uv` creates a virtual environment automatically, so you do not need to create or activate one yourself [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source [1] states uv creates venv automatically."
+        },
+        {
+          "claim": "1. Install `uv` using the official installation guide [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source [1] mentions installing uv via guide."
+        },
+        {
+          "claim": "2. Create your project:\n ```console\n $ uv init awesome-project --bare\n $ cd awesome-project\n ```",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Matches source [1] commands."
+        },
+        {
+          "claim": "3. Add FastAPI to your project:\n ```console\n $ uv add \"fastapi[standard]\"\n ```",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Matches source [1] command."
+        },
+        {
+          "claim": "*Note: Ensure `\"fastapi[standard]\"` is in quotes [2].*",
+          "citations": [
+            2
+          ],
+          "supported": true,
+          "why": "Source [2] notes putting it in quotes."
+        },
+        {
+          "claim": "You can then run commands inside the project environment using `uv run` [1].",
+          "citations": [
+            1
+          ],
+          "supported": true,
+          "why": "Source [1] says run commands with uv run."
+        },
+        {
+          "claim": "If you prefer to use `pip` and `python -m venv` instead, you can read the Virtual Environments guide for those alternative steps [5].",
+          "citations": [
+            5
+          ],
+          "supported": true,
+          "why": "Source [5] points to Virtual Environments guide."
+        }
+      ]
+    },
+    {
+      "id": "q611",
+      "question": "What should I know about type hints before writing my first endpoint?",
+      "answerable": true,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": false,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1228.75,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q701",
+      "question": "How do I configure a Celery worker with Redis as the broker?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1315.43,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q703",
+      "question": "How do I set up blue-green deployment with Argo CD?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 831.73,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q705",
+      "question": "How do I tune the Kafka consumer group rebalance timeout?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1302.58,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    },
+    {
+      "id": "q707",
+      "question": "How do I write a Helm chart for a stateful set?",
+      "answerable": false,
+      "abstained": true,
+      "reason": "LOW_SCORE",
+      "n_citations": 0,
+      "citation_precision": null,
+      "citation_precision_at_least_one_gold": null,
+      "postcheck_passed": false,
+      "unsupported_ratio": null,
+      "citation_recall": null,
+      "latency_total_ms": 1238.52,
+      "answer_chars": 152,
+      "judge_faithfulness": null,
+      "judge_n_claims": 0,
+      "judge_error": null
+    }
+  ]
+}

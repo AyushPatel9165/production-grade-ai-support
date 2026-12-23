@@ -113,7 +113,7 @@ _None._
 | EVAL-02 | P0 | Include answerable and unanswerable questions. | **DONE** | `84 answerable / 26 unanswerable` | - |
 | EVAL-03 | P0 | Record expected source documents for answerable questions. | **DONE** | `gold_doc_ids per question` | - |
 | EVAL-04 | P0 | Measure retrieval quality. | **DONE** | `eval/run.py, EVALUATION §3` | - |
-| EVAL-05 | P0 | Measure answer correctness and faithfulness. | **DONE** | `eval/judge.py, EVALUATION §10/§18` | 0.871 dev / 0.957 test |
+| EVAL-05 | P0 | Measure answer correctness and faithfulness. | **DONE** | `eval/judge.py, EVALUATION §10/§18/§25` | 0.899 dev / 0.904 test, 2nd judge |
 | EVAL-06 | P0 | Measure citation quality. | **DONE** | `citation precision/recall` | - |
 | EVAL-07 | P0 | Measure abstention behavior. | **DONE** | `eval/gate.py + chat eval` | - |
 | EVAL-08 | P0 | Measure tool-call accuracy and safety. | **DONE** | `eval/tool_eval.py, EVALUATION §11` | 16 cases, router vs model |

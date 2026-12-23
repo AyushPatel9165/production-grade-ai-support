@@ -122,7 +122,15 @@ class IdentityReranker:
         return []  # no relevance signal: the gate falls back to retriever scores
 
     def rerank(self, query: str, hits: Sequence[SearchHit], top_n: int) -> RerankResult:
-        return RerankResult(list(hits)[:top_n], self.model_name)
+        # `degraded=True` is the honest flag: a caller that asked for `hybrid_rerank`
+        # and got the identity baseline back was previously told everything was fine.
+        # The ranking is still usable, so this degrades rather than fails.
+        return RerankResult(
+            list(hits)[:top_n],
+            self.model_name,
+            degraded=True,
+            reason="FEATURE_RERANK=false: results are fused, not reranked",
+        )
 
 
 def get_reranker(enabled: bool, model_name: str):

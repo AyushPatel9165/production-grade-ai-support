@@ -926,12 +926,12 @@ change it - so the next session starts from a list instead of from a search.
 
 | open item | why it is open | smallest thing that unblocks it |
 |---|---|---|
-| Model arm on two-intent tool messages (§23) | two runs lost 7/10 and 10/10 cases to the free tier's quota; a partial block is not evidence | one clean `python -m eval.tool_eval --dataset tools_v2_multiintent.jsonl --split dev --model` with `provider_errors: 0` |
-| Second judge model (§19) | four models: two 404 on the OpenAI-compatible endpoint, one hangs, one is 429; the free tier cannot carry a second judge | a paid key or a second provider. Human labels (κ 0.802) are the independence available today |
+| Model arm on two-intent tool messages (§23) | **closed in §25**: clean run, `provider_errors: 0`, 10/10 both arms | a bigger hand-written set before claiming a rate rather than a regression check |
+| Second judge model (§19) | **closed in §25**: `gemini-3.5-flash-lite` judges with 0 errors. Same vendor, so it removes self-agreement, not vendor bias | a different *vendor* (`JUDGE_BASE_URL`) for vendor-level independence |
 | Answer correctness against reference answers (§14) | the dataset has gold *documents*, not gold answers; generating references with the same model would measure self-agreement | ~40 human-written reference answers on the dev split, then extend `chat_eval` with a correctness field |
 | Held-out paraphrase safety set (§22) | §22's cases and rules share an author, so 16/16 is an upper bound | someone who has not read `app/core/sensitive.py` writes 20 more high-risk phrasings |
 | Multi-turn conversational quality (§14) | sessions are tested for ownership and caps, not for answer quality | a 10-conversation set (follow-ups that need the previous turn) plus a hosted run |
-| Gate coverage ceiling (§17, §20) | on both the human set and the 284-question machine set, no rival signal separates; the corroboration rule is safe but costs +200 ms p95 | the next experiment is a *cheaper* relevance signal (smaller cross-encoder, cached scores), not another threshold sweep |
+| Gate coverage ceiling (§17, §20; reranking recovered ~4 points in §25) | on both the human set and the 284-question machine set, no rival signal separates; the corroboration rule is safe but costs +200 ms p95 | the next experiment is a *cheaper* relevance signal (smaller cross-encoder, cached scores), not another threshold sweep |
 | Paraphrase retrieval quality (§17 last row) | the §22 set is a safety set; the gate has no machine-written paraphrase set the way it now has §20 | extend `eval/autogen_dataset.py` with a paraphrase mode and run `gate_v2` on it |
 | Cost at scale (§21) | $0.00053/answer is list price for one request shape; batch is 50% cheaper and implicit caching could cut the input side | a 200-question hosted run with usage totals per request |
 
@@ -940,3 +940,87 @@ paid key" is not a task, "one clean run of this command" is. And nothing here is
 waiting to be made: §20 and §22 already report their results *including* the reason to distrust
 them (machine-written questions, shared authorship), which is the only way a ceiling or an upper
 bound can be useful to whoever reads it next.
+
+## 25. The second judge exists after all - and it exposed two measurement bugs (2026-12-23)
+
+§19 recorded the second judge as blocked: every candidate model either 404'd on the
+OpenAI-compatible endpoint or 429'd. That conclusion was too strong for the evidence, because
+only four model ids were tried. Querying the key's own catalogue
+(`GET /v1beta/models`) lists 54 `generateContent` models, and one of them works:
+
+| judge model | outcome on dev |
+|---|---|
+| `gemini-2.5-flash` | HTTP 404 - *"no longer available to new users"* (the retirement date, not a quota) |
+| `gemini-3.1-flash-lite` | works - but this is the **generator**, so it measures self-agreement |
+| **`gemini-3.5-flash-lite`** | works: **0 judge errors on 29 answers**, different model from the generator |
+
+So the independence §19 said needed a budget line turns out to be one model id away. It is a
+*weaker* form of independence than a different vendor - same family, same vendor, different
+weights - and it is still strictly better than the generator judging itself.
+
+**Two bugs fell out of the same run, both of the same shape: a number that described something
+the service was not doing.**
+
+1. **The gate calibration could not score the shipping configuration.** `collect_signals` called
+   `retriever.retrieve(..., mode="hybrid")` with the mode hardcoded, so no calibration in this
+   repo ever measured `hybrid_rerank` - the mode the PRD calls the production default. Fixed with
+   `--mode`, defaulting to the configured `RETRIEVAL_MODE`.
+2. **`hybrid_rerank` was a no-op under the shipped flags.** `FEATURE_RERANK=false` swaps in
+   `IdentityReranker`, which returned `degraded=False` - so the service claimed the reranking mode,
+   reported itself healthy, and served the fused baseline. Now the identity reranker returns
+   `degraded=True` with `reason="FEATURE_RERANK=false: results are fused, not reranked"`, the
+   retriever logs the mismatch once, and `tests/test_retrieval.py` pins it.
+
+### The tool arm §23 could not finish, finished
+
+§23's two-intent model arm had lost 7/10 and 10/10 cases to the free tier's quota, and §24 asked
+for exactly one clean run. It ran clean:
+
+| arm | cases | tool-choice accuracy | argument id accuracy | schema validity | invented IDs | provider errors |
+|---|---:|---:|---:|---:|---:|---:|
+| router (regex baseline) | 10 | 1.000 | 1.000 | 1.000 | 0 | 0 |
+| `gemini-3.1-flash-lite` | 10 | **1.000** | 1.000 | 1.000 | **0** | **0** |
+
+Artifact: `eval/reports/tools_dev_20261223T1105.{json,md}`. The honest read is unchanged from §11:
+ten hand-written cases catch a regression, they do not establish a rate — a 10/10 and a 9/10 differ
+by one case. What the run does establish is that the earlier zeros were quota, not capability.
+
+**What the fix is worth, measured on dev v0.3** (`gate_calibration_dev.json`, 56 questions):
+
+| gate signal set | answer recall | false abstentions | abstain recall | false answers |
+|---|---:|---:|---:|---:|
+| `hybrid` (fused only) | 0.689 | 14 | 1.000 | 0 |
+| `hybrid_rerank` (cross-encoder on 20 candidates) | **0.711** | **13** | 1.000 | 0 |
+
+**End to end, with a working judge** (`chat_dev_20261223T1059`, `chat_test_20261223T1104`):
+
+| metric | dev strict (no rerank, judge broken) | dev rerank + judge | test rerank + judge |
+|---|---:|---:|---:|
+| Answered rate on answerable | 0.600 | **0.644** | **0.487** |
+| Abstain rate on unanswerable | 1.000 | 1.000 | 1.000 |
+| False answers | 0 | **0** | **0** |
+| Faithfulness (LLM judge) | not measured (26/26 judge 404s) | **0.8991** | **0.9039** |
+| Judge error rate | 1.000 | **0.000** | **0.000** |
+| Citation precision | 0.7756 | **0.796** | **0.886** |
+| Answers with a gold citation | 0.926 | **1.000** | **1.000** |
+| Post-check pass rate | 1.000 | 1.000 | 1.000 |
+| Latency p50 / p95 | 1052 / 3278 ms | 1945 / 12897 ms | 1672 / 23779 ms |
+
+Three honest readings:
+
+- **The faithfulness target is met on the held-out split (0.9039 ≥ 0.90) and missed on dev by
+  0.0009.** That is a coin flip, not a pass: the number to quote is "dev 0.899, test 0.904", not
+  "≥ 0.90".
+- **Coverage is still the project's weakest number** (0.644 dev / 0.487 test) and reranking only
+  bought ~4 points of it. §17's conclusion stands: the ceiling is the evidence, not the threshold.
+- **§10's 0.871 is not comparable to these numbers.** That run judged with the generator itself and
+  had no reranking; this one judges with a second model *and* reranks. `chat_eval` has no `--rescore`
+  path that replays stored answers through a second judge, so the clean A/B - same answers, two
+  judges - is still a line of code away. Until it exists, "self-preference bias" is removed by
+  construction rather than quantified.
+
+- **The p95 numbers in this table are not a latency measurement.** The free-tier host stalled for
+  33-45 s on single requests (max 44.7 s), which swamps the ~0.86 s/query the reranker costs at the
+  calibration level (56 questions: 24 s fused vs 72 s reranked on 8 CPU cores). Comparing p95
+  across these two columns would be reading the provider's queue, not the pipeline.
+

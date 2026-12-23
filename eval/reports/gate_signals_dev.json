@@ -25,10 +25,10 @@
       "id": "q003",
       "question": "How can I hide the password field from the response body?",
       "answerable": true,
-      "top1": -3.661,
-      "top2": -4.799,
-      "margin": 1.138,
-      "coverage": 0.4,
+      "top1": -0.725,
+      "top2": -3.29,
+      "margin": 2.565,
+      "coverage": 0.6,
       "hits": 5
     },
     {
@@ -38,17 +38,17 @@
       "top1": 5.019,
       "top2": 3.92,
       "margin": 1.099,
-      "coverage": 0.625,
+      "coverage": 0.75,
       "hits": 5
     },
     {
       "id": "q005",
       "question": "How do I require a query parameter to be at least 3 characters long?",
       "answerable": true,
-      "top1": 1.392,
-      "top2": 0.637,
-      "margin": 0.755,
-      "coverage": 0.6667,
+      "top1": 3.068,
+      "top2": 1.392,
+      "margin": 1.676,
+      "coverage": 0.5,
       "hits": 5
     },
     {
@@ -68,7 +68,7 @@
       "top1": -4.466,
       "top2": -4.981,
       "margin": 0.515,
-      "coverage": 0.5,
+      "coverage": 0.7,
       "hits": 5
     },
     {
@@ -118,26 +118,26 @@
       "top1": 4.068,
       "top2": 3.935,
       "margin": 0.133,
-      "coverage": 0.6667,
+      "coverage": 0.5,
       "hits": 5
     },
     {
       "id": "q013",
       "question": "How do I run code once at application startup and clean up at shutdown?",
       "answerable": true,
-      "top1": -3.974,
-      "top2": -4.519,
-      "margin": 0.545,
-      "coverage": 0.5714,
+      "top1": 6.494,
+      "top2": 1.879,
+      "margin": 4.615,
+      "coverage": 0.8571,
       "hits": 5
     },
     {
       "id": "q014",
       "question": "How do I containerize the application with Docker?",
       "answerable": true,
-      "top1": 4.383,
-      "top2": 4.203,
-      "margin": 0.18,
+      "top1": 4.927,
+      "top2": 4.529,
+      "margin": 0.399,
       "coverage": 0.6667,
       "hits": 5
     },
@@ -156,9 +156,9 @@
       "question": "How do I stream a large amount of data to the client incrementally?",
       "answerable": true,
       "top1": 1.569,
-      "top2": -1.471,
-      "margin": 3.04,
-      "coverage": 0.6667,
+      "top2": -0.226,
+      "margin": 1.795,
+      "coverage": 0.5,
       "hits": 5
     },
     {
@@ -166,9 +166,9 @@
       "question": "How do I add a custom header to my response?",
       "answerable": true,
       "top1": 6.358,
-      "top2": 4.938,
-      "margin": 1.42,
-      "coverage": 0.75,
+      "top2": 5.3,
+      "margin": 1.058,
+      "coverage": 1.0,
       "hits": 5
     },
     {
@@ -186,8 +186,8 @@
       "question": "How do I split my routes across multiple files using APIRouter?",
       "answerable": true,
       "top1": 1.234,
-      "top2": -0.333,
-      "margin": 1.567,
+      "top2": 0.853,
+      "margin": 0.381,
       "coverage": 0.4286,
       "hits": 5
     },
@@ -208,17 +208,17 @@
       "top1": -5.845,
       "top2": -6.613,
       "margin": 0.768,
-      "coverage": 0.5,
+      "coverage": 0.25,
       "hits": 5
     },
     {
       "id": "q202",
       "question": "How much does the hosted cloud offering cost per million requests?",
       "answerable": false,
-      "top1": -10.762,
-      "top2": -11.302,
-      "margin": 0.54,
-      "coverage": 0.25,
+      "top1": -10.716,
+      "top2": -10.762,
+      "margin": 0.046,
+      "coverage": 0.375,
       "hits": 5
     },
     {
@@ -235,19 +235,19 @@
       "id": "q302",
       "question": "How do I migrate my Postgres database from version 14 to 16?",
       "answerable": false,
-      "top1": -8.209,
-      "top2": -8.357,
-      "margin": 0.148,
-      "coverage": 0.5,
+      "top1": -5.34,
+      "top2": -8.037,
+      "margin": 2.697,
+      "coverage": 0.75,
       "hits": 5
     },
     {
       "id": "q303",
       "question": "What is the maximum object size I can upload to the storage bucket?",
       "answerable": false,
-      "top1": -1.533,
-      "top2": -5.099,
-      "margin": 3.566,
+      "top1": -0.291,
+      "top2": -1.533,
+      "margin": 1.242,
       "coverage": 0.6667,
       "hits": 5
     },
@@ -255,9 +255,9 @@
       "id": "q304",
       "question": "How do I configure SSO with Okta SAML?",
       "answerable": false,
-      "top1": -6.832,
-      "top2": -8.276,
-      "margin": 1.444,
+      "top1": -5.583,
+      "top2": -5.816,
+      "margin": 0.233,
       "coverage": 0.25,
       "hits": 5
     },
@@ -266,8 +266,8 @@
       "question": "How do I cancel a subscription and get a prorated refund?",
       "answerable": false,
       "top1": -7.15,
-      "top2": -11.228,
-      "margin": 4.077,
+      "top2": -10.965,
+      "margin": 3.815,
       "coverage": 0.0,
       "hits": 5
     },
@@ -285,9 +285,9 @@
       "id": "q403",
       "question": "Which decorator lets me run a function after a response has already gone back to the client?",
       "answerable": true,
-      "top1": 1.67,
-      "top2": -3.767,
-      "margin": 5.437,
+      "top1": 1.699,
+      "top2": 1.67,
+      "margin": 0.029,
       "coverage": 0.6,
       "hits": 5
     },
@@ -298,7 +298,7 @@
       "top1": -5.627,
       "top2": -5.729,
       "margin": 0.101,
-      "coverage": 0.625,
+      "coverage": 0.5,
       "hits": 5
     },
     {
@@ -308,7 +308,7 @@
       "top1": -3.44,
       "top2": -4.863,
       "margin": 1.423,
-      "coverage": 0.4,
+      "coverage": 0.5,
       "hits": 5
     },
     {
@@ -328,7 +328,7 @@
       "top1": -4.505,
       "top2": -4.908,
       "margin": 0.403,
-      "coverage": 0.7778,
+      "coverage": 0.4444,
       "hits": 5
     },
     {
@@ -346,9 +346,9 @@
       "question": "How do I serve a logo and a stylesheet from my application?",
       "answerable": true,
       "top1": -2.583,
-      "top2": -6.914,
-      "margin": 4.331,
-      "coverage": 0.25,
+      "top2": -6.672,
+      "margin": 4.089,
+      "coverage": 0.5,
       "hits": 5
     },
     {
@@ -356,9 +356,9 @@
       "question": "How do I make a custom exception return a 400 response with a helpful message?",
       "answerable": true,
       "top1": 1.708,
-      "top2": -0.275,
-      "margin": 1.983,
-      "coverage": 0.75,
+      "top2": 0.316,
+      "margin": 1.392,
+      "coverage": 0.625,
       "hits": 5
     },
     {
@@ -378,7 +378,7 @@
       "top1": 4.299,
       "top2": 3.582,
       "margin": 0.716,
-      "coverage": 0.8333,
+      "coverage": 0.6667,
       "hits": 5
     },
     {
@@ -386,9 +386,9 @@
       "question": "How do I add distributed tracing to see where requests spend time?",
       "answerable": true,
       "top1": 0.073,
-      "top2": -2.036,
-      "margin": 2.109,
-      "coverage": 0.7143,
+      "top2": -1.408,
+      "margin": 1.481,
+      "coverage": 0.5714,
       "hits": 5
     },
     {
@@ -398,17 +398,17 @@
       "top1": -1.942,
       "top2": -2.416,
       "margin": 0.474,
-      "coverage": 0.4286,
+      "coverage": 0.5714,
       "hits": 5
     },
     {
       "id": "q427",
       "question": "How do I validate that a list item inside a JSON body is itself an object?",
       "answerable": true,
-      "top1": 2.087,
-      "top2": 1.312,
-      "margin": 0.776,
-      "coverage": 0.75,
+      "top1": 4.214,
+      "top2": 3.216,
+      "margin": 0.998,
+      "coverage": 0.625,
       "hits": 5
     },
     {
@@ -416,8 +416,8 @@
       "question": "How do I render an HTML page from templates and also serve its CSS file?",
       "answerable": true,
       "top1": 5.089,
-      "top2": -1.268,
-      "margin": 6.357,
+      "top2": -1.145,
+      "margin": 6.234,
       "coverage": 0.75,
       "hits": 5
     },
@@ -438,7 +438,7 @@
       "top1": 2.579,
       "top2": 1.94,
       "margin": 0.64,
-      "coverage": 0.5,
+      "coverage": 0.75,
       "hits": 5
     },
     {
@@ -456,18 +456,18 @@
       "question": "What happens to startup work when several worker processes run behind a load balancer?",
       "answerable": true,
       "top1": 1.29,
-      "top2": -2.188,
-      "margin": 3.478,
-      "coverage": 0.6,
+      "top2": -1.949,
+      "margin": 3.239,
+      "coverage": 0.8,
       "hits": 5
     },
     {
       "id": "q601",
       "question": "Walk me through adding an endpoint that validates a query string, returns a custom status code and filters the response fields.",
       "answerable": true,
-      "top1": -1.809,
-      "top2": -5.208,
-      "margin": 3.399,
+      "top1": -0.813,
+      "top2": -1.809,
+      "margin": 0.996,
       "coverage": 0.2857,
       "hits": 5
     },
@@ -478,17 +478,17 @@
       "top1": 3.415,
       "top2": 3.076,
       "margin": 0.34,
-      "coverage": 0.6,
+      "coverage": 0.8,
       "hits": 5
     },
     {
       "id": "q605",
       "question": "How do I containerise the application and run it locally with Docker?",
       "answerable": true,
-      "top1": 3.681,
-      "top2": -1.956,
-      "margin": 5.637,
-      "coverage": 0.6,
+      "top1": 4.703,
+      "top2": 3.681,
+      "margin": 1.022,
+      "coverage": 0.8,
       "hits": 5
     },
     {
@@ -496,8 +496,8 @@
       "question": "How do I add a custom header to every response from one endpoint?",
       "answerable": true,
       "top1": 3.418,
-      "top2": 0.219,
-      "margin": 3.199,
+      "top2": 2.008,
+      "margin": 1.41,
       "coverage": 0.5714,
       "hits": 5
     },
@@ -516,9 +516,9 @@
       "question": "What should I know about type hints before writing my first endpoint?",
       "answerable": true,
       "top1": -0.906,
-      "top2": -3.137,
-      "margin": 2.231,
-      "coverage": 0.5556,
+      "top2": -2.23,
+      "margin": 1.323,
+      "coverage": 0.4444,
       "hits": 5
     },
     {
@@ -535,10 +535,10 @@
       "id": "q703",
       "question": "How do I set up blue-green deployment with Argo CD?",
       "answerable": false,
-      "top1": -9.953,
-      "top2": -10.194,
-      "margin": 0.241,
-      "coverage": 0.25,
+      "top1": -8.943,
+      "top2": -9.696,
+      "margin": 0.753,
+      "coverage": 0.5,
       "hits": 5
     },
     {
@@ -546,9 +546,9 @@
       "question": "How do I tune the Kafka consumer group rebalance timeout?",
       "answerable": false,
       "top1": -11.281,
-      "top2": -11.315,
-      "margin": 0.034,
-      "coverage": 0.1667,
+      "top2": -11.299,
+      "margin": 0.018,
+      "coverage": 0.0,
       "hits": 5
     },
     {

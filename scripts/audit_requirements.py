@@ -176,7 +176,7 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "EVAL-02": (DONE, "84 answerable / 26 unanswerable", ""),
     "EVAL-03": (DONE, "gold_doc_ids per question", ""),
     "EVAL-04": (DONE, "eval/run.py, EVALUATION §3", ""),
-    "EVAL-05": (DONE, "eval/judge.py, EVALUATION §10/§18", "0.871 dev / 0.957 test"),
+    "EVAL-05": (DONE, "eval/judge.py, EVALUATION §10/§18/§25", "0.899 dev / 0.904 test, 2nd judge"),
     "EVAL-06": (DONE, "citation precision/recall", ""),
     "EVAL-07": (DONE, "eval/gate.py + chat eval", ""),
     "EVAL-08": (DONE, "eval/tool_eval.py, EVALUATION §11", "16 cases, router vs model"),
