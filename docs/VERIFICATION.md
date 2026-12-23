@@ -130,7 +130,7 @@ index, because a harness that only passes with the extractive stub is not eviden
 | check | result |
 |---|---|
 | `POST /v1/chat` "How do I add CORS middleware?" | answered, **2 citations** (`tutorial/cors.md`), postcheck `passed` with `unsupported_ratio 0.0`, gate high (top1 7.9059) |
-| token accounting | `tokens_in 1357 / tokens_out 126`, `cost_priced: false` (the model has no price entry - *not* "free") |
+| token accounting | `tokens_in 1357 / tokens_out 126`, `cost_priced: false` at the time — the model had no price entry then, so no cost was claimed (priced since: `$0.00053` per answered question, EVALUATION §21) |
 | the answer itself | a numbered list with `[4]` markers — the shape that used to be retracted before §18, now delivered |
 | unanswerable question | `abstained: true`, `LOW_SCORE`, 0 citations, gate top1 −11.36 |
 | `POST /v1/chat/stream` | `meta` → `citations` → `delta` … over SSE, first event at **530 ms** |
@@ -152,3 +152,37 @@ answered rate on both splits without buying a false answer, so nothing was enabl
 prerequisite (a dev set of ≥300 questions) is written down. Suite after both: **466 passed,
 2 skipped**; ruff and mypy clean; `scripts/audit_requirements.py --check` consistent at 160
 requirements / 100.0%.
+
+## Closing pass, 2026-12-22/23 — the four measurements §14 was waiting for
+
+Four gaps from the "not measured yet" table were closed with measurements rather than arguments,
+and the changes are pushed in four commits. Every number below has an artifact under
+`eval/reports/`; nothing here is a projection.
+
+| gap (§14) | measurement | commit |
+|---|---|---|
+| Dev set too small to arbitrate a gate change (§17) | **§20**: 284 machine-written questions over 53 documents; the corroboration rule gains on all four measurements, priced at +200 ms p95 | `7499bcd` |
+| Cost per query `unpriced` | **§21**: `gemini-3.1-flash-lite` at Google's list rate → **$0.00053** per answered question, pinned by a test | `5da32fd` |
+| High-risk phrasing, paraphrased | **§22**: **1/16 → 16/16** escalation recall, **1/5 → 5/5** documentation controls, measured by the same harness against the previous ruleset | `5da32fd` |
+| Multi-intent tool messages | **§23**: fallback router **0.400 → 1.000**, argument IDs 0.800 → 1.000, invented identifiers **1 → 0** | `6025da2` |
+| Nothing gates the new numbers | floors **11 → 17**, nightly runs both deterministic evals | `d541e9d` |
+
+Verification of that pass on the tree it was committed to:
+
+| gate | result |
+|---|---|
+| `pytest` | **487 passed, 2 skipped** |
+| `ruff check` / `ruff format --check` / `mypy app` | clean / 225 files formatted / no issues in 44 source files |
+| `scripts/audit_requirements.py --check` | 160 requirements, 121/121 P0, **100.0% weighted** |
+| `scripts/check_eval_floors.py` | **all 17 gated metrics at or above floor** |
+| `ci` run **51264692367** (`d541e9d`) | **success** |
+| `eval-nightly` run **51264692301** (`d541e9d`) | **success** — includes the new safety-policy and two-intent steps |
+
+Held-out numbers were not touched by any of this: the dev split fitted nothing new, §20 measured a
+rival rule and left it off, and §22/§23 changed rule *coverage* and call *ordering* rather than a
+threshold. The two measurements that remain open are blocked on things this environment does not
+have, and both are recorded with the exact command that unblocks them:
+`python -m eval.tool_eval --dataset tools_v2_multiintent.jsonl --split dev --model` with
+`provider_errors: 0` (two attempts lost 7/10 and 10/10 cases to the free tier's daily quota — a
+single probe during this pass returned **HTTP 429 quota exhausted**), and a second judge model
+(four candidates: 404, 404, hang, 429).
