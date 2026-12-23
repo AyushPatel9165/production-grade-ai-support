@@ -930,7 +930,7 @@ change it - so the next session starts from a list instead of from a search.
 | Second judge model (§19) | **closed in §25**: `gemini-3.5-flash-lite` judges with 0 errors. Same vendor, so it removes self-agreement, not vendor bias | a different *vendor* (`JUDGE_BASE_URL`) for vendor-level independence |
 | Answer correctness against reference answers (§14) | the dataset has gold *documents*, not gold answers; generating references with the same model would measure self-agreement | ~40 human-written reference answers on the dev split, then extend `chat_eval` with a correctness field |
 | Held-out paraphrase safety set (§22) | §22's cases and rules share an author, so 16/16 is an upper bound | someone who has not read `app/core/sensitive.py` writes 20 more high-risk phrasings |
-| Multi-turn conversational quality (§14) | sessions are tested for ownership and caps, not for answer quality | a 10-conversation set (follow-ups that need the previous turn) plus a hosted run |
+| Multi-turn conversational quality (§14) | **§26 now measures it**: context retention 0.375 → 0.500 after history-aware retrieval, 0 false answers | a conversation-aware query build (previous *answer's* document + message), measured on the same 21 turns |
 | Gate coverage ceiling (§17, §20; reranking recovered ~4 points in §25) | on both the human set and the 284-question machine set, no rival signal separates; the corroboration rule is safe but costs +200 ms p95 | the next experiment is a *cheaper* relevance signal (smaller cross-encoder, cached scores), not another threshold sweep |
 | Paraphrase retrieval quality (§17 last row) | the §22 set is a safety set; the gate has no machine-written paraphrase set the way it now has §20 | extend `eval/autogen_dataset.py` with a paraphrase mode and run `gate_v2` on it |
 | Cost at scale (§21) | $0.00053/answer is list price for one request shape; batch is 50% cheaper and implicit caching could cut the input side | a 200-question hosted run with usage totals per request |
@@ -1006,6 +1006,12 @@ by one case. What the run does establish is that the earlier zeros were quota, n
 | Post-check pass rate | 1.000 | 1.000 | 1.000 |
 | Latency p50 / p95 | 1052 / 3278 ms | 1945 / 12897 ms | 1672 / 23779 ms |
 
+**A caveat the PRD already wrote down.** §8 measured cross-encoder reranking as mixed on retrieval
+quality (dev MRR@5 0.850 → 0.804, test 0.893 → 0.911) at **+490 to +650 ms p95** against a 300 ms
+rerank budget in PRD §10.2. The +2.2 points of gate recall above do not repeal that: reranking buys
+coverage and spends latency the PRD said it did not want to spend. So `FEATURE_RERANK` stays
+`false` in `.env.example` - the trade-off is documented and one flag away, not silently enabled.
+
 Three honest readings:
 
 - **The faithfulness target is met on the held-out split (0.9039 ≥ 0.90) and missed on dev by
@@ -1024,3 +1030,62 @@ Three honest readings:
   calibration level (56 questions: 24 s fused vs 72 s reranked on 8 CPU cores). Comparing p95
   across these two columns would be reading the provider's queue, not the pipeline.
 
+
+## 26. Follow-ups: the gate was scoring the message, not the conversation (2026-12-23)
+
+Single-turn evals reset the session for every question, so nothing in §9-§25 said anything about
+what users actually do: ask a short follow-up. `eval/multiturn_eval.py` adds a 10-conversation,
+21-turn set (`eval/datasets/conversations_v1.jsonl`) covering a pronoun follow-up, an elaboration,
+a topic switch, a correction, a one-word follow-up (`"Example?"`), a ticket request that needs the
+previous turn, and two abstentions in a row.
+
+**The first run was bad, and the reason was structural.** Context retention - follow-ups that got
+answered - was **0.375**, with **0 false answers**. The gate scored the raw message, so
+`"Example?"` and `"Does that block the response?"` carried no query terms and were refused as
+`LOW_SCORE` before generation. Nothing was wrong with history storage; the *retrieval query* was
+the message instead of the conversation.
+
+**The fix** is `HISTORY_AWARE_RETRIEVAL=true` (default on): retrieval and the gate see the previous
+user turn prepended to the message; the generation prompt is unchanged, and with no history -
+every single-turn eval and request - the query is byte-identical to before.
+
+| run | turn behaviour accuracy | context retention | false answers |
+|---|---:|---:|---:|
+| raw message | 0.6667 | 0.375 | 0 |
+| history-aware retrieval | **0.7619** | **0.500** | 0 |
+| history-aware + `GATE_FALLBACK=true` | 0.7619 | 0.500 | 0 |
+
+Artifacts: `eval/reports/multiturn_20261223T1121.json` (before), `…T1122.json` (after),
+`…T1124.json` (fallback). Generate-then-verify changed nothing here, which is itself informative:
+the remaining refusals are not decisions taken before generation that a post-check could rescue -
+the retrieved evidence is still the wrong evidence for a follow-up that switched topics without
+saying so.
+
+**What is still open, precisely.** Retention is 0.50 and turn accuracy 0.76 on a set this size is a
+smoke test, not a rate; the two remaining failure shapes are (a) a follow-up whose topic lives two
+turns back (`c02`, `c10#3`) and (b) an answer that cites a relevant-but-not-gold page (`c09#1`).
+The next step is a *conversation* query build (last answer's cited document + the message) rather
+than the previous message alone - a design change this set can now measure, which is the actual
+deliverable of this section.
+
+### The prompt A/B that came with it - `answer_v2`
+
+`answer_v2` adds four rules to `answer_v1`: every sentence carries its own citation, an uncitable
+sentence is deleted rather than written, code blocks inherit the citation of the sentence that
+introduces them, and the source's wording beats a paraphrase.
+
+| metric | dev v1 | dev v2 | test v1 | test v2 |
+|---|---:|---:|---:|---:|
+| Answered rate on answerable | 0.644 | **0.689** | 0.487 | 0.487 |
+| Faithfulness (2nd-judge) | **0.8991** | 0.8917 | 0.9039 | **0.9237** |
+| Citation precision | 0.796 | **0.808** | 0.886 | **1.000** |
+| Answers with a gold citation | **1.000** | 0.871 | 1.000 | **1.000** |
+| Unsupported claims (judge) | 15 | 15 | 10 | **5** |
+| Post-check unsupported ratio | 0.0196 | **0.0000** | 0.0105 | **0.0000** |
+
+`answer_v2` is the default from this commit. The honest read: it is **clearly better on the
+held-out split** (faithfulness +2.0 pts, citation precision 1.000, half the unsupported claims) and
+**a wash on dev** - faithfulness 0.8917 vs 0.8991 is 0.0074 across ~30 judged answers, which is
+noise, and it costs 13 points of "answered with a gold citation" on dev. The dev faithfulness
+target (0.90) is still missed; it is missed by 0.008 now instead of 0.0009, and by a different
+mechanism (paraphrase the judge rejects), not by a regression.

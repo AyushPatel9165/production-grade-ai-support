@@ -2,7 +2,7 @@
 PY ?= python3
 PIP ?= $(PY) -m pip
 
-.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-gate-v2 eval-postcheck-audit eval-autogen eval-chat eval-chat-judge eval-chat-judge-test eval-tools eval-safety eval-safety-policy eval-tools-model check smoke-e2e clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
+.PHONY: help install up down fetch ingest stats serve chat keys test lint fmt type eval eval-test eval-gate eval-gate-v2 eval-postcheck-audit eval-autogen eval-chat eval-chat-judge eval-chat-judge-test eval-multiturn eval-tools eval-safety eval-safety-policy eval-tools-model check smoke-e2e clean docker-build docker-up docker-ingest docker-logs docker-down docker-clean docker-smoke
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
@@ -76,6 +76,9 @@ eval-chat-judge:  ## same, with a real model and an LLM judge (needs OPENAI_API_
 
 eval-chat-judge-test:  ## held-out verification of the judged run - run once, look once
 	$(PY) -m eval.chat_eval --split test --judge
+
+eval-multiturn:  ## multi-turn follow-ups: context retention and turn behaviour (EVALUATION 26)
+	$(PY) -m eval.multiturn_eval --conversations eval/datasets/conversations_v1.jsonl
 
 eval-tools:  ## tool-choice accuracy: deterministic router only (no key needed)
 	$(PY) -m eval.tool_eval --split dev

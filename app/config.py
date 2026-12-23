@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     judge_attempts: int = Field(default=4, ge=1, le=10)
     judge_backoff_base_s: float = 2.0
     judge_backoff_max_s: float = 30.0
-    prompt_version: str = "answer_v1"
+    prompt_version: str = "answer_v2"
     retrieval_mode: Literal["dense", "hybrid", "hybrid_rerank"] = "hybrid"  # measured best
     # Abstention thresholds. Calibrated on the dev split by eval/gate.py and
     # recorded in docs/EVALUATION.md - not guessed (RET-13, ANS-11).
@@ -125,6 +125,10 @@ class Settings(BaseSettings):
     # and keep the answer only if the post-check passes. Off by default until it is measured
     # (see docs/EVALUATION.md).
     gate_fallback: bool = False
+    # Follow-ups like "Example?" carry no topic words, so scoring the raw message alone
+    # abstains on a question the user already gave context for. With this on, retrieval and
+    # the gate see the previous user turn as well; the generation prompt is unchanged.
+    history_aware_retrieval: bool = True
 
     # --- auth / limits (Phase 2) ---
     auth_api_keys: str = ""

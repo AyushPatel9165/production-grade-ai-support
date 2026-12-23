@@ -21,7 +21,10 @@ def test_grounded_answer_carries_resolvable_citations(chat) -> None:
         if marker.startswith("[") and marker.endswith("]") and marker[1:-1].isdigit():
             assert int(marker[1:-1]) in valid
     assert response.postcheck["passed"] is True
-    assert response.prompt_version == "answer_v1"
+    # The property is "the response reports the prompt that was actually used", not
+    # "the prompt is v1": hard-coding the version made a documented A/B look like a
+    # regression the day the default moved to answer_v2 (EVALUATION 26).
+    assert response.prompt_version == chat.prompt_version
 
 
 def test_unanswerable_question_abstains_with_reason(chat) -> None:

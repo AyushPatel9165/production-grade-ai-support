@@ -170,6 +170,17 @@ that ships), and `hybrid_rerank` with `FEATURE_RERANK=false` served the fused ba
 reporting `degraded=False`. Both are the same class of bug — a number describing something the
 service was not doing. Details and the honest reads: [EVALUATION §25](EVALUATION.md).
 
+## Follow-ups, prompt A/B and the trade-offs that stayed trade-offs (2026-12-23)
+
+| check | command | result |
+|---|---|---|
+| multi-turn set, before the fix | `python -m eval.multiturn_eval` | turn accuracy 0.667, **context retention 0.375**, 0 false answers → `multiturn_20261223T1121.json` |
+| multi-turn set, history-aware retrieval | same | turn accuracy **0.762**, retention **0.500**, 0 false answers → `multiturn_20261223T1122.json` |
+| prompt A/B on dev | `PROMPT_VERSION=answer_v2 … --split dev --judge` | answered 0.644 → **0.689**, citation precision 0.796 → **0.808**, faithfulness 0.899 → 0.892 → `chat_dev_20261223T1116.json` |
+| prompt A/B on held-out | same with `--split test` | faithfulness 0.904 → **0.924**, citation precision 0.886 → **1.000**, unsupported claims 10 → **5** → `chat_test_20261223T1119.json` |
+| rerank trade-off kept out of the default | `.env.example` | `FEATURE_RERANK=false` retained: +2.2 pts gate recall is real, the +490-650 ms p95 against PRD §10.2's 300 ms budget is also real |
+| full suite | `pytest -q` | **501 passed, 0 failed** |
+
 ## Closing pass, 2026-12-22/23 — the four measurements §14 was waiting for
 
 Four gaps from the "not measured yet" table were closed with measurements rather than arguments,

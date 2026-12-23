@@ -178,6 +178,26 @@ class ChatService:
         return response
 
     # --------------------------------------------------------------- streaming
+    def _retrieval_query(self, message: str, session_id: str | None) -> str:
+        """The text retrieval and the gate score: the message, plus the turn before it.
+
+        Measured on `eval/datasets/conversations_v1.jsonl`: scoring the raw follow-up
+        ("Example?", "Does that block the response?") abstained on 62.5% of answerable
+        follow-ups, because a pronoun carries none of the query terms. Carrying the
+        previous user turn into the *retrieval* query - never into the prompt - is the
+        smallest fix that keeps single-turn behaviour identical.
+        """
+        if not bool(getattr(self.settings, "history_aware_retrieval", False)) or not session_id:
+            return message
+        previous = [
+            turn["content"]
+            for turn in self.sessions.history(session_id)
+            if turn.get("role") == "user"
+        ]
+        if not previous:
+            return message
+        return f"{previous[-1]} {message}"
+
     def handle_stream(
         self,
         principal: str,
@@ -255,13 +275,14 @@ class ChatService:
             yield self._done_event(sensitive, started, retracted=False)
             return
 
+        query = self._retrieval_query(message, session_id)
         retrieval = self.retriever.retrieve(
-            message, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
+            query, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
         )
         response.latency_ms["retrieval"] = retrieval.timings_ms.get("total", 0.0)
         response.degraded = retrieval.degraded
         response.degraded_reason = retrieval.degraded_reason
-        decision = self.gate.decide(message, retrieval.hits)
+        decision = self.gate.decide(query, retrieval.hits)
         # Same telemetry on both transports: a streamed answer that hides the gate
         # verdict is unauditable, and the two paths drifting is exactly how a
         # fitted-but-not-enforced threshold survived a release.
@@ -637,8 +658,9 @@ class ChatService:
             return sensitive
 
         # 1. retrieval
+        query = self._retrieval_query(message, session_id)
         retrieval = self.retriever.retrieve(
-            message, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
+            query, mode=str(self.settings.retrieval_mode), top_k=int(self.settings.gate_context_k)
         )
         response.latency_ms["retrieval"] = retrieval.timings_ms.get("total", 0.0)
         response.degraded = retrieval.degraded
@@ -657,7 +679,7 @@ class ChatService:
 
         # 2. grounding gate (abstain before spending a token)
         with span("gate") as gate_fields:
-            decision = self.gate.decide(message, retrieval.hits)
+            decision = self.gate.decide(query, retrieval.hits)
             gate_fields["should_answer"] = decision.should_answer
             gate_fields["reason"] = str(decision.reason or "")
             gate_fields["top1_relevance"] = round(decision.top1_relevance, 4)
