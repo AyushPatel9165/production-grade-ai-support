@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -93,8 +94,10 @@ def check_gold(path: Path, doc_ids: set[str]) -> tuple[int, int, list[str]]:
             )
         if any(marker in answer for marker in PLACEHOLDER_MARKERS):
             problems.append(f"{rid}: reference_answer still contains a placeholder")
-        for doc in [d.strip() for d in (row.get("gold_doc_ids") or "").split(";") if d.strip()]:
-            if doc_ids and doc not in doc_ids and not doc.endswith(".md"):
+        for doc in [
+            d.strip() for d in re.split(r"[|;]", row.get("gold_doc_ids") or "") if d.strip()
+        ]:
+            if doc_ids and doc not in doc_ids:
                 problems.append(f"{rid}: unknown doc id {doc!r}")
         if not (row.get("annotator") or "").strip():
             problems.append(f"{rid}: annotator is empty - an unattributed label is not evidence")
