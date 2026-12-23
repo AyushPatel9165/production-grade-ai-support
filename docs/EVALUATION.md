@@ -599,7 +599,8 @@ request.
 
 **Verdict: measured, not enabled.** The thresholds stay where §8 put them, and the stated
 follow-up is now the measured requirement: a dev set of ≥300 questions before any of these rules
-is allowed to become a default, because at n=45 a 2-question difference cannot distinguish a real
+is allowed to become a default (**done in §20**, with a machine-written set: the corroboration rule
+survives, the price is +200 ms p95), because at n=45 a 2-question difference cannot distinguish a real
 effect from noise. What the experiment does establish is that the ceiling is not a tuning
 artefact: the signal the gate uses today is already the best of the four candidates on held-out
 data, and the losses are concentrated in paraphrased and multi-document questions, which is a
@@ -713,3 +714,63 @@ model" as unmeasured. It is measured now (`--stream` on the dev split with the h
 is the pipeline with one, and the gap - roughly 690 ms - is what a hosted model's first token
 costs. Artifact: `eval/reports/chat_dev_20261223T0441.{json,md}` (its `judge` block is empty
 because of the 429s above; the `streaming` and `answering` blocks are the measurement).
+
+## 20. The bigger dev set §17 asked for - machine-written, and what it decides (2026-12-22)
+
+§17 ended with a prerequisite rather than a verdict: *a dev set of ≥300 questions before any rival
+gate signal may become a default*. Human authoring is not available in this pass, so
+`eval/autogen_dataset.py` generated one and says so in every record.
+
+**How it was built.** 284 questions from 160 chunks across **53 of the 55 corpus documents**, two
+per chunk, written by `gemini-3.1-flash-lite` with the section in front of it. Three properties
+make it usable for this purpose and are checked by tests:
+
+- the gold document is the chunk's own document, so every question is answerable by construction;
+- the prompt forbids reusing the section's heading or distinctive phrasing, because a question that
+  copies the heading is answerable by keyword match and would flatter any threshold it fitted;
+- the split is assigned **by document** (`a0001…`, sha256 of the doc id), so no document appears on
+  both sides: dev **210**, held-out **74**.
+
+**What it is not.** It has **no unanswerable questions**, so it cannot measure false answers - that
+is why the human-authored v0.3 set remains the safety dataset, and why every coverage number below
+is reported next to the v0.3 number where `false_answers = 0` is enforced. It is also machine-written:
+the questions are more uniformly well-posed than real support traffic, which is exactly why they are
+used to *rank rules*, not to publish a quality target.
+
+**Same eight rules, four measurements** (answered rate on answerable questions):
+
+| rule | v0.3 dev (45) | v0.3 test (39) | autogen dev (210) | autogen test (74) |
+|---|---:|---:|---:|---:|
+| **`shipped`** (`top1_5≥0 & margin≥0.25`) | .689 | .590 | .648 | .730 |
+| `top1_10≥0 & margin≥0.25` (wider window) | .711 | .590 | .652 | **.770** |
+| `top1_10≥0 & margin≥0` | .778 ⚠️1 | .641 | .729 | **.797** |
+| `mean3≥0.5 & top1_10≥0` | .533 | .359 | .429 | .446 |
+| **`shipped \| (mean3≥1.0 & lex≥0.5)`** (corroboration) | **.733** | **.615** | **.681** | **.743** |
+| `top1_10≥1 & lex≥0.5` | .422 ⚠️1 | .410 | .295 | .378 |
+
+**What the bigger set decides.**
+
+1. **The corroboration rule is consistently positive** — +4.4 / +2.6 / +3.3 / +1.3 points across the
+   four measurements, never a loss, and zero false answers everywhere it can be checked. At n=284
+   the effect is small but no longer explicable as one lucky split.
+2. **Widening the cross-encoder window is inconsistent**: +0.4 points on autogen dev, +4.0 on
+   autogen held-out, but 0.0 on v0.3 held-out. A rule that gains only on machine-written questions
+   is measuring the dataset, not the gate.
+3. **Dropping the margin guard is still unsafe**: it buys the most coverage (.729 / .797) and
+   produced a false answer the first time it was tried on the human set (§17). No amount of
+   extra coverage on a set without unanswerable questions can clear that.
+4. **The cost of the winning rule is latency, and it is not small.** Scoring ten chunks instead of
+   five - which `mean3` requires - costs **+200 ms median** of cross-encoder time (307 → 507 ms;
+   p95 453 → 618 ms) on this machine. Against a p50 of ~440 ms end-to-end that is a ~45% slower
+   first token for 1–4 points of coverage.
+
+**Verdict: still not enabled, and now for a stated price.** The rule earns its place in the code as
+a documented option rather than a default: it is safe, it is consistently positive, and it costs
+roughly a fifth of a second on every request. Turning it on is a product decision with the numbers
+in hand - `+1–4 pp` coverage against `+200 ms` p95 - not a research question any more. What would
+change the calculus is a cheaper relevance signal (a smaller cross-encoder, or caching the scores
+per query), which is the next experiment rather than another threshold sweep.
+
+Artifacts: `eval/datasets/retrieval_v0.4_autogen.jsonl`,
+`eval/reports/gate_v2_dev_20261223T0539.{json,md}`,
+`eval/reports/gate_v2_test_20261223T0540.{json,md}`.

@@ -171,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     payload = {
         "kind": "gate_v2",
         "split": args.split,
+        "dataset": args.dataset,
         "expansion": args.expansion,
         "generated_at": stamp,
         "provenance": provenance(settings, dataset=args.dataset),

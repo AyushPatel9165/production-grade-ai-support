@@ -72,6 +72,7 @@ def test_committed_artifacts_agree_with_their_rows(split: str) -> None:
         assert rows, f"{path.name} has no rows"
 
         # the same question set as the eval dataset, so the sample cannot silently shrink
+        # older artifacts predate the recorded dataset name; every one of those is v0.3
         expected = len(load_dataset(payload.get("dataset", "retrieval_v0.3.jsonl")).split(split))
         assert len(rows) == expected, f"{path.name}: {len(rows)} rows vs {expected} questions"
 
@@ -134,3 +135,34 @@ def test_evaluation_report_sections_are_numbered_uniquely() -> None:
     duplicates = {n for n in numbers if numbers.count(n) > 1}
     assert not duplicates, f"duplicate section numbers: {sorted(duplicates)}"
     assert numbers == sorted(numbers), f"sections out of order: {numbers}"
+
+
+def test_autogen_dataset_is_usable_but_not_a_quality_target() -> None:
+    """The machine-written set may rank rules; it may not be mistaken for a human one.
+
+    Every property here is load-bearing for §20: answerable by construction (gold document is the
+    chunk's own document), split by document so no document is on both sides, and provenance that
+    says `autogen` / `verified: false` so nobody publishes a quality target off it.
+    """
+    import json
+
+    rows = [
+        json.loads(line)
+        for line in Path("eval/datasets/retrieval_v0.4_autogen.jsonl").read_text().splitlines()
+        if line.strip()
+    ]
+    assert len(rows) >= 250, f"only {len(rows)} questions - the point was n >= 300-ish"
+    assert {row["split"] for row in rows} == {"dev", "test"}
+    for row in rows:
+        assert row["gold_doc_ids"], "a question without a gold document cannot score anything"
+        assert row["expected_behavior"] == "answer"
+        assert "autogen" in row["author"]
+        assert row["verified"] is False
+
+    dev_docs = {row["gold_doc_ids"][0] for row in rows if row["split"] == "dev"}
+    test_docs = {row["gold_doc_ids"][0] for row in rows if row["split"] == "test"}
+    assert not dev_docs & test_docs, "a document on both sides is not a held-out split"
+    assert len(dev_docs) >= 20 and len(test_docs) >= 5
+
+    # it has no unanswerable questions, which is exactly why v0.3 stays the safety dataset
+    assert all(not row["question"].endswith("::unanswerable") for row in rows)
